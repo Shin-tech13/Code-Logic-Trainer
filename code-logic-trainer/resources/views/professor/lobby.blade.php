@@ -515,14 +515,22 @@
                 </div>
                 <div class="sm:w-52">
                     <label for="participant-status" class="sr-only">Filter participants by status</label>
-                    <select id="participant-status" x-model="statusFilter" @change="pagination.current_page = 1; loadParticipants()"
-                        class="app-action-select min-h-11 w-full text-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-400 sm:text-sm">
-                        <option value="all">All statuses</option>
-                        <option value="waiting">Waiting</option>
-                        <option value="in_progress">In progress</option>
-                        <option value="submitted">Submitted</option>
-                        <option value="disconnected">Disconnected</option>
-                    </select>
+                    <x-searchable-select
+                        id="participant-status"
+                        :options="[
+                            ['value' => 'all', 'label' => 'All statuses'],
+                            ['value' => 'waiting', 'label' => 'Waiting'],
+                            ['value' => 'in_progress', 'label' => 'In progress'],
+                            ['value' => 'submitted', 'label' => 'Submitted'],
+                            ['value' => 'disconnected', 'label' => 'Disconnected'],
+                        ]"
+                        value="all"
+                        clear-value="all"
+                        x-model="statusFilter"
+                        placeholder="All statuses"
+                        search-placeholder="Search statuses"
+                        x-on:searchable-select-change="statusFilter = $event.detail.value; pagination.current_page = 1; loadParticipants()"
+                    />
                 </div>
             </div>
             <p class="mt-2 text-xs text-ink-faint">A participant is marked disconnected after two minutes without activity. Opening the quiz again refreshes activity.</p>

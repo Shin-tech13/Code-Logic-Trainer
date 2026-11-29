@@ -50,12 +50,21 @@
 
                 <div>
                     <label for="role" class="auth-label">Account role</label>
-                    <select id="role" name="role" required class="auth-input mt-2">
-                        <option value="">Choose a role</option>
-                        <option value="admin" @selected(old('role') === 'admin')>Admin</option>
-                        <option value="professor" @selected(old('role') === 'professor')>Professor</option>
-                        <option value="student" @selected(old('role') === 'student')>Student</option>
-                    </select>
+                    <x-searchable-select
+                        id="role"
+                        name="role"
+                        :options="[
+                            ['value' => 'admin', 'label' => 'Admin'],
+                            ['value' => 'professor', 'label' => 'Professor'],
+                            ['value' => 'student', 'label' => 'Student'],
+                        ]"
+                        :value="old('role')"
+                        placeholder="Choose a role"
+                        search-placeholder="Search roles"
+                        :required="true"
+                        :invalid="$errors->has('role')"
+                        class="mt-2"
+                    />
                     @error('role') <p class="auth-input-error mt-2 text-sm" role="alert">{{ $message }}</p> @enderror
                 </div>
 

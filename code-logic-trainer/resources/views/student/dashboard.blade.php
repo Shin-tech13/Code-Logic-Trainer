@@ -1,4 +1,16 @@
 <x-app-layout>
+    @php
+        $programmingLanguageOptions = [
+            ['value' => 'PHP', 'label' => 'PHP'],
+            ['value' => 'JavaScript', 'label' => 'JavaScript'],
+            ['value' => 'Python', 'label' => 'Python'],
+            ['value' => 'Java', 'label' => 'Java'],
+        ];
+        $questionFormatOptions = [
+            ['value' => 'multiple_choice', 'label' => 'Multiple choice'],
+            ['value' => 'fill_in_the_blank', 'label' => 'Fill in the blank'],
+        ];
+    @endphp
     <div class="auth-shell relative isolate min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
         <div class="ambient-orb ambient-orb--violet" aria-hidden="true"></div>
         <div class="ambient-orb ambient-orb--indigo" aria-hidden="true"></div>
@@ -100,12 +112,16 @@
                     <form @submit.prevent="generateQuiz" class="mt-6 space-y-4" x-show="!isGenerating">
                         <div>
                             <label for="topic-language" class="auth-label">Programming language</label>
-                            <select id="topic-language" x-model="language" class="auth-input mt-2">
-                                <option value="PHP">PHP</option>
-                                <option value="JavaScript">JavaScript</option>
-                                <option value="Python">Python</option>
-                                <option value="Java">Java</option>
-                            </select>
+                            <x-searchable-select
+                                id="topic-language"
+                                name="language"
+                                :options="$programmingLanguageOptions"
+                                :value="request('practice_language', 'PHP')"
+                                placeholder="Choose a programming language"
+                                search-placeholder="Search languages"
+                                x-model="language"
+                                class="mt-2"
+                            />
                         </div>
                         <div>
                             <label for="topic" class="auth-label">Topic</label>
@@ -201,12 +217,16 @@
                         </div>
                         <div>
                             <label for="document-language" class="auth-label">Programming language</label>
-                            <select id="document-language" x-model="language" class="auth-input mt-2">
-                                <option value="PHP">PHP</option>
-                                <option value="JavaScript">JavaScript</option>
-                                <option value="Python">Python</option>
-                                <option value="Java">Java</option>
-                            </select>
+                            <x-searchable-select
+                                id="document-language"
+                                name="language"
+                                :options="$programmingLanguageOptions"
+                                value="PHP"
+                                placeholder="Choose a programming language"
+                                search-placeholder="Search languages"
+                                x-model="language"
+                                class="mt-2"
+                            />
                         </div>
                         <div class="grid gap-4 sm:grid-cols-2">
                             <div>
@@ -223,10 +243,16 @@
                             </div>
                             <div>
                                 <label for="document-format" class="auth-label">Question format</label>
-                                <select id="document-format" x-model="quizFormat" class="auth-input mt-2">
-                                    <option value="multiple_choice">Multiple choice</option>
-                                    <option value="fill_in_the_blank">Fill in the blank</option>
-                                </select>
+                                <x-searchable-select
+                                    id="document-format"
+                                    name="quiz_format"
+                                    :options="$questionFormatOptions"
+                                    value="multiple_choice"
+                                    placeholder="Choose a question format"
+                                    search-placeholder="Search formats"
+                                    x-model="quizFormat"
+                                    class="mt-2"
+                                />
                                 <p class="mt-1 text-xs leading-5 text-ink-subtle" x-text="quizFormat === 'multiple_choice' ? 'Four answer choices.' : 'Type a short answer.'"></p>
                             </div>
                         </div>

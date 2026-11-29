@@ -135,13 +135,21 @@
                     x-show="!isGenerating">
                     <div>
                         <label for="language" class="block text-sm font-medium text-ink-soft">Programming Language</label>
-                        <select id="language" name="language" x-model="language"
-                            class="app-action-select mt-2 block w-full">
-                            <option value="PHP">PHP</option>
-                            <option value="JavaScript">JavaScript</option>
-                            <option value="Python">Python</option>
-                            <option value="Java">Java</option>
-                        </select>
+                        <x-searchable-select
+                            id="language"
+                            name="language"
+                            :options="[
+                                ['value' => 'PHP', 'label' => 'PHP'],
+                                ['value' => 'JavaScript', 'label' => 'JavaScript'],
+                                ['value' => 'Python', 'label' => 'Python'],
+                                ['value' => 'Java', 'label' => 'Java'],
+                            ]"
+                            value="PHP"
+                            placeholder="Choose a programming language"
+                            search-placeholder="Search languages"
+                            x-model="language"
+                            class="mt-2"
+                        />
                     </div>
 
                     <div>

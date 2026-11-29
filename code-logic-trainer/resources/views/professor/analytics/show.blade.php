@@ -1,4 +1,13 @@
 <x-app-layout>
+    @php
+        $classroomOptions = [['value' => '', 'label' => 'All managed students']];
+        foreach ($classrooms as $classroom) {
+            $classroomOptions[] = [
+                'value' => (string) $classroom->id,
+                'label' => $classroom->title,
+            ];
+        }
+    @endphp
     <div class="auth-shell relative isolate min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
         <div class="ambient-orb ambient-orb--violet" aria-hidden="true"></div>
         <div class="ambient-orb ambient-orb--indigo" aria-hidden="true"></div>
@@ -25,12 +34,15 @@
                 </div>
                 <div>
                     <label for="analytics-class" class="auth-label">Classroom</label>
-                    <select id="analytics-class" name="class_id" class="auth-input mt-2">
-                        <option value="">All managed students</option>
-                        @foreach ($classrooms as $classroom)
-                            <option value="{{ $classroom->id }}" @selected((string) ($filters['class_id'] ?? '') === (string) $classroom->id)>{{ $classroom->title }}</option>
-                        @endforeach
-                    </select>
+                    <x-searchable-select
+                        id="analytics-class"
+                        name="class_id"
+                        :options="$classroomOptions"
+                        :value="$filters['class_id'] ?? ''"
+                        placeholder="All managed students"
+                        search-placeholder="Search classrooms"
+                        class="mt-2"
+                    />
                 </div>
                 <div class="flex flex-wrap gap-3">
                     <button type="submit" class="auth-primary-button inline-flex min-h-11 flex-1 items-center justify-center px-4 text-sm font-semibold">Apply filters</button>

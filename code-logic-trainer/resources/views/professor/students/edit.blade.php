@@ -1,4 +1,15 @@
 <x-app-layout>
+    @php
+        $yearLevels = ['1st Year', '2nd Year', '3rd Year', '4th Year', '5th Year'];
+        $classroomOptions = [['value' => '', 'label' => 'Not assigned']];
+        foreach ($classrooms as $classroom) {
+            $classroomOptions[] = [
+                'value' => (string) $classroom->id,
+                'label' => $classroom->title,
+                'sublabel' => $classroom->class_code,
+            ];
+        }
+    @endphp
     <div class="auth-shell relative isolate min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
         <div class="ambient-orb ambient-orb--violet" aria-hidden="true"></div>
         <div class="ambient-orb ambient-orb--indigo" aria-hidden="true"></div>
@@ -43,12 +54,17 @@
                         </div>
                         <div>
                             <label for="year_level" class="auth-label">Year level</label>
-                            <select id="year_level" name="year_level" required class="auth-input mt-2">
-                                <option value="">Select year level</option>
-                                @foreach (['1st Year', '2nd Year', '3rd Year', '4th Year', '5th Year'] as $yearLevel)
-                                    <option value="{{ $yearLevel }}" @selected(old('year_level', $student->year_level) === $yearLevel)>{{ $yearLevel }}</option>
-                                @endforeach
-                            </select>
+                            <x-searchable-select
+                                id="year_level"
+                                name="year_level"
+                                :options="$yearLevels"
+                                :value="old('year_level', $student->year_level)"
+                                placeholder="Select year level"
+                                search-placeholder="Search year levels"
+                                :required="true"
+                                :invalid="$errors->has('year_level')"
+                                class="mt-2"
+                            />
                         </div>
                     </div>
                     <div>
@@ -57,14 +73,16 @@
                     </div>
                     <div>
                         <label for="classroom_id" class="auth-label">Class</label>
-                        <select id="classroom_id" name="classroom_id" class="auth-input mt-2">
-                            <option value="">Not assigned</option>
-                            @foreach ($classrooms as $classroom)
-                                <option value="{{ $classroom->id }}" @selected((string) old('classroom_id', $assignedClassroomIds[0] ?? '') === (string) $classroom->id)>
-                                    {{ $classroom->title }} · {{ $classroom->class_code }}
-                                </option>
-                            @endforeach
-                        </select>
+                        <x-searchable-select
+                            id="classroom_id"
+                            name="classroom_id"
+                            :options="$classroomOptions"
+                            :value="old('classroom_id', $assignedClassroomIds[0] ?? '')"
+                            placeholder="Choose a class"
+                            search-placeholder="Search classes"
+                            :invalid="$errors->has('classroom_id')"
+                            class="mt-2"
+                        />
                         @if ($classrooms->isEmpty())
                             <p class="mt-2 text-xs text-amber-100">Create a class on the Managed students page before approving this student's account.</p>
                         @else

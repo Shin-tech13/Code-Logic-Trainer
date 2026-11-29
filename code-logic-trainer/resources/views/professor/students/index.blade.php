@@ -1,4 +1,19 @@
 <x-app-layout>
+    @php
+        $assignableStudentOptions = $assignableStudents->map(fn ($option) => [
+            'value' => $option['email'],
+            'label' => $option['name'],
+            'sublabel' => $option['email'].' · '.$option['context'],
+        ])->values()->all();
+        $classroomOptions = $classrooms->map(fn ($classroom) => [
+            'value' => (string) $classroom->id,
+            'label' => $classroom->title,
+        ])->values()->all();
+        $classroomFilterOptions = array_merge(
+            [['value' => '', 'label' => 'All classes']],
+            $classroomOptions,
+        );
+    @endphp
     <div class="auth-shell relative isolate min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
         <div class="ambient-orb ambient-orb--violet" aria-hidden="true"></div>
         <div class="ambient-orb ambient-orb--indigo" aria-hidden="true"></div>
@@ -61,25 +76,31 @@
                         @csrf
                         <div class="min-w-0">
                             <label for="assignment-email" class="auth-label">Student or whitelisted email</label>
-                            <select id="assignment-email" name="email" required class="app-action-select mt-2 w-full text-base sm:text-sm">
-                                <option value="">Choose a student or email</option>
-                                @foreach ($assignableStudents as $option)
-                                    <option value="{{ $option['email'] }}" @selected(old('email') === $option['email'])>
-                                        {{ $option['name'] }} · {{ $option['email'] }} ({{ $option['context'] }})
-                                    </option>
-                                @endforeach
-                            </select>
+                            <x-searchable-select
+                                id="assignment-email"
+                                name="email"
+                                :options="$assignableStudentOptions"
+                                :value="old('email')"
+                                placeholder="Choose a student or email"
+                                search-placeholder="Search students or emails"
+                                :required="true"
+                                :invalid="$errors->has('email')"
+                                class="mt-2"
+                            />
                         </div>
                         <div>
                             <label for="assignment-classroom" class="auth-label">Class</label>
-                            <select id="assignment-classroom" name="classroom_id" required class="app-action-select mt-2 w-full text-base sm:text-sm">
-                                <option value="">Choose a class</option>
-                                @foreach ($classrooms as $classroom)
-                                    <option value="{{ $classroom->id }}" @selected((string) old('classroom_id') === (string) $classroom->id)>
-                                        {{ $classroom->title }}
-                                    </option>
-                                @endforeach
-                            </select>
+                            <x-searchable-select
+                                id="assignment-classroom"
+                                name="classroom_id"
+                                :options="$classroomOptions"
+                                :value="old('classroom_id')"
+                                placeholder="Choose a class"
+                                search-placeholder="Search classes"
+                                :required="true"
+                                :invalid="$errors->has('classroom_id')"
+                                class="mt-2"
+                            />
                         </div>
                         <button type="submit" class="app-primary-button min-h-11 px-5 text-sm">Assign to class</button>
                     </form>
@@ -94,18 +115,18 @@
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <h2 class="font-semibold text-ink-text">Students and class invitations <span class="text-sm font-normal text-ink-subtle">({{ $students->count() + $classAssignments->count() }})</span></h2>
                         <form method="GET" action="{{ route('professor.students.index') }}" class="flex flex-wrap items-end gap-2">
-                            <div>
+                            <div class="w-full sm:w-64">
                                 <label for="classroom-filter" class="sr-only">Filter by class</label>
-                                <select id="classroom-filter" name="classroom_id" class="app-action-select min-h-11 text-base sm:text-sm">
-                                    <option value="">All classes</option>
-                                    @foreach ($classrooms as $classroom)
-                                        <option value="{{ $classroom->id }}" @selected((string) $selectedClassroomId === (string) $classroom->id)>
-                                            {{ $classroom->title }}
-                                        </option>
-                                    @endforeach
-                                </select>
+                                <x-searchable-select
+                                    id="classroom-filter"
+                                    name="classroom_id"
+                                    :options="$classroomFilterOptions"
+                                    :value="$selectedClassroomId ?? ''"
+                                    placeholder="All classes"
+                                    search-placeholder="Search classes"
+                                    :submit-on-change="true"
+                                />
                             </div>
-                            <button type="submit" class="app-secondary-button min-h-11 px-4 text-sm font-semibold">Filter</button>
                             @if ($selectedClassroomId !== null)
                                 <a href="{{ route('professor.students.index') }}" class="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-accent-200 underline decoration-accent-300/40 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-400">
                                     Clear

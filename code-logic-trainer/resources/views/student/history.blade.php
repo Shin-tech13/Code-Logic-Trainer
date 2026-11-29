@@ -24,11 +24,19 @@
                 </div>
                 <div>
                     <label for="history-type" class="auth-label">Quiz type</label>
-                    <select id="history-type" name="type" class="auth-input mt-2">
-                        <option value="">All types</option>
-                        <option value="self_study" @selected(($filters['type'] ?? '') === 'self_study')>Self-study</option>
-                        <option value="live" @selected(($filters['type'] ?? '') === 'live')>Live class</option>
-                    </select>
+                    <x-searchable-select
+                        id="history-type"
+                        name="type"
+                        :options="[
+                            ['value' => '', 'label' => 'All types'],
+                            ['value' => 'self_study', 'label' => 'Self-study'],
+                            ['value' => 'live', 'label' => 'Live class'],
+                        ]"
+                        :value="$filters['type'] ?? ''"
+                        placeholder="All types"
+                        search-placeholder="Search quiz types"
+                        class="mt-2"
+                    />
                     <x-input-error :messages="$errors->get('type')" class="mt-2" />
                 </div>
                 <div class="flex flex-wrap gap-3 sm:col-span-2 lg:col-span-1">

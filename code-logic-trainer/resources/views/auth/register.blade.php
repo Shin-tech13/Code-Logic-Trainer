@@ -21,12 +21,17 @@
 
         <div>
             <x-input-label for="year_level" class="auth-label" :value="__('Year level')" />
-            <select id="year_level" name="year_level" class="auth-input mt-2" required>
-                <option value="" disabled @selected(old('year_level') === null)>Select your year level</option>
-                @foreach (['1st Year', '2nd Year', '3rd Year', '4th Year', '5th Year'] as $yearLevel)
-                    <option value="{{ $yearLevel }}" @selected(old('year_level') === $yearLevel)>{{ $yearLevel }}</option>
-                @endforeach
-            </select>
+            <x-searchable-select
+                id="year_level"
+                name="year_level"
+                :options="['1st Year', '2nd Year', '3rd Year', '4th Year', '5th Year']"
+                :value="old('year_level')"
+                placeholder="Select your year level"
+                search-placeholder="Search year levels"
+                :required="true"
+                :invalid="$errors->has('year_level')"
+                class="mt-2"
+            />
             <x-input-error :messages="$errors->get('year_level')" class="auth-input-error mt-2" />
         </div>
 

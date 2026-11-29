@@ -7,6 +7,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 
 uses(RefreshDatabase::class);
 
@@ -277,4 +278,38 @@ test('password reset uses the private address and returns the same response for 
         ->post(route('password.email'), ['email' => 'nobody@codelogic.com'])
         ->assertRedirect(route('password.request'))
         ->assertSessionHas('status', $genericStatus);
+});
+
+test('password reset token can update the account password and reuse is rejected', function () {
+    Notification::fake();
+
+    $user = User::factory()->create([
+        'email' => 'reset@codelogic.com',
+        'personal_email' => 'reset.personal@example.test',
+        'password' => 'OldPassword123!',
+    ]);
+
+    $token = Password::broker()->createToken($user);
+
+    $this->from(route('password.reset', ['token' => $token, 'email' => $user->email]))
+        ->post(route('password.store'), [
+            'token' => $token,
+            'email' => $user->email,
+            'password' => 'NewPassword123!',
+            'password_confirmation' => 'NewPassword123!',
+        ])
+        ->assertRedirect(route('login'))
+        ->assertSessionHas('status', 'Your password has been reset.');
+
+    expect(Hash::check('NewPassword123!', $user->fresh()->password))->toBeTrue();
+
+    $this->from(route('password.reset', ['token' => $token, 'email' => $user->email]))
+        ->post(route('password.store'), [
+            'token' => $token,
+            'email' => $user->email,
+            'password' => 'AnotherPassword123!',
+            'password_confirmation' => 'AnotherPassword123!',
+        ])
+        ->assertRedirect()
+        ->assertSessionHasErrors('email');
 });

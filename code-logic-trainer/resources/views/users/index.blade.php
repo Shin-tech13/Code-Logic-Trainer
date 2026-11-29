@@ -1,4 +1,38 @@
 <x-app-layout>
+    @php
+        $roleFilterOptions = [
+            ['value' => '', 'label' => 'All roles'],
+            ['value' => 'admin', 'label' => 'Admin'],
+            ['value' => 'professor', 'label' => 'Professor'],
+            ['value' => 'student', 'label' => 'Student'],
+        ];
+        $creatorFilterOptions = [
+            ['value' => '', 'label' => 'Anyone'],
+            ['value' => 'system', 'label' => 'System / public registration'],
+        ];
+        foreach ($creators as $creator) {
+            $creatorFilterOptions[] = [
+                'value' => (string) $creator->id,
+                'label' => $creator->name,
+                'sublabel' => ucfirst($creator->role),
+            ];
+        }
+        $statusFilterOptions = [
+            ['value' => '', 'label' => 'All statuses'],
+            ['value' => 'pending', 'label' => 'Pending'],
+            ['value' => 'approved', 'label' => 'Approved'],
+            ['value' => 'suspended', 'label' => 'Suspended'],
+        ];
+        $adminRoleOptions = [
+            ['value' => 'student', 'label' => 'Student'],
+            ['value' => 'professor', 'label' => 'Professor'],
+            ['value' => 'admin', 'label' => 'Admin'],
+        ];
+        $adminStatusOptions = [
+            ['value' => 'approved', 'label' => 'Approved'],
+            ['value' => 'suspended', 'label' => 'Suspended'],
+        ];
+    @endphp
     <div class="admin-directory-shell relative isolate min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
         <div class="ambient-orb ambient-orb--violet" aria-hidden="true"></div>
         <div class="ambient-orb ambient-orb--indigo" aria-hidden="true"></div>
@@ -72,33 +106,39 @@
                 <form method="GET" action="{{ route('users.index') }}" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 xl:items-end">
                     <div>
                         <label for="role" class="auth-label">Role</label>
-                        <select id="role" name="role" class="auth-input mt-2">
-                            <option value="">All roles</option>
-                            @foreach (['admin' => 'Admin', 'professor' => 'Professor', 'student' => 'Student'] as $value => $label)
-                                <option value="{{ $value }}" @selected(request('role') === $value)>{{ $label }}</option>
-                            @endforeach
-                        </select>
+                        <x-searchable-select
+                            id="role"
+                            name="role"
+                            :options="$roleFilterOptions"
+                            :value="request('role', '')"
+                            placeholder="All roles"
+                            search-placeholder="Search roles"
+                            class="mt-2"
+                        />
                     </div>
                     <div>
                         <label for="created_by" class="auth-label">Created by</label>
-                        <select id="created_by" name="created_by" class="auth-input mt-2">
-                            <option value="">Anyone</option>
-                            <option value="system" @selected(request('created_by') === 'system')>System / public registration</option>
-                            @foreach ($creators as $creator)
-                                <option value="{{ $creator->id }}" @selected((string) request('created_by') === (string) $creator->id)>
-                                    {{ $creator->name }} ({{ ucfirst($creator->role) }})
-                                </option>
-                            @endforeach
-                        </select>
+                        <x-searchable-select
+                            id="created_by"
+                            name="created_by"
+                            :options="$creatorFilterOptions"
+                            :value="request('created_by', '')"
+                            placeholder="Anyone"
+                            search-placeholder="Search creators"
+                            class="mt-2"
+                        />
                     </div>
                     <div>
                         <label for="status" class="auth-label">Account status</label>
-                        <select id="status" name="status" class="auth-input mt-2">
-                            <option value="">All statuses</option>
-                            @foreach (['pending' => 'Pending', 'approved' => 'Approved', 'suspended' => 'Suspended'] as $value => $label)
-                                <option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>
-                            @endforeach
-                        </select>
+                        <x-searchable-select
+                            id="status"
+                            name="status"
+                            :options="$statusFilterOptions"
+                            :value="request('status', '')"
+                            placeholder="All statuses"
+                            search-placeholder="Search statuses"
+                            class="mt-2"
+                        />
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <button type="submit" class="auth-primary-button inline-flex min-h-12 flex-1 items-center justify-center px-5 text-sm font-semibold">
@@ -206,11 +246,16 @@
                                                         @csrf
                                                         @method('PATCH')
                                                         <label class="sr-only" for="role-{{ $user->id }}">Role for {{ $user->name }}</label>
-                                                        <select id="role-{{ $user->id }}" name="role" class="app-action-select min-w-0 flex-1">
-                                                            @foreach (['student' => 'Student', 'professor' => 'Professor', 'admin' => 'Admin'] as $value => $label)
-                                                                <option value="{{ $value }}" @selected($user->role === $value)>{{ $label }}</option>
-                                                            @endforeach
-                                                        </select>
+                                                        <x-searchable-select
+                                                            id="role-{{ $user->id }}"
+                                                            name="role"
+                                                            :options="$adminRoleOptions"
+                                                            :value="$user->role"
+                                                            placeholder="Choose a role"
+                                                            search-placeholder="Search roles"
+                                                            :required="true"
+                                                            class="min-w-0 flex-1"
+                                                        />
                                                         <button type="submit" class="app-action-button">Save role</button>
                                                     </form>
 
@@ -218,10 +263,16 @@
                                                         @csrf
                                                         @method('PATCH')
                                                         <label class="sr-only" for="status-{{ $user->id }}">Status for {{ $user->name }}</label>
-                                                        <select id="status-{{ $user->id }}" name="status" class="app-action-select min-w-0 flex-1">
-                                                            <option value="approved" @selected($user->account_status === 'approved')>Approved</option>
-                                                            <option value="suspended" @selected($user->account_status === 'suspended')>Suspended</option>
-                                                        </select>
+                                                        <x-searchable-select
+                                                            id="status-{{ $user->id }}"
+                                                            name="status"
+                                                            :options="$adminStatusOptions"
+                                                            :value="$user->account_status"
+                                                            placeholder="Choose a status"
+                                                            search-placeholder="Search statuses"
+                                                            :required="true"
+                                                            class="min-w-0 flex-1"
+                                                        />
                                                         <button type="submit" class="app-action-button">Save status</button>
                                                     </form>
                                                 </div>

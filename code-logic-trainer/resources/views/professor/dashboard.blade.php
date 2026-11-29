@@ -169,10 +169,18 @@
 
                     <div>
                         <label for="quiz-format" class="auth-label">Question format</label>
-                        <select id="quiz-format" x-model="quizFormat" class="auth-input mt-2">
-                            <option value="multiple_choice">Multiple choice</option>
-                            <option value="fill_in_the_blank">Fill in the blank</option>
-                        </select>
+                        <x-searchable-select
+                            id="quiz-format"
+                            :options="[
+                                ['value' => 'multiple_choice', 'label' => 'Multiple choice'],
+                                ['value' => 'fill_in_the_blank', 'label' => 'Fill in the blank'],
+                            ]"
+                            value="multiple_choice"
+                            placeholder="Choose a question format"
+                            search-placeholder="Search formats"
+                            x-model="quizFormat"
+                            class="mt-2"
+                        />
                         <p class="mt-2 text-xs leading-5 text-ink-subtle"
                             x-text="quizFormat === 'multiple_choice' ? ' ' : 'Students enter a short answer; equivalent answers may be accepted.'">
                         </p>
