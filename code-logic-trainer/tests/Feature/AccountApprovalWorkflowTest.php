@@ -257,6 +257,19 @@ test('professors cannot access student dashboards and pending users cannot use t
         ->assertForbidden();
 });
 
+test('approved users can log out through the POST logout route', function () {
+    $user = User::factory()->create([
+        'role' => 'student',
+        'account_status' => 'approved',
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('logout'))
+        ->assertRedirect(route('login'));
+
+    $this->assertGuest();
+});
+
 test('password reset uses the private address and returns the same response for unknown logins', function () {
     Notification::fake();
     $user = User::factory()->create([

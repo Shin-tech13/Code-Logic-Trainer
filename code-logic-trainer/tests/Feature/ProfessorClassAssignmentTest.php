@@ -77,6 +77,25 @@ test('professors can assign and reassign whitelisted emails and filter class inv
         ->assertForbidden();
 });
 
+test('professors can remove their own pre-registration class assignment', function () {
+    /** @var \Tests\TestCase $this */
+    $professor = User::factory()->create(['role' => 'professor']);
+    $classroom = $professor->classrooms()->create([
+        'title' => 'BSIT -3A',
+        'class_code' => 'REMOVE-100',
+    ]);
+    $assignment = $classroom->emailAssignments()->create([
+        'email' => 'remove.me@example.test',
+    ]);
+
+    $this->actingAs($professor)
+        ->delete(route('professor.classroom-email-assignments.destroy', $assignment))
+        ->assertRedirect(route('professor.students.index', ['classroom_id' => $classroom->id]))
+        ->assertSessionHas('status', 'Pre-registration class assignment removed.');
+
+    expect(ClassroomEmailAssignment::query()->find($assignment->id))->toBeNull();
+});
+
 test('registered managed students move between professor classes without losing other class memberships', function () {
     /** @var \Tests\TestCase $this */
     $professor = User::factory()->create(['role' => 'professor']);
