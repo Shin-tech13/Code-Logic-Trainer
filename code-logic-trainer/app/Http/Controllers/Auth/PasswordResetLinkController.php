@@ -24,10 +24,18 @@ class PasswordResetLinkController extends Controller
         ]);
 
         try {
-            Password::sendResetLink($request->only('email'));
+            $status = Password::sendResetLink($request->only('email'));
+
+            if ($status !== Password::RESET_LINK_SENT) {
+                Log::info('Password reset link was not sent.', [
+                    'status' => $status,
+                ]);
+            }
         } catch (Throwable $exception) {
             Log::warning('Password reset notification could not be delivered.', [
                 'exception' => $exception::class,
+                'mailer' => config('mail.default'),
+                'host' => config('mail.mailers.smtp.host'),
             ]);
         }
 

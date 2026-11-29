@@ -72,6 +72,22 @@ Do not use `migrate:fresh` on an existing deployment. The existing Docker `entry
 
 The application queues registration and approval notifications. Configure a real Laravel mail transport and sender address, then run a persistent queue worker (for example, `php artisan queue:work --tries=3`) in the deployment environment. The default mailer in `config/mail.php` is `log`, so real delivery is not enabled unless the deployment environment configures a mail transport. Password reset links expire after 60 minutes. Failed queue jobs should be monitored and retried after mail configuration issues are fixed.
 
+For Gmail password-reset delivery, use a Google App Password rather than the account's normal password. The Gmail account must have 2-Step Verification enabled, then create an App Password and place it in `MAIL_PASSWORD`. Never commit or share the app password. Configure the deployment environment with:
+
+```dotenv
+MAIL_MAILER=smtp
+MAIL_SCHEME=smtp
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=codelogictrainer@gmail.com
+MAIL_PASSWORD="your-16-character-gmail-app-password"
+MAIL_ENCRYPTION=tls
+MAIL_FROM_ADDRESS=codelogictrainer@gmail.com
+MAIL_FROM_NAME="Code Logic Trainer"
+```
+
+After changing mail environment variables, rebuild Laravel configuration and restart the web process. Also rotate any previously exposed or normal Gmail password. SMTP authentication failures are hidden from password-reset users but recorded in the Laravel log.
+
 After the migration and deployment, verify login and role-based pages, set private recovery email addresses for existing accounts that do not have one, configure/verify mail delivery, and ensure the queue worker is running. The migration keeps existing accounts approved to avoid locking them out. The student-profile migration adds nullable age/year-level/student-ID columns; existing students are not backfilled or blocked, and professors can complete legacy details. Existing creator attribution remains unchanged; new registrations using a professor-whitelisted personal email are attributed to that professor.
 
 ## Learning Laravel
