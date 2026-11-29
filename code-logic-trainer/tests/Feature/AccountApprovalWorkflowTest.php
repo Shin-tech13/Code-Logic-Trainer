@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Notifications\AccountApproved;
 use App\Notifications\AccountPendingApproval;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -291,6 +292,34 @@ test('password reset uses the private address and returns the same response for 
         ->post(route('password.email'), ['email' => 'nobody@codelogic.com'])
         ->assertRedirect(route('password.request'))
         ->assertSessionHas('status', $genericStatus);
+});
+
+test('password reset diagnostics redact mail credentials emails and reset tokens', function () {
+    $token = 'sensitive-reset-token';
+    $diagnostic = '535 BadCredentials for mailer-account@gmail.com; reset URL /reset-password/'.$token
+        .'?email=private-recipient@example.test&token='.$token.'; password=sensitive-app-password'
+        .'; Authorization: Basic sensitive-encoded-credentials'."\r\n";
+    $sanitizer = new ReflectionMethod(PasswordResetLinkController::class, 'sanitizeDiagnostic');
+    $sanitizer->setAccessible(true);
+    $sanitized = $sanitizer->invoke(
+        app(PasswordResetLinkController::class),
+        $diagnostic,
+        [
+            'mailer-account@gmail.com',
+            'sensitive-app-password',
+            'private-recipient@example.test',
+        ],
+    );
+
+    expect($sanitized)
+        ->toContain('535 BadCredentials')
+        ->not->toContain('mailer-account@gmail.com')
+        ->not->toContain('private-recipient@example.test')
+        ->not->toContain('sensitive-app-password')
+        ->not->toContain('sensitive-encoded-credentials')
+        ->not->toContain($token);
+
+    expect($sanitized)->not->toContain("\n");
 });
 
 test('password reset token can update the account password and reuse is rejected', function () {
