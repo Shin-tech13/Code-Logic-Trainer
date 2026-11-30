@@ -5,10 +5,11 @@ use App\Models\AuditLog;
 use App\Models\PlatformSetting;
 use App\Models\Quiz;
 use App\Models\User;
+use App\Services\PlatformOverviewService;
 use App\Services\PlatformSettingsService;
 use App\Services\SuperAdminGuardrail;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
@@ -59,7 +60,7 @@ test('super admins cannot access professor quiz mutation routes', function () {
     expect($quiz->fresh()->seconds_per_question)->not->toBe(90)
         ->and($quiz->fresh())->not->toBeNull()
         ->and(AuditLog::query()->where('actor_id', $superAdmin->id)->where('action', 'privilege.escalation.denied')->count())
-            ->toBe(2);
+        ->toBe(2);
 });
 
 test('the final active super admin cannot be demoted suspended or deleted', function () {
@@ -83,9 +84,13 @@ test('the final active super admin cannot be demoted suspended or deleted', func
 test('role and platform setting updates write audit events', function () {
     $superAdmin = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
     $target = User::factory()->create(['role' => User::ROLE_PROFESSOR]);
+    $reason = 'Promoted after the department access review.';
 
     $this->actingAs($superAdmin)
-        ->patch(route('super-admin.accounts.role.update', $target), ['role' => User::ROLE_ADMIN])
+        ->patch(route('super-admin.accounts.role.update', $target), [
+            'role' => User::ROLE_ADMIN,
+            'reason' => $reason,
+        ])
         ->assertRedirect();
 
     $this->actingAs($superAdmin)
@@ -100,12 +105,77 @@ test('role and platform setting updates write audit events', function () {
         ->assertRedirect()
         ->assertSessionHas('status');
 
-    expect(AuditLog::query()->where('action', 'role.changed')->where('target_id', (string) $target->id)->exists())->toBeTrue()
+    $roleChange = AuditLog::query()
+        ->where('action', 'role.changed')
+        ->where('target_id', (string) $target->id)
+        ->firstOrFail();
+
+    expect($roleChange->metadata)->toMatchArray([
+        'before' => User::ROLE_PROFESSOR,
+        'after' => User::ROLE_ADMIN,
+        'reason' => $reason,
+    ])
         ->and(AuditLog::query()->where('action', 'admin.created')->where('target_id', (string) $target->id)->exists())->toBeTrue()
         ->and(AuditLog::query()->where('action', 'setting.updated')->count())->toBe(6)
         ->and(app(PlatformSettingsService::class)->get('registration_open'))->toBeFalse()
         ->and(app(PlatformSettingsService::class)->get('student_email_domains'))->toBe(['school.edu', 'learners.org'])
         ->and(PlatformSetting::query()->count())->toBe(6);
+});
+
+test('accounts page previews role access changes before submission', function () {
+    $superAdmin = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
+    User::factory()->create(['role' => User::ROLE_STUDENT]);
+
+    $this->actingAs($superAdmin)
+        ->get(route('super-admin.accounts.index'))
+        ->assertOk()
+        ->assertSee('<dialog', false)
+        ->assertSee('Confirm role change')
+        ->assertSee('Gains access to')
+        ->assertSee('Loses access to')
+        ->assertSee('Create and manage quizzes')
+        ->assertSee('Review personal quiz history and progress')
+        ->assertSee('Reason')
+        ->assertSee('optional');
+});
+
+test('account status filter updates result count and retains filter during pagination', function () {
+    $superAdmin = User::factory()->create([
+        'role' => User::ROLE_SUPER_ADMIN,
+        'account_status' => 'approved',
+    ]);
+
+    foreach (range(1, 21) as $index) {
+        User::factory()->create([
+            'role' => User::ROLE_STUDENT,
+            'account_status' => 'suspended',
+            'name' => 'Suspended '.str_pad((string) $index, 2, '0', STR_PAD_LEFT),
+        ]);
+    }
+
+    foreach (range(1, 3) as $index) {
+        User::factory()->create([
+            'role' => User::ROLE_STUDENT,
+            'account_status' => 'approved',
+            'name' => 'Active '.str_pad((string) $index, 2, '0', STR_PAD_LEFT),
+        ]);
+    }
+
+    $this->actingAs($superAdmin)
+        ->get(route('super-admin.accounts.index', ['status' => 'active']))
+        ->assertOk()
+        ->assertSee('of 4 matching accounts')
+        ->assertViewHas('users', fn ($users) => $users->total() === 4);
+
+    $this->get(route('super-admin.accounts.index', ['status' => 'suspended', 'page' => 2]))
+        ->assertOk()
+        ->assertSee('of 21 matching accounts')
+        ->assertSee('Page 2 of 2')
+        ->assertSee('status=suspended', false)
+        ->assertViewHas('users', fn ($users) => $users->total() === 21
+            && $users->currentPage() === 2
+            && $users->count() === 1
+            && str_contains($users->url(1), 'status=suspended'));
 });
 
 test('registration settings block public signup and enforce allowed domains case insensitively', function () {
@@ -170,7 +240,7 @@ test('super admin governance pages render without exposing provider secrets', fu
     $this->get(route('super-admin.accounts.index'))
         ->assertOk()
         ->assertSee('Account governance')
-        ->assertSee('Super admin roles are provisioned or recovered through the CLI');
+        ->assertSee('Super admin provisioning and recovery are handled through the CLI.');
 
     $this->get(route('super-admin.settings'))
         ->assertOk()
@@ -181,6 +251,133 @@ test('super admin governance pages render without exposing provider secrets', fu
     $this->get(route('super-admin.audit-logs'))
         ->assertOk()
         ->assertSee('Audit logs');
+});
+
+test('system overview uses real account and sign-in records and shows a useful empty state', function () {
+    $superAdmin = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
+    $student = User::factory()->create(['role' => User::ROLE_STUDENT]);
+    User::factory()->create(['role' => User::ROLE_PROFESSOR]);
+    User::factory()->create(['role' => User::ROLE_ADMIN]);
+    User::factory()->create([
+        'role' => User::ROLE_STUDENT,
+        'account_status' => 'suspended',
+    ]);
+
+    AuditLog::query()->create([
+        'actor_id' => $student->id,
+        'action' => 'auth.sign_in.succeeded',
+        'metadata' => ['role' => User::ROLE_STUDENT],
+        'outcome' => 'success',
+        'created_at' => now()->subDays(4),
+    ]);
+    AuditLog::query()->create([
+        'actor_id' => null,
+        'action' => 'auth.sign_in.failed',
+        'metadata' => ['reason' => 'invalid_credentials'],
+        'outcome' => 'denied',
+        'created_at' => now()->subDays(2),
+    ]);
+    AuditLog::query()->create([
+        'actor_id' => $superAdmin->id,
+        'action' => 'setting.updated',
+        'metadata' => ['setting_key' => 'registration_open'],
+        'outcome' => 'success',
+        'created_at' => now(),
+    ]);
+
+    $overview = app(PlatformOverviewService::class)->data();
+
+    expect($overview['counts']['active_accounts'])->toBe(4)
+        ->and($overview['counts']['administrators'])->toBe(2)
+        ->and($overview['counts']['suspended_accounts'])->toBe(1)
+        ->and($overview['counts']['active_super_admins'])->toBe(1)
+        ->and($overview['signInChart']['successful_total'])->toBe(1)
+        ->and($overview['signInChart']['failed_total'])->toBe(1)
+        ->and($overview['signInChart']['days'])->toHaveCount(14)
+        ->and($overview['recentAuditActivity']->first()['label'])->toBe('Platform setting updated');
+
+    $this->actingAs($superAdmin)
+        ->get(route('super-admin.dashboard'))
+        ->assertOk()
+        ->assertSee('PLATFORM GOVERNANCE')
+        ->assertSee('System overview')
+        ->assertSee('Re-run checks')
+        ->assertSee('Manage accounts')
+        ->assertSee('Services healthy')
+        ->assertSee('Sign-in activity')
+        ->assertSee('Successful')
+        ->assertSee('Failed')
+        ->assertSee('Accounts by role')
+        ->assertSee('Recent audit activity')
+        ->assertSee('Platform setting updated')
+        ->assertSee('aria-current="page"', false)
+        ->assertDontSee('GEMINI_API_KEY');
+
+});
+
+test('system overview explains when sign-in and audit activity are empty', function () {
+    $superAdmin = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
+
+    $this->actingAs($superAdmin)
+        ->get(route('super-admin.dashboard'))
+        ->assertOk()
+        ->assertSee('No sign-ins have been recorded in the past 14 days.')
+        ->assertSee('No audit activity has been recorded yet.');
+});
+
+test('system overview links service warnings to settings without exposing environment secrets', function () {
+    config([
+        'mail.default' => 'smtp',
+        'mail.mailers.smtp.host' => 'smtp.example.test',
+        'mail.mailers.smtp.username' => 'service-user',
+        'mail.mailers.smtp.password' => '',
+        'services.gemini.api_key' => 'never-render-this-gemini-secret',
+        'services.groq.api_key' => 'never-render-this-groq-secret',
+    ]);
+    $superAdmin = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
+
+    $this->actingAs($superAdmin)
+        ->get(route('super-admin.dashboard'))
+        ->assertOk()
+        ->assertSee('1 service')
+        ->assertSee('needs attention')
+        ->assertSee('Mailer: Mailer credentials or transport are incomplete')
+        ->assertSee('Review platform settings')
+        ->assertSee(route('super-admin.settings'))
+        ->assertDontSee('never-render-this-gemini-secret')
+        ->assertDontSee('never-render-this-groq-secret');
+});
+
+test('successful and rejected sign-ins are recorded without storing credentials', function () {
+    $superAdmin = User::factory()->create([
+        'role' => User::ROLE_SUPER_ADMIN,
+        'email' => 'platform-owner@example.test',
+        'password' => 'CorrectPassword123!',
+    ]);
+
+    $this->post('/login', [
+        'email' => $superAdmin->email,
+        'password' => 'incorrect-password',
+        'terms' => '1',
+    ])->assertSessionHasErrors('email');
+
+    $failedLog = AuditLog::query()->where('action', 'auth.sign_in.failed')->firstOrFail();
+    expect($failedLog->actor_id)->toBeNull()
+        ->and($failedLog->outcome)->toBe('denied')
+        ->and($failedLog->metadata)->toBe(['reason' => 'invalid_credentials'])
+        ->and(json_encode($failedLog->toArray()))->not->toContain($superAdmin->email)
+        ->and(json_encode($failedLog->toArray()))->not->toContain('incorrect-password');
+
+    $this->post('/login', [
+        'email' => $superAdmin->email,
+        'password' => 'CorrectPassword123!',
+        'terms' => '1',
+    ])->assertRedirect(route('super-admin.dashboard'));
+
+    $successLog = AuditLog::query()->where('action', 'auth.sign_in.succeeded')->firstOrFail();
+    expect($successLog->actor_id)->toBe($superAdmin->id)
+        ->and($successLog->outcome)->toBe('success')
+        ->and($successLog->metadata)->toBe(['role' => User::ROLE_SUPER_ADMIN]);
 });
 
 test('profile deletion cannot remove the final active super admin', function () {
@@ -195,7 +392,7 @@ test('profile deletion cannot remove the final active super admin', function () 
 
     expect(User::query()->whereKey($superAdmin->id)->exists())->toBeTrue()
         ->and(AuditLog::query()->where('action', 'account.delete.denied')->where('outcome', 'denied')->exists())
-            ->toBeTrue();
+        ->toBeTrue();
 });
 
 test('admin role assignment enforces approved professor email domains', function () {
@@ -244,7 +441,7 @@ test('bootstrap skips another active super admin unless forced', function () {
         '--force' => true,
     ]))->toBe(0)
         ->and(User::query()->where('email', 'second.owner@example.test')->where('role', User::ROLE_SUPER_ADMIN)->exists())
-            ->toBeTrue();
+        ->toBeTrue();
 });
 
 test('non-interactive recovery records a reset request and tolerates schemas without 2fa fields', function () {

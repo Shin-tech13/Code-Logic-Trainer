@@ -2,14 +2,18 @@
 
 namespace App\Providers;
 
-use App\Models\User;
 use App\Models\AuditLog;
 use App\Models\PlatformSetting;
+use App\Models\User;
 use App\Policies\AuditLogPolicy;
 use App\Policies\PlatformSettingPolicy;
 use App\Policies\UserPolicy;
+use App\Services\SignInActivityRecorder;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Lockout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
@@ -26,6 +30,15 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Event::listen(
+            Failed::class,
+            static fn (Failed $event) => app(SignInActivityRecorder::class)->failed($event),
+        );
+        Event::listen(
+            Lockout::class,
+            static fn (Lockout $event) => app(SignInActivityRecorder::class)->rateLimited($event),
+        );
+
         Gate::policy(User::class, UserPolicy::class);
         Gate::policy(AuditLog::class, AuditLogPolicy::class);
         Gate::policy(PlatformSetting::class, PlatformSettingPolicy::class);

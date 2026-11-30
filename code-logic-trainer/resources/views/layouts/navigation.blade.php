@@ -1,4 +1,4 @@
-<nav x-data="{ open: false }"
+<nav x-data="{ open: false }" aria-label="Main navigation"
     class="relative z-20 border-b border-white/10 bg-ink-850/95 text-ink-text shadow-[0_8px_28px_rgba(0,0,0,0.22)] backdrop-blur-xl">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div class="flex h-16 justify-between">
@@ -72,8 +72,14 @@
                     content-classes="py-1.5 border border-white/10 rounded-[var(--radius-control)] bg-ink-750/95 shadow-[0_16px_36px_-18px_rgba(0,0,0,0.8)] backdrop-blur-xl">
                     <x-slot name="trigger">
                         <button
+                            x-bind:aria-expanded="open.toString()"
                             class="inline-flex items-center rounded-[var(--radius-control)] border border-transparent px-3 py-2 text-sm font-medium leading-4 text-ink-muted transition-colors duration-quick hover:border-white/10 hover:bg-white/5 hover:text-ink-text focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
-                            <div>{{ Auth::user()->name }}</div>
+                            <span class="text-start">
+                                <span class="block">{{ Auth::user()->name }}</span>
+                                @if (Auth::user()->isSuperAdmin())
+                                    <span class="mt-1 block text-xs font-normal text-ink-subtle">{{ __('Super admin account') }}</span>
+                                @endif
+                            </span>
 
                             <div class="ms-1">
                                 <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg"
@@ -180,6 +186,9 @@
         <div class="border-t border-white/10 px-1 pb-1 pt-4">
             <div class="px-4">
                 <div class="text-base font-medium text-[#F8FAFC]">{{ Auth::user()->name }}</div>
+                @if (Auth::user()->isSuperAdmin())
+                    <div class="mt-1 text-xs font-medium text-accent-200">{{ __('Super admin account') }}</div>
+                @endif
                 <div class="text-sm font-medium text-[#A59EB8]">{{ Auth::user()->email }}</div>
             </div>
 

@@ -1,9 +1,9 @@
 <x-app-layout>
-    <div class="mx-auto max-w-5xl space-y-6">
-        <header>
-            <p class="text-sm font-medium text-accent-200">Platform governance</p>
-            <h1 class="mt-2 text-3xl font-bold tracking-tight text-ink-text">Platform settings</h1>
-            <p class="mt-2 max-w-2xl text-sm leading-6 text-ink-subtle">Control registration, approved account domains, and AI availability. Secret values remain in the deployment environment and are never shown here.</p>
+    <div class="mx-auto max-w-5xl space-y-5">
+        <header class="border-b border-white/10 pb-5">
+            <p class="text-xs font-semibold tracking-[0.12em] text-ink-subtle">PLATFORM GOVERNANCE</p>
+            <h1 class="mt-1 text-3xl font-semibold tracking-tight text-ink-text">Platform settings</h1>
+            <p class="mt-1 max-w-2xl text-sm leading-6 text-ink-subtle">Control registration, approved account domains, and AI availability. Secret values stay in the deployment environment and are never shown here.</p>
         </header>
 
         @if (session('status'))
@@ -19,17 +19,28 @@
         <section class="grid gap-3 sm:grid-cols-2" aria-label="Credential readiness">
             @foreach (['mailer' => 'Mail delivery', 'gemini' => 'Gemini provider', 'groq' => 'Groq provider'] as $key => $label)
                 @php $item = $health[$key]; @endphp
-                <div class="app-glass-panel flex items-center justify-between gap-4 p-4">
+                @php
+                    $statusTone = match ($item['status']) {
+                        'ready', 'configured' => 'bg-emerald-400',
+                        'missing' => 'bg-amber-300',
+                        'recent_failure', 'unavailable' => 'bg-rose-400',
+                        default => 'bg-ink-faint',
+                    };
+                @endphp
+                <div class="flex items-center justify-between gap-4 rounded-[var(--radius-control)] border border-white/10 bg-ink-850/75 p-4">
                     <div>
                         <h2 class="font-medium text-ink-text">{{ $label }}</h2>
                         <p class="mt-1 text-sm text-ink-subtle">{{ $item['detail'] }}</p>
                     </div>
-                    <span class="shrink-0 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium capitalize text-ink-soft">{{ str_replace('_', ' ', $item['status']) }}</span>
+                    <span class="inline-flex shrink-0 items-center gap-2 text-xs font-medium capitalize text-ink-soft">
+                        <span class="size-1.5 rounded-full {{ $statusTone }}" aria-hidden="true"></span>
+                        {{ str_replace('_', ' ', $item['status']) }}
+                    </span>
                 </div>
             @endforeach
         </section>
 
-        <form method="POST" action="{{ route('super-admin.settings.update') }}" class="app-glass-panel space-y-6 p-5 sm:p-7" onsubmit="return confirm('Save these platform rules? Changes affect new registrations and AI requests immediately.')">
+        <form method="POST" action="{{ route('super-admin.settings.update') }}" class="space-y-6 rounded-[var(--radius-panel)] border border-white/10 bg-ink-850/75 p-5 sm:p-7" onsubmit="return confirm('Save these platform rules? Changes affect new registrations and AI requests immediately.')">
             @csrf
             @method('PATCH')
             <section class="space-y-4" aria-labelledby="registration-heading">

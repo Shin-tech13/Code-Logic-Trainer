@@ -6,17 +6,17 @@
             ['value' => 'denied', 'label' => 'Denied'],
         ];
     @endphp
-    <div class="mx-auto max-w-7xl space-y-6">
-        <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div class="mx-auto max-w-7xl space-y-5">
+        <header class="flex flex-col gap-3 border-b border-white/10 pb-5 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <p class="text-sm font-medium text-accent-200">Platform governance</p>
-                <h1 class="mt-2 text-3xl font-bold tracking-tight text-ink-text">Audit logs</h1>
-                <p class="mt-2 max-w-2xl text-sm leading-6 text-ink-subtle">Append-only records of role, access, settings, and recovery changes. Sensitive values are redacted.</p>
+                <p class="text-xs font-semibold tracking-[0.12em] text-ink-subtle">PLATFORM GOVERNANCE</p>
+                <h1 class="mt-1 text-3xl font-semibold tracking-tight text-ink-text">Audit logs</h1>
+                <p class="mt-1 max-w-2xl text-sm leading-6 text-ink-subtle">Append-only records of role, access, settings, and recovery changes. Sensitive values are redacted.</p>
             </div>
             <a href="{{ route('super-admin.dashboard') }}" class="app-secondary-button inline-flex min-h-10 items-center justify-center px-4 text-sm">System overview</a>
         </header>
 
-        <form method="GET" action="{{ route('super-admin.audit-logs') }}" class="app-glass-panel grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
+        <form method="GET" action="{{ route('super-admin.audit-logs') }}" class="grid gap-4 rounded-[var(--radius-panel)] border border-white/10 bg-ink-850/75 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-5 lg:items-end">
             <div>
                 <label for="action" class="auth-label">Action</label>
                 <input id="action" name="action" value="{{ request('action') }}" class="auth-input mt-2 block w-full" placeholder="role.changed">
@@ -36,7 +36,7 @@
             <button type="submit" class="auth-primary-button inline-flex min-h-11 items-center justify-center px-4 text-sm font-semibold">Filter log</button>
         </form>
 
-        <section class="app-glass-panel overflow-hidden" aria-label="Audit event records">
+        <section class="overflow-hidden rounded-[var(--radius-panel)] border border-white/10 bg-ink-850/75" aria-label="Audit event records">
             <div class="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
                 <h2 class="font-semibold text-ink-text">Recorded events</h2>
                 <p class="text-sm text-ink-subtle">{{ number_format($logs->total()) }} events</p>
@@ -54,7 +54,7 @@
                     </thead>
                     <tbody class="divide-y divide-white/[0.08]">
                         @forelse ($logs as $log)
-                            <tr class="align-top">
+                            <tr class="align-top transition-colors duration-quick hover:bg-white/[0.025]">
                                 <td class="whitespace-nowrap px-5 py-4 text-sm tabular-nums text-ink-soft">{{ $log->created_at?->format('Y-m-d H:i:s') ?? '—' }}</td>
                                 <td class="px-5 py-4 text-sm text-ink-soft">
                                     @if ($log->actor)
@@ -70,7 +70,10 @@
                                 </td>
                                 <td class="px-5 py-4">
                                     <span class="block font-mono text-sm text-ink-text">{{ $log->action }}</span>
-                                    <span class="mt-1 inline-flex rounded-full border px-2 py-0.5 text-xs {{ $log->outcome === 'denied' ? 'border-rose-300/25 bg-rose-300/10 text-rose-100' : 'border-emerald-300/25 bg-emerald-300/10 text-emerald-100' }}">{{ ucfirst($log->outcome) }}</span>
+                                    <span class="mt-1 inline-flex items-center gap-2 text-xs {{ $log->outcome === 'denied' ? 'text-rose-200' : 'text-emerald-200' }}">
+                                        <span class="size-1.5 rounded-full {{ $log->outcome === 'denied' ? 'bg-rose-400' : 'bg-emerald-400' }}" aria-hidden="true"></span>
+                                        {{ ucfirst($log->outcome) }}
+                                    </span>
                                 </td>
                                 <td class="max-w-[30rem] px-5 py-4">
                                     <pre class="whitespace-pre-wrap break-words font-mono text-xs leading-5 text-ink-subtle">{{ json_encode($log->metadata ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>

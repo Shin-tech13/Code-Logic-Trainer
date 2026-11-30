@@ -6,6 +6,7 @@ use App\Exceptions\FinalSuperAdminException;
 use App\Models\AuditLog;
 use App\Models\PlatformSetting;
 use App\Models\User;
+use App\Services\PlatformOverviewService;
 use App\Services\PlatformSettingsService;
 use App\Services\SuperAdminGuardrail;
 use App\Services\SystemHealthCheckService;
@@ -19,35 +20,28 @@ use Illuminate\View\View;
 
 class SuperAdminController extends Controller
 {
-    public function dashboard(SystemHealthCheckService $health): View
+    public function dashboard(PlatformOverviewService $overview): View
     {
-        $healthStatus = $health->inspect();
-        $counts = ['admins' => null, 'active_accounts' => null, 'suspended_accounts' => null, 'active_super_admins' => null];
-        if ($healthStatus['database']['status'] === 'ready') {
-            $counts = [
-                'admins' => User::query()->where('role', User::ROLE_ADMIN)->count(),
-                'active_accounts' => User::query()->where('account_status', 'approved')->count(),
-                'suspended_accounts' => User::query()->where('account_status', 'suspended')->count(),
-                'active_super_admins' => User::query()
-                    ->where('role', User::ROLE_SUPER_ADMIN)
-                    ->where('account_status', 'approved')
-                    ->count(),
-            ];
-        }
-
-        return view('super-admin.dashboard', [
-            'health' => $healthStatus,
-            'counts' => $counts,
-        ]);
+        return view('super-admin.dashboard', $overview->data());
     }
 
-    public function accounts(): View
+    public function accounts(Request $request): View
     {
+        $statusFilter = $request->validate([
+            'status' => ['nullable', Rule::in(['all', 'active', 'suspended'])],
+        ])['status'] ?? 'all';
+
+        $users = User::query()
+            ->when($statusFilter === 'active', fn ($query) => $query->where('account_status', 'approved'))
+            ->when($statusFilter === 'suspended', fn ($query) => $query->where('account_status', 'suspended'))
+            ->orderByRaw("CASE WHEN role = 'super_admin' THEN 0 ELSE 1 END")
+            ->orderBy('name')
+            ->paginate(20)
+            ->withQueryString();
+
         return view('super-admin.accounts', [
-            'users' => User::query()
-                ->orderByRaw("CASE WHEN role = 'super_admin' THEN 0 ELSE 1 END")
-                ->orderBy('name')
-                ->paginate(20),
+            'users' => $users,
+            'statusFilter' => $statusFilter,
             'activeSuperAdminCount' => User::query()
                 ->where('role', User::ROLE_SUPER_ADMIN)
                 ->where('account_status', 'approved')
@@ -75,8 +69,14 @@ class SuperAdminController extends Controller
 
         $validated = $request->validate([
             'role' => ['required', Rule::in(User::GOVERNANCE_ASSIGNABLE_ROLES)],
+            'reason' => ['nullable', 'string', 'max:1000'],
         ]);
         $this->authorize('updateRole', [$user, $validated['role']]);
+
+        $before = $user->role;
+        if ($before === $validated['role']) {
+            return back()->with('status', 'No role change was needed.');
+        }
 
         if ($validated['role'] === User::ROLE_PROFESSOR
             && ! $settings->emailDomainAllowed('professor', (string) $user->personal_email)) {
@@ -85,17 +85,21 @@ class SuperAdminController extends Controller
             ]);
         }
 
-        $before = $user->role;
+        $reason = trim((string) ($validated['reason'] ?? ''));
         try {
-            DB::transaction(function () use ($guardrail, $user, $validated, $before): void {
+            DB::transaction(function () use ($guardrail, $user, $validated, $before, $reason): void {
                 $guardrail->update($user, [
                     'role' => $validated['role'],
                     'is_whitelisted' => $validated['role'] === User::ROLE_STUDENT,
                 ]);
-                AuditLog::record('role.changed', $user, [
+                $metadata = [
                     'before' => $before,
                     'after' => $validated['role'],
-                ]);
+                ];
+                if ($reason !== '') {
+                    $metadata['reason'] = $reason;
+                }
+                AuditLog::record('role.changed', $user, $metadata);
                 if ($validated['role'] === User::ROLE_ADMIN && $before !== User::ROLE_ADMIN) {
                     AuditLog::record('admin.created', $user, [
                         'role' => User::ROLE_ADMIN,
