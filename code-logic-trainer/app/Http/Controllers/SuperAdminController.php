@@ -6,10 +6,12 @@ use App\Exceptions\FinalSuperAdminException;
 use App\Models\AuditLog;
 use App\Models\PlatformSetting;
 use App\Models\User;
+use App\Services\AuditLogPresenter;
 use App\Services\PlatformOverviewService;
 use App\Services\PlatformSettingsService;
 use App\Services\SuperAdminGuardrail;
 use App\Services\SystemHealthCheckService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -221,14 +223,14 @@ class SuperAdminController extends Controller
         return back()->with('status', 'Platform settings have been saved.');
     }
 
-    public function auditLogs(Request $request): View
+    public function auditLogs(Request $request, AuditLogPresenter $presenter): View|JsonResponse
     {
         $this->authorize('viewAny', new AuditLog);
         $validated = $request->validate([
             'action' => ['nullable', 'string', 'max:100'],
             'outcome' => ['nullable', Rule::in(['success', 'denied'])],
-            'from' => ['nullable', 'date'],
-            'to' => ['nullable', 'date', 'after_or_equal:from'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
         ]);
 
         $logs = AuditLog::query()
@@ -238,10 +240,32 @@ class SuperAdminController extends Controller
             ->when($validated['from'] ?? null, fn ($query, $from) => $query->whereDate('created_at', '>=', $from))
             ->when($validated['to'] ?? null, fn ($query, $to) => $query->whereDate('created_at', '<=', $to))
             ->latest('created_at')
-            ->paginate(30)
+            ->paginate(6)
             ->withQueryString();
 
-        return view('super-admin.audit-logs', compact('logs'));
+        $logs->setCollection(
+            $logs->getCollection()->map(fn (AuditLog $log): array => $presenter->present($log)),
+        );
+        $hasActiveFilters = array_filter(
+            $validated,
+            static fn ($value) => $value !== null && $value !== '',
+        ) !== [];
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'html' => view('super-admin.partials.audit-log-rows', [
+                    'events' => $logs->getCollection(),
+                    'hasActiveFilters' => $hasActiveFilters,
+                ])->render(),
+                'showing' => min($logs->currentPage() * $logs->perPage(), $logs->total()),
+                'total' => $logs->total(),
+                'nextPageUrl' => $logs->nextPageUrl(),
+            ]);
+        }
+
+        $filters = $validated;
+
+        return view('super-admin.audit-logs', compact('logs', 'filters', 'hasActiveFilters'));
     }
 
     /** @return list<string> */

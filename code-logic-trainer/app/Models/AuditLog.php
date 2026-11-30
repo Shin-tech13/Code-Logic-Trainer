@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Arr;
 use LogicException;
 
 class AuditLog extends Model
@@ -58,23 +57,54 @@ class AuditLog extends Model
         ]);
     }
 
+    /**
+     * Return metadata safe to render in the super-admin audit interface.
+     *
+     * @return array<string|int, mixed>
+     */
+    public function redactedMetadata(): array
+    {
+        return self::redactMetadata($this->metadata ?? []);
+    }
+
+    /**
+     * @param  array<string|int, mixed>  $metadata
+     * @return array<string|int, mixed>
+     */
     private static function redactMetadata(array $metadata): array
     {
         $redacted = [];
 
         foreach ($metadata as $key => $value) {
-            if (preg_match('/password|token|secret|api[_-]?key|credential|hash/i', (string) $key) === 1) {
+            if (preg_match('/password|passwd|passphrase|token|secret|api[_-]?key|credential|hash|authorization|cookie|private[_-]?key|recovery[_-]?code/i', (string) $key) === 1) {
                 $redacted[$key] = '[redacted]';
 
                 continue;
             }
 
-            $redacted[$key] = is_array($value)
-                ? self::redactMetadata($value)
-                : Arr::wrap($value)[0] ?? null;
+            $redacted[$key] = match (true) {
+                is_array($value) => self::redactMetadata($value),
+                is_string($value) => self::redactInlineSecrets($value),
+                is_scalar($value), $value === null => $value,
+                default => '[redacted]',
+            };
         }
 
         return $redacted;
+    }
+
+    private static function redactInlineSecrets(string $value): string
+    {
+        $patterns = [
+            '#\b(Bearer|Basic)\s+[A-Za-z0-9._~+/-]+=*#i',
+            '~\b(password|passwd|passphrase|token|secret|api[_-]?key|credential|authorization|cookie|private[_-]?key|recovery[_-]?code)\s*[:=]\s*("[^"]*"|\'[^\']*\'|[^\s,;]+)~i',
+        ];
+        $replacements = [
+            '$1 [redacted]',
+            '$1=[redacted]',
+        ];
+
+        return preg_replace($patterns, $replacements, $value) ?? '[redacted]';
     }
 
     public function actor(): BelongsTo
