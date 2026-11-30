@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -23,7 +24,7 @@ class AuthenticatedSessionController extends Controller
         $request->session()->regenerate();
 
         $user = Auth::user();
-        if (! $user->isApproved() || ! in_array($user->role, ['admin', 'professor', 'student'], true)) {
+        if (! $user->isApproved() || ! in_array($user->role, User::ROLES, true)) {
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
@@ -43,9 +44,16 @@ class AuthenticatedSessionController extends Controller
             ]);
         }
 
-        $destination = $user->isAdmin()
-            ? 'users.index'
-            : ($user->isProfessor() ? 'professor.dashboard' : 'student.dashboard');
+        if ($user->must_change_password) {
+            return redirect()->route('password.first-login');
+        }
+
+        $destination = match ($user->role) {
+            User::ROLE_SUPER_ADMIN => 'super-admin.dashboard',
+            User::ROLE_ADMIN => 'users.index',
+            User::ROLE_PROFESSOR => 'professor.dashboard',
+            default => 'student.dashboard',
+        };
 
         return redirect()->route($destination);
     }

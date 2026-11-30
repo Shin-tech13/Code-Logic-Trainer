@@ -11,8 +11,10 @@ use App\Http\Controllers\WhitelistController;
 use App\Http\Controllers\CodeChallengeController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\AdminUserController;
+use App\Http\Controllers\Auth\MustChangePasswordController;
 use App\Http\Controllers\ProfessorStudentController;
 use App\Http\Controllers\AnalyticsController;
+use App\Http\Controllers\SuperAdminController;
 
 // Route signed-in users to their role dashboard.
 Route::get('/', function () {
@@ -23,10 +25,14 @@ Route::get('/', function () {
     }
 
     abort_unless(
-        $user->isApproved() && in_array($user->role, ['admin', 'professor', 'student'], true),
+        $user->isApproved() && in_array($user->role, User::ROLES, true),
         403,
         'This account is not authorized to access the application.'
     );
+
+    if ($user->isSuperAdmin()) {
+        return redirect()->route('super-admin.dashboard');
+    }
 
     if ($user->isAdmin()) {
         return redirect()->route('users.index');
@@ -43,6 +49,10 @@ Route::get('/dashboard', function () {
 
     if (! ($user instanceof User)) {
         abort(403);
+    }
+
+    if ($user->isSuperAdmin()) {
+        return redirect()->route('super-admin.dashboard');
     }
 
     if ($user->isAdmin()) {
@@ -64,6 +74,17 @@ Route::middleware(['auth', 'account-approved', 'admin'])->prefix('admin')->name(
     Route::post('/users', [AdminUserController::class, 'store'])->name('users.store');
     Route::patch('/users/{user}/role', [AdminUserController::class, 'updateRole'])->name('users.role.update');
     Route::patch('/users/{user}/status', [AdminUserController::class, 'updateStatus'])->name('users.status.update');
+});
+
+Route::middleware(['auth', 'account-approved', 'super-admin'])->prefix('super-admin')->name('super-admin.')->group(function () {
+    Route::get('/', [SuperAdminController::class, 'dashboard'])->name('dashboard');
+    Route::get('/accounts', [SuperAdminController::class, 'accounts'])->name('accounts.index');
+    Route::patch('/accounts/{user}/role', [SuperAdminController::class, 'updateRole'])->name('accounts.role.update');
+    Route::patch('/accounts/{user}/status', [SuperAdminController::class, 'updateStatus'])->name('accounts.status.update');
+    Route::delete('/accounts/{user}', [SuperAdminController::class, 'destroy'])->name('accounts.destroy');
+    Route::get('/settings', [SuperAdminController::class, 'settings'])->name('settings');
+    Route::patch('/settings', [SuperAdminController::class, 'updateSettings'])->name('settings.update');
+    Route::get('/audit-logs', [SuperAdminController::class, 'auditLogs'])->name('audit-logs');
 });
 
 // Professor routes
@@ -147,6 +168,11 @@ Route::middleware(['auth', 'account-approved', 'student'])->prefix('live')->name
 });
 
 Route::middleware(['auth', 'account-approved'])->group(function () {
+    Route::get('/password/first-login', [MustChangePasswordController::class, 'create'])
+        ->name('password.first-login');
+    Route::put('/password/first-login', [MustChangePasswordController::class, 'store'])
+        ->name('password.first-login.update');
+
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');

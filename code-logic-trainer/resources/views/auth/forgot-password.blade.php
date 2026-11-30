@@ -5,6 +5,9 @@
     </header>
 
     <x-auth-session-status class="auth-session-status mb-5" :status="session('status')" />
+    <p class="-mt-2 mb-5 text-center text-xs leading-5 text-ink-subtle">
+        {{ __('If the reset link doesn’t arrive within a minute, check your Spam/Junk folder.') }}
+    </p>
 
     <form method="POST" action="{{ route('password.email') }}" class="space-y-5" x-data="{ loading: false }" x-on:submit="loading = true">
         @csrf

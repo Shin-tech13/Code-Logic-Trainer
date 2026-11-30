@@ -40,6 +40,12 @@ The seeded accounts are `admin1@codelogic.com` (Admin One), `admin2@codelogic.co
 
 Public registration asks for a personal email address, year level, student ID, and password, then creates a pending student account with a generated `@codelogic.com` login address. Year level and student ID are required for new registrations; their database columns remain nullable so legacy accounts continue to work until updated. The personal email is private and is used for account and password-recovery notifications. New login addresses are shown after registration and in the confirmation email. Professors and admins can review pending accounts in the user directory; professors may approve student accounts only after assigning the student to one of their classes, while only admins can change roles or suspend accounts. On `/professor/students`, professors can assign a registered student or active whitelisted email to one of their saved classes and filter the managed list by class. Pre-registration email assignments convert into the existing classroom-student pivot when the matching student registers. Approval also authorizes the student for the existing self-study whitelist gate. Live quizzes apply their saved session roster independently, including to approved students who are invited by email for only that session.
 
+## Platform governance
+
+The `super_admin` role is separate from teaching and routine account management. Regular admins can assign only student or professor roles; super admins can govern platform accounts and settings but cannot use professor quiz or grading routes. Create or recover super admins through Render Environment Variables and a redeploy, without paid Shell access; see [docs/SUPER_ADMIN_RECOVERY.md](docs/SUPER_ADMIN_RECOVERY.md). Super-admin actions are recorded in append-only audit logs, and the final active super admin cannot be demoted, suspended, or deleted. Provider health shows configuration status without revealing credentials.
+
+The super-admin settings page can close public student registration, restrict student/professor email domains, and disable Cassie, Gemini, or Groq. The allowed-domain lists are empty by default (all domains allowed); provider keys remain private environment variables. Apply the included password-change, audit-log, and platform-settings migrations with `php artisan migrate --force` only against the intended deployment database after backup.
+
 Students can view and update their own name, private recovery email, and optional age in their profile; their Code Logic login address, student ID, year level, and enrolled classes are shown there. Professors can manage name, recovery email, age, year level, student ID, and class for students connected to them through account attribution, an active whitelist entry, or one of their classrooms. Student quiz history combines completed self-study attempts with completed live-session participation records and uses saved question explanations where available.
 
 ## Analytics and progress
@@ -70,23 +76,18 @@ php artisan migrate --force
 
 Do not use `migrate:fresh` on an existing deployment. The existing Docker `entrypoint.sh` also runs migrations at startup; choose either that deployment path or a controlled manual migration, and do not point either at production until you have reviewed the migration and backup.
 
-The application queues registration and approval notifications. Configure a real Laravel mail transport and sender address, then run a persistent queue worker (for example, `php artisan queue:work --tries=3`) in the deployment environment. The default mailer in `config/mail.php` is `log`, so real delivery is not enabled unless the deployment environment configures a mail transport. Password reset links expire after 60 minutes. Failed queue jobs should be monitored and retried after mail configuration issues are fixed.
+The application queues registration and approval notifications. Configure a real Laravel mail transport and verified sender address, then run a persistent queue worker (for example, `php artisan queue:work --tries=3`) in the deployment environment. Password reset links expire after 60 minutes. Failed queue jobs should be monitored and retried after mail configuration issues are fixed.
 
-For Gmail password-reset delivery, use a Google App Password rather than the account's normal password. The Gmail account must have 2-Step Verification enabled, then create an App Password and place it in `MAIL_PASSWORD`. Never commit or share the app password. Configure the deployment environment with:
+Brevo is the recommended mail transport for Render. It sends through Brevo's HTTPS API, so it does not depend on SMTP ports or a custom domain. Verify the sender address you choose in Brevo, then configure the Render service environment with:
 
 ```dotenv
-MAIL_MAILER=smtp
-MAIL_SCHEME=smtp
-MAIL_HOST=smtp.gmail.com
-MAIL_PORT=587
-MAIL_USERNAME=codelogictrainer@gmail.com
-MAIL_PASSWORD="your-16-character-gmail-app-password"
-MAIL_ENCRYPTION=tls
-MAIL_FROM_ADDRESS=codelogictrainer@gmail.com
+MAIL_MAILER=brevo
+BREVO_API_KEY=your_brevo_api_key
+MAIL_FROM_ADDRESS=your_verified_sender_address
 MAIL_FROM_NAME="Code Logic Trainer"
 ```
 
-After changing mail environment variables, rebuild Laravel configuration and restart the web process. Also rotate any previously exposed or normal Gmail password. SMTP authentication failures are hidden from password-reset users but recorded in the Laravel log.
+You can use `BREVO_DSN=brevo+api://YOUR_API_KEY@default` instead of `BREVO_API_KEY` if you prefer a DSN. Keep the Brevo API key in Render's environment settings only; never commit or share it. After changing mail environment variables, restart or redeploy the web service and queue worker so Laravel reloads configuration. Password-reset users continue to receive an account-safe generic response; delivery failures are logged with sanitized diagnostics that exclude mail credentials, email addresses, and reset tokens. Resend remains available with `MAIL_MAILER=resend` and `RESEND_API_KEY`; Gmail SMTP is also available as an alternative.
 
 After the migration and deployment, verify login and role-based pages, set private recovery email addresses for existing accounts that do not have one, configure/verify mail delivery, and ensure the queue worker is running. The migration keeps existing accounts approved to avoid locking them out. The student-profile migration adds nullable age/year-level/student-ID columns; existing students are not backfilled or blocked, and professors can complete legacy details. Existing creator attribution remains unchanged; new registrations using a professor-whitelisted personal email are attributed to that professor.
 

@@ -1,14 +1,19 @@
 <?php
 
-use App\Models\User;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
+use App\Models\User;
 use App\Notifications\AccountApproved;
 use App\Notifications\AccountPendingApproval;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Transport\ResendTransport;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Symfony\Component\Mailer\Bridge\Brevo\Transport\BrevoApiTransport;
+use Symfony\Component\Mailer\Exception\TransportException;
 
 uses(RefreshDatabase::class);
 
@@ -221,10 +226,10 @@ test('admins can change another user role and status but cannot change their own
     ]);
 
     $this->actingAs($admin)
-        ->patch(route('admin.users.role.update', $student), ['role' => 'admin'])
+        ->patch(route('admin.users.role.update', $student), ['role' => 'professor'])
         ->assertRedirect();
 
-    expect($student->fresh()->role)->toBe('admin');
+    expect($student->fresh()->role)->toBe('professor');
 
     $this->actingAs($admin)
         ->patch(route('admin.users.status.update', $student), ['status' => 'suspended'])
@@ -277,9 +282,13 @@ test('password reset uses the private address and returns the same response for 
         'email' => 'jane@codelogic.com',
         'personal_email' => 'jane.personal@example.test',
     ]);
-    $genericStatus = 'If an account matches that Code Logic login address, a password reset link has been sent to its recovery email.';
+    $genericStatus = 'If an account matches that Code Logic login address, we’ll try to send a password reset link to its recovery email.';
 
     expect($user->routeNotificationForMail())->toBe('jane.personal@example.test');
+
+    $this->get(route('password.request'))
+        ->assertOk()
+        ->assertSee('If the reset link doesn’t arrive within a minute, check your Spam/Junk folder.');
 
     $this->from(route('password.request'))
         ->post(route('password.email'), ['email' => $user->email])
@@ -308,6 +317,7 @@ test('password reset diagnostics redact mail credentials emails and reset tokens
             'mailer-account@gmail.com',
             'sensitive-app-password',
             'private-recipient@example.test',
+            'brevo_test_api_key',
         ],
     );
 
@@ -317,9 +327,73 @@ test('password reset diagnostics redact mail credentials emails and reset tokens
         ->not->toContain('private-recipient@example.test')
         ->not->toContain('sensitive-app-password')
         ->not->toContain('sensitive-encoded-credentials')
+        ->not->toContain('brevo_test_api_key')
         ->not->toContain($token);
 
     expect($sanitized)->not->toContain("\n");
+});
+
+test('password reset mail failure is logged and returns a safe status instead of a server error', function () {
+    config(['services.brevo.key' => 'brevo_test_api_key']);
+
+    Password::shouldReceive('sendResetLink')
+        ->once()
+        ->andThrow(new TransportException('Brevo request failed for brevo_test_api_key'));
+
+    Log::shouldReceive('error')
+        ->once()
+        ->withArgs(function (string $message, array $context): bool {
+            return $message === 'Password reset notification could not be delivered.'
+                && ! str_contains($context['error'], 'brevo_test_api_key')
+                && str_contains($context['error'], '[redacted]');
+        });
+
+    $this->from(route('password.request'))
+        ->post(route('password.email'), ['email' => 'jane@codelogic.com'])
+        ->assertRedirect(route('password.request'))
+        ->assertSessionHas(
+            'status',
+            'If an account matches that Code Logic login address, we’ll try to send a password reset link to its recovery email.'
+        );
+});
+
+test('resend mail transport builds with the configured api key', function () {
+    config([
+        'mail.default' => 'resend',
+        'services.resend.key' => 're_test_key_for_transport_setup',
+    ]);
+
+    expect(Mail::mailer('resend')->getSymfonyTransport())
+        ->toBeInstanceOf(ResendTransport::class);
+});
+
+test('brevo mail transport supports an api key or dsn and rejects missing credentials', function () {
+    config([
+        'mail.mailers.brevo.key' => 'brevo_test_api_key',
+        'mail.mailers.brevo.dsn' => null,
+        'services.brevo.key' => null,
+    ]);
+
+    expect(Mail::mailer('brevo')->getSymfonyTransport())
+        ->toBeInstanceOf(BrevoApiTransport::class);
+
+    Mail::purge('brevo');
+    config([
+        'mail.mailers.brevo.key' => null,
+        'mail.mailers.brevo.dsn' => 'brevo+api://brevo_test_api_key@default',
+    ]);
+
+    expect(Mail::mailer('brevo')->getSymfonyTransport())
+        ->toBeInstanceOf(BrevoApiTransport::class);
+
+    Mail::purge('brevo');
+    config([
+        'mail.mailers.brevo.dsn' => null,
+        'services.brevo.key' => null,
+    ]);
+
+    expect(fn () => Mail::mailer('brevo')->getSymfonyTransport())
+        ->toThrow(InvalidArgumentException::class, 'Brevo mail transport requires BREVO_API_KEY or BREVO_DSN.');
 });
 
 test('password reset token can update the account password and reuse is rejected', function () {

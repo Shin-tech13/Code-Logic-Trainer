@@ -4,14 +4,27 @@
         <div class="flex h-16 justify-between">
             <div class="flex">
                 <div class="shrink-0 flex items-center">
-                    <a href="{{ Auth::user()->isAdmin() ? route('users.index') : (Auth::user()->isProfessor() ? route('professor.dashboard') : route('student.dashboard')) }}"
+                    <a href="{{ Auth::user()->isSuperAdmin() ? route('super-admin.dashboard') : (Auth::user()->isAdmin() ? route('users.index') : (Auth::user()->isProfessor() ? route('professor.dashboard') : route('student.dashboard'))) }}"
                         class="rounded-[var(--radius-control)] transition-opacity duration-quick hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 focus-visible:ring-offset-4 focus-visible:ring-offset-ink-850">
                         <x-application-logo class="block h-8 w-auto sm:h-9" />
                     </a>
                 </div>
 
                 <div class="hidden gap-1 sm:-my-px sm:ms-8 sm:flex lg:ms-10">
-                    @if (Auth::user()->isAdmin())
+                    @if (Auth::user()->isSuperAdmin())
+                        <x-nav-link :href="route('super-admin.dashboard')" :active="request()->routeIs('super-admin.dashboard')">
+                            {{ __('Platform overview') }}
+                        </x-nav-link>
+                        <x-nav-link :href="route('super-admin.accounts.index')" :active="request()->routeIs('super-admin.accounts.*')">
+                            {{ __('Account governance') }}
+                        </x-nav-link>
+                        <x-nav-link :href="route('super-admin.settings')" :active="request()->routeIs('super-admin.settings*')">
+                            {{ __('Platform settings') }}
+                        </x-nav-link>
+                        <x-nav-link :href="route('super-admin.audit-logs')" :active="request()->routeIs('super-admin.audit-logs')">
+                            {{ __('Audit logs') }}
+                        </x-nav-link>
+                    @elseif (Auth::user()->isAdmin())
                         <x-nav-link :href="route('users.index')" :active="request()->routeIs('users.*') || request()->routeIs('admin.users.*')">
                             {{ __('Users') }}
                         </x-nav-link>
@@ -109,7 +122,20 @@
     <div :class="{ 'block': open, 'hidden': !open }"
         class="hidden border-t border-white/8 bg-ink-850/95 px-4 pb-3 pt-2 sm:hidden">
         <div class="space-y-1">
-            @if (Auth::user()->isAdmin())
+            @if (Auth::user()->isSuperAdmin())
+                <x-responsive-nav-link :href="route('super-admin.dashboard')" :active="request()->routeIs('super-admin.dashboard')">
+                    {{ __('Platform overview') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('super-admin.accounts.index')" :active="request()->routeIs('super-admin.accounts.*')">
+                    {{ __('Account governance') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('super-admin.settings')" :active="request()->routeIs('super-admin.settings*')">
+                    {{ __('Platform settings') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('super-admin.audit-logs')" :active="request()->routeIs('super-admin.audit-logs')">
+                    {{ __('Audit logs') }}
+                </x-responsive-nav-link>
+            @elseif (Auth::user()->isAdmin())
                 <x-responsive-nav-link :href="route('users.index')" :active="request()->routeIs('users.*') || request()->routeIs('admin.users.*')">
                     {{ __('Users') }}
                 </x-responsive-nav-link>

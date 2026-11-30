@@ -134,6 +134,7 @@ class GeminiQuizService
     protected function request(string $action, array $payload): string
     {
         $url = "{$this->apiUrl}/{$this->model}:{$action}";
+        $health = app(AiProviderHealthReporter::class);
 
         for ($attempt = 1; $attempt <= 3; $attempt++) {
             try {
@@ -145,6 +146,7 @@ class GeminiQuizService
             } catch (ConnectionException $exception) {
                 $failure = new GeminiProviderException(null, null, null, $exception);
                 if ($attempt === 3) {
+                    $health->recordFailure('gemini', 'connection');
                     throw $failure;
                 }
 
@@ -168,11 +170,13 @@ class GeminiQuizService
                     $this->retryAfterSeconds($response->header('Retry-After')),
                 );
                 if (! $failure->transient || $attempt === 3) {
+                    $health->recordFailure('gemini', 'http_'.$response->status());
                     throw $failure;
                 }
 
                 $delay = $this->retryDelayMilliseconds($attempt, $failure->retryAfterSeconds);
                 if ($delay === null) {
+                    $health->recordFailure('gemini', 'retry_limit');
                     throw $failure;
                 }
 
@@ -184,12 +188,16 @@ class GeminiQuizService
             $text = (string) $response->json('candidates.0.content.parts.0.text', '');
             $finishReason = $response->json('candidates.0.finishReason');
             if ($finishReason === 'MAX_TOKENS' || $text === '') {
+                $health->recordFailure('gemini', 'invalid_output');
                 throw new InvalidQuizOutputException('gemini');
             }
+
+            $health->recordSuccess('gemini');
 
             return $text;
         }
 
+        $health->recordFailure('gemini', 'retry_limit');
         throw new GeminiProviderException(null, null);
     }
 
@@ -235,6 +243,12 @@ class GeminiQuizService
 
     protected function ensureApiKey(): void
     {
+        $settings = app(PlatformSettingsService::class);
+        if (! $settings->get('feature_cassie_enabled', true)
+            || ! $settings->get('ai_gemini_enabled', true)) {
+            throw new QuizProviderConfigurationException('gemini');
+        }
+
         if (empty($this->apiKey)) {
             throw new QuizProviderConfigurationException('gemini');
         }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Exceptions\FinalSuperAdminException;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -9,14 +10,52 @@ use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
+    public const ROLE_STUDENT = 'student';
+
+    public const ROLE_PROFESSOR = 'professor';
+
+    public const ROLE_ADMIN = 'admin';
+
+    public const ROLE_SUPER_ADMIN = 'super_admin';
+
+    public const ROLES = [
+        self::ROLE_STUDENT,
+        self::ROLE_PROFESSOR,
+        self::ROLE_ADMIN,
+        self::ROLE_SUPER_ADMIN,
+    ];
+
+    public const ADMIN_ASSIGNABLE_ROLES = [
+        self::ROLE_STUDENT,
+        self::ROLE_PROFESSOR,
+    ];
+
+    public const GOVERNANCE_ASSIGNABLE_ROLES = [
+        self::ROLE_STUDENT,
+        self::ROLE_PROFESSOR,
+        self::ROLE_ADMIN,
+    ];
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
     protected $attributes = [
-        'role' => 'student',
+        'role' => self::ROLE_STUDENT,
         'account_status' => 'approved',
         'is_whitelisted' => false,
+        'must_change_password' => false,
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $user): void {
+            $user->guardFinalActiveSuperAdmin();
+        });
+
+        static::deleting(function (self $user): void {
+            $user->guardFinalActiveSuperAdmin(deleting: true);
+        });
+    }
 
     /** @var list<string> */
     protected $fillable = [
@@ -43,24 +82,45 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_whitelisted' => 'boolean',
+            'must_change_password' => 'boolean',
             'approved_at' => 'datetime',
             'age' => 'integer',
         ];
     }
 
+    public function isSuperAdmin(): bool
+    {
+        return $this->role === self::ROLE_SUPER_ADMIN;
+    }
+
     public function isProfessor(): bool
     {
-        return $this->role === 'professor';
+        return $this->role === self::ROLE_PROFESSOR;
     }
 
     public function isAdmin(): bool
     {
-        return $this->role === 'admin';
+        return $this->role === self::ROLE_ADMIN;
+    }
+
+    public function isStaffAdmin(): bool
+    {
+        return $this->isAdmin() || $this->isSuperAdmin();
+    }
+
+    public function canManageUser(self $target): bool
+    {
+        if ($this->is($target)) {
+            return false;
+        }
+
+        return $this->isSuperAdmin()
+            || ($this->isAdmin() && ! $target->isSuperAdmin());
     }
 
     public function isStudent(): bool
     {
-        return $this->role === 'student';
+        return $this->role === self::ROLE_STUDENT;
     }
 
     public function isApproved(): bool
@@ -112,5 +172,34 @@ class User extends Authenticatable
     public function sessionParticipants()
     {
         return $this->hasMany(SessionParticipant::class, 'student_id');
+    }
+
+    private function guardFinalActiveSuperAdmin(bool $deleting = false): void
+    {
+        $wasActiveSuperAdmin = $this->exists
+            && $this->getRawOriginal('role') === self::ROLE_SUPER_ADMIN
+            && $this->getRawOriginal('account_status') === 'approved';
+
+        if (! $wasActiveSuperAdmin) {
+            return;
+        }
+
+        $willRemainActive = ! $deleting
+            && $this->role === self::ROLE_SUPER_ADMIN
+            && $this->account_status === 'approved';
+
+        if ($willRemainActive) {
+            return;
+        }
+
+        $anotherActiveSuperAdminExists = self::query()
+            ->where('role', self::ROLE_SUPER_ADMIN)
+            ->where('account_status', 'approved')
+            ->where('id', '!=', $this->getKey())
+            ->exists();
+
+        if (! $anotherActiveSuperAdminExists) {
+            throw new FinalSuperAdminException;
+        }
     }
 }

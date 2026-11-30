@@ -26,7 +26,6 @@
         $adminRoleOptions = [
             ['value' => 'student', 'label' => 'Student'],
             ['value' => 'professor', 'label' => 'Professor'],
-            ['value' => 'admin', 'label' => 'Admin'],
         ];
         $adminStatusOptions = [
             ['value' => 'approved', 'label' => 'Approved'],

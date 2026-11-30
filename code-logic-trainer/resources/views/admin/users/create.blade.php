@@ -54,7 +54,6 @@
                         id="role"
                         name="role"
                         :options="[
-                            ['value' => 'admin', 'label' => 'Admin'],
                             ['value' => 'professor', 'label' => 'Professor'],
                             ['value' => 'student', 'label' => 'Student'],
                         ]"

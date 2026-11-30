@@ -7,8 +7,10 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
-use Throwable;
 use Illuminate\View\View;
+use InvalidArgumentException;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface as HttpClientTransportExceptionInterface;
 
 class PasswordResetLinkController extends Controller
 {
@@ -31,26 +33,34 @@ class PasswordResetLinkController extends Controller
                     'status' => $status,
                 ]);
             }
-        } catch (Throwable $exception) {
-            $diagnostic = $this->sanitizeDiagnostic($exception->getMessage(), [
+        } catch (TransportExceptionInterface|HttpClientTransportExceptionInterface|InvalidArgumentException $exception) {
+            $brevoDsn = config('mail.mailers.brevo.dsn');
+            $brevoDsnKey = is_string($brevoDsn) ? parse_url($brevoDsn, PHP_URL_USER) : null;
+            $secrets = [
                 config('mail.mailers.smtp.username'),
                 config('mail.mailers.smtp.password'),
                 config('mail.from.address'),
+                config('services.resend.key'),
+                config('services.brevo.key'),
+                config('mail.mailers.brevo.key'),
+                $brevoDsn,
+                is_string($brevoDsnKey) ? rawurldecode($brevoDsnKey) : null,
                 $request->input('email'),
-            ]);
+            ];
+            $diagnostic = $this->sanitizeDiagnostic($exception->getMessage(), $secrets);
 
-            Log::warning('Password reset notification could not be delivered.', [
+            Log::error('Password reset notification could not be delivered.', [
                 'exception' => $exception::class,
                 'mailer' => config('mail.default'),
-                'host' => config('mail.mailers.smtp.host'),
-                'port' => config('mail.mailers.smtp.port'),
+                'host' => config('mail.mailers.'.config('mail.default').'.host'),
+                'port' => config('mail.mailers.'.config('mail.default').'.port'),
                 'error' => $diagnostic,
             ]);
         }
 
         return back()->with(
             'status',
-            __('If an account matches that Code Logic login address, a password reset link has been sent to its recovery email.')
+            __('If an account matches that Code Logic login address, we’ll try to send a password reset link to its recovery email.')
         );
     }
 

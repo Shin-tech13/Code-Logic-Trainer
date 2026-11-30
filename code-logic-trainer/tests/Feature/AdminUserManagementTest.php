@@ -103,7 +103,7 @@ test('directory presents pending approval and admin management actions without e
         ->assertDontSee('private.pending@example.test');
 });
 
-test('admin can create an admin role with a private contact address', function () {
+test('admin cannot create another admin role', function () {
     $admin = User::factory()->create(['role' => 'admin']);
 
     $this->actingAs($admin)
@@ -114,11 +114,10 @@ test('admin can create an admin role with a private contact address', function (
             'password' => 'StrongPassword123!',
             'password_confirmation' => 'StrongPassword123!',
         ])
-        ->assertRedirect(route('users.index'));
+        ->assertForbidden();
 
-    $createdAdmin = User::where('email', 'additionaladmin@codelogic.com')->firstOrFail();
-    expect($createdAdmin->isAdmin())->toBeTrue()
-        ->and($createdAdmin->personal_email)->toBe('admin.extra@example.test');
+    expect(User::where('personal_email', 'admin.extra@example.test')->exists())->toBeFalse()
+        ->and(\App\Models\AuditLog::query()->where('action', 'privilege.escalation.denied')->exists())->toBeTrue();
 });
 
 test('admin and professor can filter the directory by role and creator', function () {

@@ -12,6 +12,9 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__ . '/../routes/console.php',
         health: '/up',
     )
+    ->withCommands([
+        __DIR__ . '/../app/Console/Commands',
+    ])
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->trustProxies(at: '*');
 
@@ -21,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'student' => \App\Http\Middleware\EnsureStudent::class,
             'whitelisted' => \App\Http\Middleware\EnsureStudentIsWhitelisted::class,
             'admin' => \App\Http\Middleware\EnsureAdmin::class,
+            'super-admin' => \App\Http\Middleware\EnsureSuperAdmin::class,
             'user-directory' => \App\Http\Middleware\EnsureUserDirectoryAccess::class,
         ]);
     })

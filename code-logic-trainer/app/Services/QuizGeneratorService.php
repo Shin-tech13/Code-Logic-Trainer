@@ -32,6 +32,8 @@ class QuizGeneratorService
         string $format = 'multiple_choice',
         ?string $requestId = null,
     ): array {
+        $this->ensureAiEnabled();
+
         if (empty($this->apiKey)) {
             throw new QuizProviderConfigurationException('groq');
         }
@@ -77,10 +79,12 @@ class QuizGeneratorService
                     ],
                 ]);
         } catch (ConnectionException $exception) {
+            app(AiProviderHealthReporter::class)->recordFailure('groq', 'connection');
             throw new GroqProviderException(null, null, $exception);
         }
 
         if (! $response->successful()) {
+            app(AiProviderHealthReporter::class)->recordFailure('groq', 'http_'.$response->status());
             $providerErrorCode = $response->json('error.code');
             if (! is_string($providerErrorCode) && ! is_int($providerErrorCode)) {
                 $providerErrorCode = null;
@@ -95,15 +99,23 @@ class QuizGeneratorService
         $finishReason = $response->json('choices.0.finish_reason');
         $rawText = $response->json('choices.0.message.content');
         if ($finishReason === 'length' || ! is_string($rawText) || trim($rawText) === '') {
+            app(AiProviderHealthReporter::class)->recordFailure('groq', 'invalid_output');
             throw new InvalidQuizOutputException('groq');
         }
 
-        $questions = app(QuizQuestionNormalizer::class)->normalize(
-            $rawText,
-            $format,
-            $questionLimit,
-            'groq',
-        );
+        try {
+            $questions = app(QuizQuestionNormalizer::class)->normalize(
+                $rawText,
+                $format,
+                $questionLimit,
+                'groq',
+            );
+        } catch (InvalidQuizOutputException $exception) {
+            app(AiProviderHealthReporter::class)->recordFailure('groq', 'invalid_output');
+            throw $exception;
+        }
+
+        app(AiProviderHealthReporter::class)->recordSuccess('groq');
 
         return $questions;
     }
@@ -111,6 +123,7 @@ class QuizGeneratorService
     public function generateStudentQuiz(string $language, string $topic, int $count = 10): array
     {
         $count = max(5, min(20, $count));
+        $this->ensureAiEnabled();
 
         if (empty($this->apiKey)) {
             throw new RuntimeException('GROQ_API_KEY is not configured. Add it to your .env file.');
@@ -156,10 +169,12 @@ PROMPT;
                     ],
                 ]);
         } catch (ConnectionException $e) {
+            app(AiProviderHealthReporter::class)->recordFailure('groq', 'connection');
             throw new RuntimeException('Could not reach Groq API (network/timeout): '.$e->getMessage(), 0, $e);
         }
 
         if (! $response->successful()) {
+            app(AiProviderHealthReporter::class)->recordFailure('groq', 'http_'.$response->status());
             $body = substr($response->body(), 0, 800);
 
             if ($response->json('error.code') === 'model_not_found') {
@@ -173,12 +188,14 @@ PROMPT;
 
         $finishReason = $response->json('choices.0.finish_reason');
         if ($finishReason === 'length') {
+            app(AiProviderHealthReporter::class)->recordFailure('groq', 'invalid_output');
             throw new RuntimeException('Groq stopped before completing the quiz JSON. Please retry the quiz generation.');
         }
 
         $rawText = $response->json('choices.0.message.content');
 
         if (! is_string($rawText) || trim($rawText) === '') {
+            app(AiProviderHealthReporter::class)->recordFailure('groq', 'invalid_output');
             throw new RuntimeException('Groq returned an empty response. Finish reason: '.($finishReason ?? 'unknown'));
         }
 
@@ -190,15 +207,18 @@ PROMPT;
         try {
             $decoded = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
+            app(AiProviderHealthReporter::class)->recordFailure('groq', 'invalid_output');
             throw new RuntimeException('Groq returned invalid JSON: '.$e->getMessage(), 0, $e);
         }
 
         if (! is_array($decoded) || ! isset($decoded['questions']) || ! is_array($decoded['questions'])) {
+            app(AiProviderHealthReporter::class)->recordFailure('groq', 'invalid_output');
             throw new RuntimeException('Groq returned JSON without a questions array.');
         }
 
         $questions = $decoded['questions'];
         if (count($questions) !== $count) {
+            app(AiProviderHealthReporter::class)->recordFailure('groq', 'invalid_output');
             throw new RuntimeException('Groq returned '.count($questions)." questions; {$count} were requested. Please retry.");
         }
 
@@ -216,10 +236,23 @@ PROMPT;
                 ), true)
                 || ! is_string($question['explanation'] ?? null)
                 || trim($question['explanation']) === '') {
+                app(AiProviderHealthReporter::class)->recordFailure('groq', 'invalid_output');
                 throw new RuntimeException('Groq returned a malformed question. Please retry quiz generation.');
             }
         }
 
+        app(AiProviderHealthReporter::class)->recordSuccess('groq');
+
         return $questions;
+    }
+
+    private function ensureAiEnabled(): void
+    {
+        $settings = app(PlatformSettingsService::class);
+
+        if (! $settings->get('feature_cassie_enabled', true)
+            || ! $settings->get('ai_groq_enabled', true)) {
+            throw new QuizProviderConfigurationException('groq');
+        }
     }
 }
