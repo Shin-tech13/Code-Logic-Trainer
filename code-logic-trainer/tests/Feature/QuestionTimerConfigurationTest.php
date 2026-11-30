@@ -110,7 +110,7 @@ test('student topic quiz has no time limit by default', function () {
 
     $this->get(route('student.play', $session))
         ->assertOk()
-        ->assertSee('Timer off');
+        ->assertSee('No time limit');
 });
 
 test('professor quiz and waiting live-session timer settings normalize before saving', function () {
@@ -174,7 +174,11 @@ test('professor quiz and waiting live-session timer settings normalize before sa
     $this->actingAs($student)
         ->get(route('student.live.take', $session))
         ->assertOk()
-        ->assertSee('00:30');
+        ->assertSee('00:30')
+        ->assertSee('Correct-answer Points')
+        ->assertSee('Potential NODE this session')
+        ->assertSee('Choose an answer, then choose it again to lock it in.')
+        ->assertSee('role="progressbar"', false);
 });
 
 test('a professor can disable the timer without making a description required', function () {

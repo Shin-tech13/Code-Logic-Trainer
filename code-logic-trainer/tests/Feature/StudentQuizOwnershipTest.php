@@ -37,12 +37,16 @@ test('a student can access their own quiz session', function () {
     $this->actingAs($student)
         ->get(route('student.play', $session))
         ->assertOk()
-        ->assertSee('Timer off')
+        ->assertSee('No time limit')
         ->assertSee('Correct-answer Points')
         ->assertSee('NODE bonus this quiz')
+        ->assertSee('Choose an answer, then choose it again to lock it in.')
+        ->assertSee('role="progressbar"', false)
         ->assertSee('aria-pressed="false"', false)
         ->assertSee('window.resolveQuizAnswerClick', false)
-        ->assertSee('<svg', false);
+        ->assertSee('<svg', false)
+        ->assertDontSee('ambient-orb', false)
+        ->assertDontSee('app-glass-panel', false);
 });
 
 test('a student cannot access another students quiz session', function () {
@@ -170,6 +174,15 @@ test('self-study multiplier rounds finalize only after one dart per correct answ
     $session = createStudentQuizSession($student);
     $session->update(['dart_mode' => 'multiplier_round']);
     $question = $session->questions()->first();
+
+    $this->actingAs($student)
+        ->get(route('student.play', $session))
+        ->assertOk()
+        ->assertSee('Bonus dart round')
+        ->assertSee('Bullseye (+50 NODE)')
+        ->assertSee('Save NODE results again')
+        ->assertSee('role="img"', false)
+        ->assertSee('<svg', false);
 
     $this->actingAs($student)
         ->postJson(route('student.quiz.submit', $session), [

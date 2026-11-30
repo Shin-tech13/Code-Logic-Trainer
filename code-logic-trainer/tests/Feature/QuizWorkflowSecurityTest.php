@@ -199,6 +199,51 @@ test('live bonus throws are scored by the server only for correct answers', func
         ->and($participant->fresh()->node_earned)->toBe(100);
 });
 
+test('live quiz controls show accessible confirmation and dart target choices without revealing answers', function () {
+    $professor = User::factory()->create(['role' => 'professor']);
+    $student = User::factory()->create(['is_whitelisted' => true]);
+    $quiz = Quiz::create([
+        'professor_id' => $professor->id,
+        'title' => 'Live dart quiz',
+        'question_count' => 1,
+        'status' => 'ready',
+        'dart_mode' => 'bonus_throw',
+    ]);
+    $session = QuizSession::create([
+        'quiz_id' => $quiz->id,
+        'professor_id' => $professor->id,
+        'status' => 'in_progress',
+        'type' => 'live',
+        'dart_mode' => 'bonus_throw',
+        'quiz_code' => 'QZ-ACCESS',
+    ]);
+    $quiz->questions()->create([
+        'question_text' => 'Pick the correct answer.',
+        'options' => ['Correct', 'Wrong'],
+        'correct_answer' => 'Correct',
+        'explanation' => 'Secret live explanation',
+    ]);
+    SessionParticipant::create([
+        'quiz_session_id' => $session->id,
+        'student_id' => $student->id,
+        'status' => 'joined',
+    ]);
+
+    $this->actingAs($student)
+        ->get(route('student.live.take', $session))
+        ->assertOk()
+        ->assertSee('No time limit')
+        ->assertSee('Correct-answer Points')
+        ->assertSee('Potential NODE this session')
+        ->assertSee('Choose an answer, then choose it again to lock it in.')
+        ->assertSee('Bullseye (+50 NODE)')
+        ->assertSee('role="progressbar"', false)
+        ->assertSee('role="img"', false)
+        ->assertDontSee('Secret live explanation')
+        ->assertDontSee('ambient-orb', false)
+        ->assertDontSee('app-glass-panel', false);
+});
+
 test('multiplier round requires one valid throw for every correct answer before completion', function () {
     $professor = User::factory()->create(['role' => 'professor']);
     $student = User::factory()->create(['is_whitelisted' => true]);
@@ -228,6 +273,14 @@ test('multiplier round requires one valid throw for every correct answer before 
         'student_id' => $student->id,
         'status' => 'joined',
     ]);
+
+    $this->actingAs($student)
+        ->get(route('student.live.take', $session))
+        ->assertOk()
+        ->assertSee('Bonus dart round')
+        ->assertSee('Bullseye (+50 NODE)')
+        ->assertSee('Save NODE results again')
+        ->assertSee('role="img"', false);
 
     $this->actingAs($student)
         ->postJson(route('student.live.submit', $session), [
