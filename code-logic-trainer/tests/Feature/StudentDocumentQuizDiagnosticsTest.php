@@ -95,5 +95,5 @@ test('empty extracted text reports the extraction stage without logging document
             'quiz_format' => 'multiple_choice',
         ])
         ->assertStatus(502)
-        ->assertJsonPath('message', 'Text could not be extracted from this PDF. Try a searchable PDF and upload it again.');
+        ->assertJsonPath('message', 'This PDF contains little or no readable text. It may be scanned or image-only. Try a searchable PDF or use the topic quiz instead.');
 });

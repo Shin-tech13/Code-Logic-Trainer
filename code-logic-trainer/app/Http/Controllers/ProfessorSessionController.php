@@ -99,7 +99,10 @@ class ProfessorSessionController extends Controller
                 'professor_id' => Auth::id(),
                 'status'       => 'waiting',
                 'type'         => 'live',
+                'language'     => $quiz->language ?? 'General / Multi-Language',
                 'quiz_format'  => $quiz->quiz_format ?? 'multiple_choice',
+                'timer_enabled' => $quiz->timer_enabled ?? true,
+                'dart_mode' => $quiz->dart_mode,
                 'quiz_code'    => $this->generateUniqueCode(),
                 'score'        => 0,
                 'seconds_per_question' => QuestionTimer::normalize($quiz->seconds_per_question),
@@ -141,14 +144,17 @@ class ProfessorSessionController extends Controller
 
             $request->merge([
                 'seconds_per_question' => QuestionTimer::normalize($request->input('seconds_per_question')),
+                'timer_enabled' => $request->boolean('timer_enabled', $lockedSession->timer_enabled),
             ]);
 
             $validated = $request->validate([
                 'seconds_per_question' => ['required', 'integer', 'between:1,100'],
+                'timer_enabled' => ['required', 'boolean'],
             ]);
 
             $lockedSession->update([
                 'seconds_per_question' => $validated['seconds_per_question'],
+                'timer_enabled' => $validated['timer_enabled'],
             ]);
         });
 
@@ -214,6 +220,7 @@ class ProfessorSessionController extends Controller
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'in:all,waiting,in_progress,submitted,disconnected'],
+            'knowledge_level' => ['nullable', 'in:needs_improvement,beginner,intermediate,advanced'],
             'per_page' => ['nullable', 'integer', 'between:10,50'],
         ]);
         $status = $validated['status'] ?? 'all';
@@ -276,6 +283,18 @@ class ProfessorSessionController extends Controller
                             $started->whereNotNull('session_participants.started_at')
                                 ->orWhere('session_participants.status', 'in_progress');
                         });
+                    }
+
+                    if (! empty($validated['knowledge_level'])) {
+                        $questionCount = max(1, (int) $session->quiz?->questions()->count());
+                        $accuracy = '(session_participants.score * 100.0 / '.$questionCount.')';
+                        $query->where('session_participants.status', 'completed');
+                        match ($validated['knowledge_level']) {
+                            'needs_improvement' => $query->whereRaw($accuracy.' < 50'),
+                            'beginner' => $query->whereRaw($accuracy.' >= 50 AND '.$accuracy.' < 70'),
+                            'intermediate' => $query->whereRaw($accuracy.' >= 70 AND '.$accuracy.' < 85'),
+                            'advanced' => $query->whereRaw($accuracy.' >= 85'),
+                        };
                     }
 
                     if ($session->status === 'in_progress') {

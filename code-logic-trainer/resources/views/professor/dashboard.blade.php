@@ -24,14 +24,21 @@
                 x-data="{
                     title: '',
                     description: '',
+                    language: 'PHP',
                     count: '',
                     quizFormat: 'multiple_choice',
+                    dartMode: '',
+                    timerEnabled: true,
+                    pdfMode: 'upload',
+                    savedPdfId: '',
                     fileName: '',
                     fileSize: '',
                     isGenerating: false,
                     errorMessage: '',
                     progress: 0,
                     statusMessage: '',
+                    controller: null,
+                    idempotencyKey: @js($generationRequestId),
                     _timer: null,
                 
                     startProgress() {
@@ -65,13 +72,44 @@
                             `${(file.size / 1048576).toFixed(1)} MB`) : '';
                         this.errorMessage = '';
                     },
+
+                    async cancelGeneration() {
+                        if (!this.isGenerating) return;
+                        this.controller?.abort();
+                        this.stopProgress();
+                        this.isGenerating = false;
+                        this.progress = 0;
+                        this.statusMessage = 'Generation stopped. Your PDF remains saved.';
+                        this.$refs.pdf.value = '';
+                        this.savedPdfId = '';
+                        this.fileName = '';
+                        try {
+                            const response = await fetch(@js(route('professor.quizzes.generate.cancel')), {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'Accept': 'application/json',
+                                    'X-CSRF-TOKEN': @js(csrf_token()),
+                                },
+                                body: JSON.stringify({ idempotency_key: this.idempotencyKey }),
+                                keepalive: true,
+                            });
+                            if (!response.ok) throw new Error('The browser upload stopped, but the server could not confirm cancellation.');
+                        } catch (error) {
+                            this.errorMessage = error.message || 'The server could not confirm cancellation.';
+                        }
+                    },
                 
                     async generateQuiz() {
                         if (!this.title.trim() || this.isGenerating) return;
                 
                         const fileInput = this.$refs.pdf;
-                        if (!fileInput.files.length) {
+                        if (this.pdfMode === 'upload' && !fileInput.files.length) {
                             this.errorMessage = 'Please select a PDF file.';
+                            return;
+                        }
+                        if (this.pdfMode === 'saved' && !this.savedPdfId) {
+                            this.errorMessage = 'Choose a saved PDF or switch to Upload new PDF.';
                             return;
                         }
                 
@@ -79,22 +117,28 @@
                         this.errorMessage = '';
                         this.progress = 0;
                         this.startProgress();
+                        this.controller = new AbortController();
                 
                         try {
                             const formData = new FormData();
-                            formData.append('pdf', fileInput.files[0]);
+                            if (this.pdfMode === 'upload') formData.append('pdf', fileInput.files[0]);
+                            else formData.append('saved_pdf_id', this.savedPdfId);
                             formData.append('title', this.title.trim());
                             formData.append('description', this.description.trim());
+                            formData.append('language', this.language);
                             formData.append('count', this.count || 0);
                             formData.append('seconds_per_question', window.normalizeQuestionTimer(this.$refs.secondsPerQuestion.value, true));
+                            formData.append('timer_enabled', this.timerEnabled ? '1' : '0');
                             formData.append('quiz_format', this.quizFormat);
-                            formData.append('idempotency_key', @js($generationRequestId));
+                            formData.append('dart_mode', this.dartMode);
+                            formData.append('idempotency_key', this.idempotencyKey);
                             formData.append('_token', '{{ csrf_token() }}');
                 
                             const response = await fetch('{{ route('professor.quizzes.generate') }}', {
                                 method: 'POST',
                                 headers: { 'Accept': 'application/json' },
                                 body: formData,
+                                signal: this.controller.signal,
                             });
                 
                             const data = await response.json();
@@ -110,9 +154,16 @@
                             window.location.href = data.redirect_url;
                         } catch (err) {
                             this.stopProgress();
-                            this.errorMessage = err.message || 'Something went wrong.';
+                            if (err.name === 'AbortError') {
+                                this.statusMessage = 'Generation stopped.';
+                                this.isGenerating = false;
+                                return;
+                            }
+                            this.errorMessage = err.message || 'Quiz generation failed. Retry with a searchable PDF or use a topic quiz.';
                             this.isGenerating = false;
                             this.progress = 0;
+                        } finally {
+                            this.controller = null;
                         }
                     }
                 }">
@@ -149,6 +200,20 @@
                     </div>
 
                     <div>
+                        <label for="quiz-language" class="auth-label">Programming language</label>
+                        <x-searchable-select
+                            id="quiz-language"
+                            name="language"
+                            :options="$programmingLanguageOptions"
+                            value="PHP"
+                            placeholder="Choose a programming language"
+                            search-placeholder="Search languages"
+                            x-model="language"
+                            class="mt-2"
+                        />
+                    </div>
+
+                    <div>
                         <label for="quiz-count" class="auth-label">Number of questions <span
                                 class="font-normal text-ink-subtle">(optional)</span></label>
                         <input id="quiz-count" type="number" x-model="count" min="0" max="40"
@@ -158,13 +223,16 @@
                     </div>
 
                     <div>
-                        <label for="quiz-seconds-per-question" class="auth-label">Seconds per question</label>
+                        <label class="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-ink-soft">
+                            <input type="checkbox" x-model="timerEnabled" class="rounded border-white/20 bg-ink-950 text-accent-500 focus:ring-accent-400">
+                            Enable per-question timer
+                        </label>
                         <input id="quiz-seconds-per-question" x-ref="secondsPerQuestion" name="seconds_per_question"
-                            type="number" min="0" max="100" step="1" value="20"
-                            placeholder="20 (default)" class="auth-input mt-2"
+                            type="number" min="1" max="100" step="1" value="30"
+                            placeholder="30 seconds" class="auth-input mt-2" :disabled="!timerEnabled"
                             @input="$event.target.value = window.normalizeQuestionTimer($event.target.value)"
                             @blur="$event.target.value = window.normalizeQuestionTimer($event.target.value, true)">
-                        <p class="mt-2 text-xs leading-5 text-ink-subtle">min 1second, msximum of 100seconds</p>
+                        <p class="mt-2 text-xs leading-5 text-ink-subtle">Defaults to 30 seconds; choose 1–100 seconds or turn the timer off.</p>
                     </div>
 
                     <div>
@@ -187,8 +255,51 @@
                     </div>
 
                     <div>
-                        <label for="quiz-pdf" class="auth-label">PDF file</label>
-                        <input id="quiz-pdf" type="file" x-ref="pdf" accept="application/pdf" required
+                        <label for="quiz-dart-mode" class="auth-label">Interactive dart mode <span class="font-normal text-ink-subtle">(optional)</span></label>
+                        <x-searchable-select
+                            id="quiz-dart-mode"
+                            name="dart_mode"
+                            :options="[
+                                ['value' => '', 'label' => 'Off'],
+                                ['value' => 'bonus_throw', 'label' => 'Bonus throw'],
+                                ['value' => 'answer_selector', 'label' => 'Answer selector'],
+                                ['value' => 'multiplier_round', 'label' => 'Multiplier round'],
+                            ]"
+                            value=""
+                            placeholder="Off"
+                            search-placeholder="Search dart modes"
+                            x-model="dartMode"
+                            class="mt-2"
+                        />
+                    </div>
+
+                    <div>
+                        <label class="auth-label">PDF source</label>
+                        <div class="mt-2 flex gap-2" role="group" aria-label="PDF source mode">
+                            <button type="button" @click="pdfMode = 'saved'; $refs.pdf.value = ''; fileName = ''" :aria-pressed="pdfMode === 'saved'" class="app-secondary-button min-h-10 px-3 text-sm">Saved PDF</button>
+                            <button type="button" @click="pdfMode = 'upload'; savedPdfId = ''" :aria-pressed="pdfMode === 'upload'" class="app-secondary-button min-h-10 px-3 text-sm">Upload new PDF</button>
+                        </div>
+                        @if ($savedPdfs->isNotEmpty())
+                            <div x-show="pdfMode === 'saved'" x-cloak class="mt-3">
+                                <label for="saved-quiz-pdf" class="sr-only">Choose a saved PDF</label>
+                                <x-searchable-select
+                                    id="saved-quiz-pdf"
+                                    name="saved_pdf_id"
+                                    :options="$savedPdfs->map(fn ($pdf) => [
+                                        'value' => (string) $pdf->id,
+                                        'label' => $pdf->original_name,
+                                        'sublabel' => trim(($pdf->page_count ? $pdf->page_count.' pages · ' : '').($pdf->file_size ? number_format($pdf->file_size / 1048576, 1).' MB' : '')),
+                                    ])->all()"
+                                    placeholder="Choose a saved PDF"
+                                    search-placeholder="Search saved PDFs"
+                                    x-model="savedPdfId"
+                                    class="mt-2"
+                                />
+                            </div>
+                        @else
+                            <p x-show="pdfMode === 'saved'" x-cloak class="mt-3 text-sm text-ink-subtle">No saved PDFs yet. Upload one to make it available for later quizzes.</p>
+                        @endif
+                        <input id="quiz-pdf" type="file" x-ref="pdf" accept="application/pdf" :required="pdfMode === 'upload'" x-show="pdfMode === 'upload'"
                             @change="selectPdf($event)" class="professor-file-input mt-2 block w-full"
                             aria-describedby="pdf-guidance">
                         <p id="pdf-guidance" class="mt-2 text-xs leading-5 text-ink-subtle">Guidelines: -PDF only,
@@ -219,6 +330,10 @@
                     <p x-show="errorMessage" x-text="errorMessage" x-cloak
                         class="rounded-[var(--radius-control)] border border-rose-300/25 bg-rose-400/10 px-4 py-3 text-sm leading-5 text-rose-100 sm:col-span-2"
                         role="alert"></p>
+                    <div x-show="errorMessage" x-cloak class="flex flex-wrap gap-3 sm:col-span-2">
+                        <button type="button" @click="generateQuiz()" class="app-secondary-button min-h-11 px-4 text-sm font-semibold">Retry</button>
+                        <a href="{{ route('professor.dashboard') }}#create-quiz-heading" class="auth-link inline-flex min-h-11 items-center text-sm font-semibold">Switch to manual / topic quiz</a>
+                    </div>
                 </form>
 
                 <div x-show="isGenerating" x-cloak class="mx-auto max-w-xl space-y-5 py-5 text-center" role="status"
@@ -232,8 +347,23 @@
                     </div>
                     <p class="font-mono text-xs tabular-nums text-ink-subtle"
                         x-text="Math.round(progress) + '% completed'"></p>
+                    <button type="button" @click="cancelGeneration()" class="app-secondary-button min-h-11 px-5 text-sm font-semibold">Cancel upload / stop generation</button>
                 </div>
             </section>
+
+            <form method="GET" action="{{ route('professor.dashboard') }}" class="app-glass-panel flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:justify-between">
+                <div class="w-full sm:max-w-sm">
+                    <label for="quiz-language-filter" class="auth-label">Filter quizzes by language</label>
+                    <x-searchable-select id="quiz-language-filter" name="language"
+                        :options="array_merge([['value' => '', 'label' => 'All languages']], $programmingLanguageOptions)"
+                        :value="$filters['language'] ?? ''" placeholder="All languages"
+                        search-placeholder="Search languages" class="mt-2" />
+                </div>
+                <div class="flex gap-2">
+                    <button type="submit" class="auth-primary-button min-h-11 px-4 text-sm font-semibold">Filter quizzes</button>
+                    <a href="{{ route('professor.dashboard') }}" class="app-secondary-button inline-flex min-h-11 items-center px-4 text-sm font-semibold">Clear</a>
+                </div>
+            </form>
 
             <section class="app-glass-panel overflow-hidden" aria-labelledby="your-quizzes-heading">
                 <header
@@ -271,7 +401,9 @@
                                         {{ $quiz->questions_count }}
                                         {{ $quiz->questions_count === 1 ? 'question' : 'questions' }}
                                         <span aria-hidden="true">·</span>
-                                        {{ $quiz->seconds_per_question }}s per question
+                                        {{ $quiz->language ?? 'General / Multi-Language' }}
+                                        <span aria-hidden="true">·</span>
+                                        {{ $quiz->timer_enabled ? $quiz->seconds_per_question.'s per question' : 'Timer off' }}
                                         <span aria-hidden="true">·</span>
                                         Created {{ $quiz->created_at->diffForHumans() }}
                                     </p>

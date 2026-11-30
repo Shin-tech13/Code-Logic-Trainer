@@ -9,8 +9,22 @@
                 <h1 class="mt-2 text-3xl font-bold tracking-tight text-ink-text">Quiz complete</h1>
                 <p class="mt-2 text-sm leading-6 text-ink-subtle">{{ $session->quiz->title }}</p>
                 <p class="my-6 text-4xl font-extrabold tabular-nums text-emerald-200 sm:text-5xl">
-                    Score: {{ $participant->score }} / {{ $session->quiz->questions->count() }}
+                    Correct-answer Points: {{ $participant->score }} / {{ $session->quiz->questions->count() }}
                 </p>
+                <p class="mt-3 inline-flex items-center justify-center gap-2 text-lg font-semibold text-accent-200">
+                    <x-node-icon class="size-5" />
+                    +{{ $participant->node_earned }} NODE earned this quiz
+                </p>
+                <p class="mt-1 text-sm text-ink-subtle">
+                    NODE bonus: +{{ $participant->node_bonus }}
+                    <span aria-hidden="true">·</span>
+                    Balance: {{ auth()->user()->node_balance }} NODE
+                    <span aria-hidden="true">·</span>
+                    {{ auth()->user()->quiz_streak }}-day streak
+                </p>
+                @if (!empty(auth()->user()->badges))
+                    <p class="mt-2 text-xs text-amber-100">Badges: {{ implode(' · ', auth()->user()->badges) }}</p>
+                @endif
                 <div class="flex flex-col justify-center gap-3 sm:flex-row">
                     <a href="{{ route('student.dashboard') }}" class="app-secondary-button inline-flex min-h-11 items-center justify-center px-6 py-2 font-semibold text-ink-soft">
                         Practice
@@ -24,6 +38,7 @@
             @include('student.answer-review', [
                 'questions' => $session->quiz->questions,
                 'answers' => $participant->answers ?? [],
+                'nodeBreakdown' => $participant->node_breakdown ?? [],
             ])
         </main>
     </div>

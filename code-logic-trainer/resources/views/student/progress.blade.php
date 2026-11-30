@@ -16,6 +16,27 @@
                         · {{ $progress['self_study_completion']['completed'] }} / {{ $progress['self_study_completion']['started'] }}
                         {{ $progress['self_study_completion']['label'] }}
                     </p>
+                    <p class="mt-2 text-xs text-ink-muted">
+                        <span class="inline-flex items-center gap-1.5 font-semibold text-accent-200">
+                            <x-node-icon class="size-4" />
+                            {{ auth()->user()->node_balance ?? 0 }} NODE
+                        </span>
+                        <span aria-hidden="true">·</span> {{ auth()->user()->quiz_streak ?? 0 }}-day streak
+                        @if ($progress['knowledge_level'])
+                            <span aria-hidden="true">·</span>
+                            Current level: <span class="font-semibold {{ $progress['knowledge_level']['key'] === 'needs_improvement' ? 'text-rose-200' : ($progress['knowledge_level']['key'] === 'beginner' ? 'text-amber-200' : ($progress['knowledge_level']['key'] === 'advanced' ? 'text-emerald-200' : 'text-accent-200')) }}">{{ $progress['knowledge_level']['label'] }}</span>
+                        @endif
+                    </p>
+                    @if (!empty(auth()->user()->badges))
+                        <div class="mt-2 flex flex-wrap gap-2" aria-label="Unlocked badges">
+                            @foreach (array_slice(auth()->user()->badges, 0, 3) as $badge)
+                                <span class="rounded-[var(--radius-field)] border border-amber-300/20 bg-amber-300/[0.05] px-2.5 py-1 text-xs text-amber-100">{{ $badge }}</span>
+                            @endforeach
+                            @if (count(auth()->user()->badges) > 3)
+                                <span class="self-center text-xs text-ink-faint">+{{ count(auth()->user()->badges) - 3 }} more</span>
+                            @endif
+                        </div>
+                    @endif
                 </div>
                 <a href="{{ route('student.dashboard') }}" class="app-secondary-button inline-flex min-h-11 items-center justify-center px-4 text-sm font-semibold">Back to practice</a>
             </header>

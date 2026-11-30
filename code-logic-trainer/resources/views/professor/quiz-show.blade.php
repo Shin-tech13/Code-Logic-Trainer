@@ -17,7 +17,13 @@
                         <span aria-hidden="true">·</span>
                         {{ str_replace('_', ' ', ucfirst($quiz->quiz_format ?? 'multiple_choice')) }}
                         <span aria-hidden="true">·</span>
-                        {{ $quiz->seconds_per_question }} seconds per question
+                        {{ $quiz->language ?? 'General / Multi-Language' }}
+                        <span aria-hidden="true">·</span>
+                        {{ $quiz->timer_enabled ? $quiz->seconds_per_question.' seconds per question' : 'No question timer' }}
+                        @if ($quiz->dart_mode)
+                            <span aria-hidden="true">·</span>
+                            {{ str_replace('_', ' ', ucfirst($quiz->dart_mode)) }}
+                        @endif
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
@@ -39,30 +45,59 @@
                 </div>
             @endif
 
-            <section class="app-glass-panel p-5 sm:p-6" aria-labelledby="question-timer-heading">
+            <section class="app-glass-panel p-5 sm:p-6" aria-labelledby="quiz-settings-heading">
                 <div class="mb-4">
-                    <h2 id="question-timer-heading" class="text-lg font-semibold tracking-tight text-ink-text">Question timer</h2>
-                    <p class="mt-1 text-sm leading-6 text-ink-subtle">Set the default time allowed for each question in new live sessions.</p>
+                    <h2 id="quiz-settings-heading" class="text-lg font-semibold tracking-tight text-ink-text">Quiz settings</h2>
+                    <p class="mt-1 text-sm leading-6 text-ink-subtle">These settings apply to new sessions and future quiz runs.</p>
                 </div>
                 <form method="POST" action="{{ route('professor.quizzes.settings.update', $quiz->id) }}"
-                    x-data
+                    x-data="{ timerEnabled: @js((bool) $quiz->timer_enabled) }"
                     @submit="$refs.secondsPerQuestion.value = window.normalizeQuestionTimer($refs.secondsPerQuestion.value, true)">
                     @csrf
                     @method('PATCH')
-                    <label for="quiz-seconds-per-question" class="auth-label">Seconds per question</label>
-                    <div class="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end">
-                        <div class="w-full sm:max-w-xs">
-                            <input id="quiz-seconds-per-question" x-ref="secondsPerQuestion" name="seconds_per_question" type="number" min="0" max="100" step="1"
-                                value="{{ old('seconds_per_question', $quiz->seconds_per_question) }}" placeholder="20 (default)" class="auth-input"
+                    <input type="hidden" name="timer_enabled" value="0">
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="quiz-description" class="auth-label">Description <span class="font-normal text-ink-subtle">(optional)</span></label>
+                            <textarea id="quiz-description" name="description" rows="3" maxlength="1000" class="auth-input mt-2">{{ old('description', $quiz->description) }}</textarea>
+                        </div>
+                        <div>
+                            <label for="quiz-language" class="auth-label">Programming language</label>
+                            <x-searchable-select id="quiz-language" name="language" :options="config('languages.options')"
+                                :value="old('language', $quiz->language ?? 'General / Multi-Language')"
+                                placeholder="Choose a language" search-placeholder="Search languages" class="mt-2" />
+                        </div>
+                        <div>
+                            <label class="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-ink-soft">
+                                <input type="checkbox" name="timer_enabled" value="1" x-model="timerEnabled" @checked(old('timer_enabled', $quiz->timer_enabled)) class="rounded border-white/20 bg-ink-950 text-accent-500 focus:ring-accent-400">
+                                Enable per-question timer
+                            </label>
+                            <input id="quiz-seconds-per-question" x-ref="secondsPerQuestion" name="seconds_per_question" type="number" min="1" max="100" step="1"
+                                value="{{ old('seconds_per_question', $quiz->seconds_per_question) }}" placeholder="30 seconds" class="auth-input mt-2" :disabled="!timerEnabled"
                                 @input="$event.target.value = window.normalizeQuestionTimer($event.target.value)"
                                 @blur="$event.target.value = window.normalizeQuestionTimer($event.target.value, true)">
+                            <p class="mt-2 text-xs leading-5 text-ink-subtle">Defaults to 30 seconds; choose 1–100 seconds or turn the timer off.</p>
                         </div>
-                        <button type="submit" class="auth-primary-button inline-flex min-h-11 items-center justify-center px-5 text-sm font-semibold">Save timer</button>
+                        <div>
+                            <label for="quiz-dart-mode" class="auth-label">Interactive dart mode <span class="font-normal text-ink-subtle">(optional)</span></label>
+                            <x-searchable-select id="quiz-dart-mode" name="dart_mode"
+                                :options="[
+                                    ['value' => '', 'label' => 'Off'],
+                                    ['value' => 'bonus_throw', 'label' => 'Bonus throw'],
+                                    ['value' => 'answer_selector', 'label' => 'Answer selector'],
+                                    ['value' => 'multiplier_round', 'label' => 'Multiplier round'],
+                                ]"
+                                :value="old('dart_mode', $quiz->dart_mode ?? '')"
+                                placeholder="Off" search-placeholder="Search dart modes" class="mt-2" />
+                        </div>
                     </div>
-                    <p class="mt-2 text-xs leading-5 text-ink-subtle">1–100s (leave blank or 0 for default 20s; values above 100 cap at 100s)</p>
+                    <button type="submit" class="auth-primary-button mt-5 inline-flex min-h-11 items-center justify-center px-5 text-sm font-semibold">Save quiz settings</button>
                     @error('seconds_per_question')
                         <p class="auth-input-error mt-2 text-sm" role="alert">{{ $message }}</p>
                     @enderror
+                    @error('description')<p class="auth-input-error mt-2 text-sm" role="alert">{{ $message }}</p>@enderror
+                    @error('language')<p class="auth-input-error mt-2 text-sm" role="alert">{{ $message }}</p>@enderror
+                    @error('dart_mode')<p class="auth-input-error mt-2 text-sm" role="alert">{{ $message }}</p>@enderror
                 </form>
             </section>
 

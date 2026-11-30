@@ -15,6 +15,8 @@ class UploadedFile extends Model
         'classroom_id',
         'file_path',
         'original_name',
+        'file_size',
+        'page_count',
         'status', // pending, processed, failed
     ];
 
@@ -31,5 +33,15 @@ class UploadedFile extends Model
     public function classroom()
     {
         return $this->belongsTo(Classroom::class);
+    }
+
+    public function getStoredPathAttribute(): string
+    {
+        return $this->file_path;
+    }
+
+    public function getUserIdAttribute(): ?int
+    {
+        return $this->professor_id ?? $this->student_id;
     }
 }

@@ -22,6 +22,10 @@ class SessionParticipant extends Model
         'tab_switch_count',
         'last_tab_switch_at',
         'last_tab_switch_reason',
+        'bonus_pending',
+        'node_bonus',
+        'node_earned',
+        'node_breakdown',
     ];
 
     protected $casts = [
@@ -32,6 +36,10 @@ class SessionParticipant extends Model
         'answers' => 'array',
         'tab_switch_count' => 'integer',
         'last_tab_switch_at' => 'datetime',
+        'bonus_pending' => 'boolean',
+        'node_bonus' => 'integer',
+        'node_earned' => 'integer',
+        'node_breakdown' => 'array',
     ];
 
     public function quizSession()

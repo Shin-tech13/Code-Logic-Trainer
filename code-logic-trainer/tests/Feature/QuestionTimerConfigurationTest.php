@@ -14,17 +14,17 @@ use Illuminate\Support\Facades\DB;
 uses(RefreshDatabase::class);
 
 test('question timer normalization defaults empty and non-positive values and clamps high values', function () {
-    expect(QuestionTimer::normalize(null))->toBe(20)
-        ->and(QuestionTimer::normalize(''))->toBe(20)
-        ->and(QuestionTimer::normalize('0'))->toBe(20)
-        ->and(QuestionTimer::normalize('-4'))->toBe(20)
+    expect(QuestionTimer::normalize(null))->toBe(30)
+        ->and(QuestionTimer::normalize(''))->toBe(30)
+        ->and(QuestionTimer::normalize('0'))->toBe(30)
+        ->and(QuestionTimer::normalize('-4'))->toBe(30)
         ->and(QuestionTimer::normalize('1'))->toBe(1)
         ->and(QuestionTimer::normalize('100'))->toBe(100)
         ->and(QuestionTimer::normalize('105'))->toBe(100)
         ->and(QuestionTimer::normalize('999'))->toBe(100);
 });
 
-test('timer database defaults are twenty seconds', function () {
+test('timer values default to thirty seconds while student sessions have no timer', function () {
     $professor = User::factory()->create(['role' => 'professor']);
     $student = User::factory()->create(['is_whitelisted' => true]);
     $quiz = Quiz::create([
@@ -39,8 +39,9 @@ test('timer database defaults are twenty seconds', function () {
         'topic' => 'Arrays',
     ]);
 
-    expect((int) DB::table('quizzes')->where('id', $quiz->id)->value('seconds_per_question'))->toBe(20)
-        ->and((int) DB::table('quiz_sessions')->where('id', $session->id)->value('seconds_per_question'))->toBe(20);
+    expect((int) DB::table('quizzes')->where('id', $quiz->id)->value('seconds_per_question'))->toBe(30)
+        ->and((int) DB::table('quiz_sessions')->where('id', $session->id)->value('seconds_per_question'))->toBe(30)
+        ->and($session->fresh()->timer_enabled)->toBeFalse();
 });
 
 test('student topic quiz saves the normalized timer and renders that countdown', function () {
@@ -65,16 +66,51 @@ test('student topic quiz saves the normalized timer and renders that countdown',
             'language' => 'PHP',
             'topic' => 'Arrays',
             'seconds_per_question' => '105',
+            'timer_enabled' => '1',
         ])
         ->assertOk()
         ->assertJsonPath('seconds_per_question', 100);
 
     $session = QuizSession::query()->firstOrFail();
-    expect($session->seconds_per_question)->toBe(100);
+    expect($session->seconds_per_question)->toBe(100)
+        ->and($session->timer_enabled)->toBeTrue();
 
     $this->get(route('student.play', $session))
         ->assertOk()
         ->assertSee('01:40');
+});
+
+test('student topic quiz has no time limit by default', function () {
+    $student = User::factory()->create(['is_whitelisted' => true]);
+    $generatedQuestion = [
+        'question_text' => 'Which value is true?',
+        'options' => ['A', 'B'],
+        'correct_answer' => 'A',
+        'explanation' => 'A is true.',
+    ];
+
+    $this->mock(GeminiQuizService::class);
+    $this->mock(QuizGeneratorService::class, function ($mock) use ($generatedQuestion) {
+        $mock->shouldReceive('generateStudentQuiz')
+            ->once()
+            ->with('PHP', 'Arrays', 10)
+            ->andReturn([$generatedQuestion]);
+    });
+
+    $this->actingAs($student)
+        ->postJson(route('student.quiz.generate'), [
+            'language' => 'PHP',
+            'topic' => 'Arrays',
+        ])
+        ->assertOk();
+
+    $session = QuizSession::query()->firstOrFail();
+    expect($session->timer_enabled)->toBeFalse()
+        ->and($session->seconds_per_question)->toBe(30);
+
+    $this->get(route('student.play', $session))
+        ->assertOk()
+        ->assertSee('Timer off');
 });
 
 test('professor quiz and waiting live-session timer settings normalize before saving', function () {
@@ -120,14 +156,14 @@ test('professor quiz and waiting live-session timer settings normalize before sa
         'seconds_per_question' => '-5',
     ])->assertRedirect();
 
-    expect($session->fresh()->seconds_per_question)->toBe(20);
+    expect($session->fresh()->seconds_per_question)->toBe(30);
 
     $session->update(['status' => 'in_progress']);
     $this->patch(route('professor.sessions.timer.update', $session), [
         'seconds_per_question' => '30',
     ])->assertStatus(409);
 
-    expect($session->fresh()->seconds_per_question)->toBe(20);
+    expect($session->fresh()->seconds_per_question)->toBe(30);
 
     SessionParticipant::create([
         'quiz_session_id' => $session->id,
@@ -138,5 +174,26 @@ test('professor quiz and waiting live-session timer settings normalize before sa
     $this->actingAs($student)
         ->get(route('student.live.take', $session))
         ->assertOk()
-        ->assertSee('00:20');
+        ->assertSee('00:30');
+});
+
+test('a professor can disable the timer without making a description required', function () {
+    $professor = User::factory()->create(['role' => 'professor']);
+    $quiz = Quiz::create([
+        'professor_id' => $professor->id,
+        'title' => 'Optional timer quiz',
+        'description' => 'Keep this description.',
+        'question_count' => 1,
+        'status' => 'ready',
+    ]);
+
+    $this->actingAs($professor)
+        ->patch(route('professor.quizzes.settings.update', $quiz), [
+            'timer_enabled' => '0',
+        ])
+        ->assertRedirect();
+
+    expect($quiz->fresh()->timer_enabled)->toBeFalse()
+        ->and($quiz->fresh()->description)->toBe('Keep this description.')
+        ->and($quiz->fresh()->seconds_per_question)->toBe(30);
 });

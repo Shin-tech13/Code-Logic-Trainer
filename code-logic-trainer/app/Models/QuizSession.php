@@ -18,6 +18,12 @@ class QuizSession extends Model
         'topic',
         'score',
         'seconds_per_question',
+        'timer_enabled',
+        'dart_mode',
+        'bonus_pending',
+        'node_bonus',
+        'node_earned',
+        'node_breakdown',
         'status', // active, waiting, in progress, completed
         'quiz_code',
         'type', // self_study or live
@@ -35,6 +41,11 @@ class QuizSession extends Model
         'started_at' => 'datetime',
         'answers' => 'array',
         'is_make_up' => 'boolean',
+        'timer_enabled' => 'boolean',
+        'bonus_pending' => 'boolean',
+        'node_bonus' => 'integer',
+        'node_earned' => 'integer',
+        'node_breakdown' => 'array',
     ];
 
     public function getSecondsPerQuestionAttribute($value): int

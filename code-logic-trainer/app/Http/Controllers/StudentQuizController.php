@@ -5,16 +5,20 @@ namespace App\Http\Controllers;
 use App\Exceptions\InvalidQuizOutputException;
 use App\Exceptions\QuizProviderConfigurationException;
 use App\Exceptions\QuizProviderException;
+use App\Exceptions\QuizGenerationCancelledException;
 use App\Models\QuizSession;
 use App\Models\SessionParticipant;
 use App\Models\UploadedFile as StoredUpload;
 use App\Services\AnalyticsService;
 use App\Services\GeminiQuizService;
 use App\Services\QuizGeneratorService;
+use App\Services\QuizRewardService;
 use App\Support\QuestionTimer;
+use App\Support\DartScoring;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -45,7 +49,12 @@ class StudentQuizController extends Controller
             ->first();
         $progressWidget = $analytics->studentWidget(Auth::user());
 
-        return view('student.dashboard', compact('session', 'progressWidget'));
+        return view('student.dashboard', [
+            'session' => $session,
+            'progressWidget' => $progressWidget,
+            'programmingLanguageOptions' => config('languages.options'),
+            'documentGenerationId' => (string) Str::uuid(),
+        ]);
     }
 
     public function history(Request $request)
@@ -190,26 +199,44 @@ class StudentQuizController extends Controller
     public function generateFromDocument(Request $request)
     {
         set_time_limit(300);
+        ignore_user_abort(true);
         $upload = null;
         $requestId = (string) Str::uuid();
         $failureStage = 'validation';
         $extractedText = null;
+        $generationId = null;
 
         try {
             $request->merge([
                 'seconds_per_question' => QuestionTimer::normalize($request->input('seconds_per_question')),
+                'timer_enabled' => $request->boolean('timer_enabled', false),
+                'dart_mode' => $request->input('dart_mode'),
+                'generation_id' => $request->input('generation_id', (string) Str::uuid()),
             ]);
 
             $validated = $request->validate([
                 'pdf' => ['required', 'file', 'mimes:pdf', 'max:20480'],
                 'title' => ['required', 'string', 'max:255'],
-                'language' => ['required', 'string', 'in:PHP,JavaScript,Python,Java'],
+                'language' => ['required', 'string', Rule::in(array_column(config('languages.options'), 'value'))],
                 'count' => ['nullable', 'integer', 'min:0', 'max:150'],
                 'quiz_format' => ['required', 'in:multiple_choice,fill_in_the_blank'],
                 'seconds_per_question' => ['required', 'integer', 'between:1,100'],
+                'timer_enabled' => ['required', 'boolean'],
+                'dart_mode' => ['nullable', Rule::in(['bonus_throw', 'answer_selector', 'multiplier_round'])],
+                'generation_id' => ['required', 'uuid'],
             ]);
+            if (($validated['dart_mode'] ?? null) === 'answer_selector'
+                && $validated['quiz_format'] !== 'multiple_choice') {
+                throw ValidationException::withMessages([
+                    'dart_mode' => 'Answer selector mode requires multiple-choice questions.',
+                ]);
+            }
+            $generationId = $validated['generation_id'];
+            $cancelKey = 'student-document-generation:'.Auth::id().':'.$generationId.':cancel';
+            Cache::forget($cancelKey);
 
             $failureStage = 'file_storage';
+            $this->ensureDocumentGenerationActive($cancelKey);
             $file = $request->file('pdf');
             $header = file_get_contents($file->getRealPath(), false, null, 0, 5);
             if ($file->getMimeType() !== 'application/pdf' || $header !== '%PDF-') {
@@ -227,14 +254,18 @@ class StudentQuizController extends Controller
                 'student_id' => Auth::id(),
                 'file_path' => $path,
                 'original_name' => $file->getClientOriginalName(),
+                'file_size' => $file->getSize(),
+                'page_count' => $this->countPdfPages(file_get_contents($file->getRealPath()) ?: ''),
                 'status' => 'pending',
             ]);
 
             $failureStage = 'pdf_extraction';
+            $this->ensureDocumentGenerationActive($cancelKey);
             $extractedText = $this->documentQuizService->extractPdfText(Storage::disk('local')->path($path));
             if (trim($extractedText) === '') {
                 throw new RuntimeException('The PDF did not contain extractable text.');
             }
+            $this->ensureDocumentGenerationActive($cancelKey);
 
             $failureStage = 'quiz_generation';
             $questionsData = $this->aiService->generateDocumentQuizFromText(
@@ -245,6 +276,7 @@ class StudentQuizController extends Controller
                 $validated['quiz_format'],
                 $requestId,
             );
+            $this->ensureDocumentGenerationActive($cancelKey);
 
             $failureStage = 'persistence';
             $session = DB::transaction(function () use ($validated, $questionsData, $upload) {
@@ -253,6 +285,8 @@ class StudentQuizController extends Controller
                     'language' => $validated['language'],
                     'topic' => $validated['title'],
                     'seconds_per_question' => $validated['seconds_per_question'],
+                    'timer_enabled' => $validated['timer_enabled'],
+                    'dart_mode' => $validated['dart_mode'] ?? null,
                     'source_file_id' => $upload->id,
                     'quiz_format' => $validated['quiz_format'],
                 ]);
@@ -287,6 +321,17 @@ class StudentQuizController extends Controller
                 'message' => 'Please correct the highlighted upload details.',
                 'errors' => $e->errors(),
             ], 422);
+        } catch (QuizGenerationCancelledException) {
+            if ($upload) {
+                Storage::disk('local')->delete($upload->file_path);
+                $upload->delete();
+            }
+
+            return response()->json([
+                'success' => false,
+                'cancelled' => true,
+                'message' => 'PDF quiz generation was stopped.',
+            ], 409);
         } catch (Throwable $e) {
             $provider = match (true) {
                 $e instanceof QuizProviderException,
@@ -320,13 +365,49 @@ class StudentQuizController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => match ($failureStage) {
-                    'pdf_extraction' => 'Text could not be extracted from this PDF. Try a searchable PDF and upload it again.',
+                    'pdf_extraction' => $extractedText === null || trim($extractedText) === ''
+                        ? 'This PDF contains little or no readable text. It may be scanned or image-only. Try a searchable PDF or use the topic quiz instead.'
+                        : 'The PDF could not be read. It may be corrupted or password-protected. Try another PDF.',
                     'ai_output_parsing' => 'The generated quiz could not be validated. Try a clearer PDF or fewer questions.',
                     'quiz_generation' => 'Quiz generation is temporarily unavailable. Please try again later.',
                     default => 'Quiz generation could not be completed. Check the PDF and try again later.',
                 },
             ], 502);
+        } finally {
+            if ($generationId !== null) {
+                Cache::forget('student-document-generation:'.Auth::id().':'.$generationId.':cancel');
+            }
         }
+    }
+
+    public function cancelDocumentGeneration(Request $request)
+    {
+        $validated = $request->validate(['generation_id' => ['required', 'uuid']]);
+        Cache::put(
+            'student-document-generation:'.Auth::id().':'.$validated['generation_id'].':cancel',
+            true,
+            now()->addMinutes(10),
+        );
+
+        return response()->json(['cancelled' => true]);
+    }
+
+    private function ensureDocumentGenerationActive(string $cancelKey): void
+    {
+        if (connection_aborted() || Cache::get($cancelKey, false)) {
+            throw new QuizGenerationCancelledException;
+        }
+    }
+
+    private function countPdfPages(string $contents): ?int
+    {
+        if ($contents === '' || ! str_starts_with($contents, '%PDF-')) {
+            return null;
+        }
+
+        $count = preg_match_all('/\/Type\s*\/Page\b/', $contents);
+
+        return $count > 0 ? $count : null;
     }
 
     // The student dashboard calls this endpoint with fetch and expects JSON.
@@ -339,14 +420,16 @@ class StudentQuizController extends Controller
         try {
             $request->merge([
                 'seconds_per_question' => QuestionTimer::normalize($request->input('seconds_per_question')),
+                'timer_enabled' => $request->boolean('timer_enabled', false),
             ]);
 
             $validated = $request->validate([
-                'language' => ['required', 'string', 'in:PHP,JavaScript,Python,Java'],
+                'language' => ['required', 'string', Rule::in(array_column(config('languages.options'), 'value'))],
                 'topic' => ['required', 'string', 'max:255'],
                 'seconds_per_question' => ['required', 'integer', 'between:1,100'],
+                'timer_enabled' => ['required', 'boolean'],
+                'dart_mode' => ['nullable', Rule::in(['bonus_throw', 'answer_selector', 'multiplier_round'])],
             ]);
-
             $questionsData = $this->aiService->generateStudentQuiz(
                 $validated['language'],
                 $validated['topic'],
@@ -367,6 +450,8 @@ class StudentQuizController extends Controller
                     'language' => $validated['language'],
                     'topic' => $validated['topic'],
                     'seconds_per_question' => $validated['seconds_per_question'],
+                    'timer_enabled' => $validated['timer_enabled'],
+                    'dart_mode' => $validated['dart_mode'] ?? null,
                 ]);
 
                 foreach ($questionsData as $q) {
@@ -431,7 +516,9 @@ class StudentQuizController extends Controller
             ]);
         }
 
-        return view('student.play', compact('session', 'secondsPerQuestion'));
+        $timerEnabled = $session->timer_enabled;
+
+        return view('student.play', compact('session', 'secondsPerQuestion', 'timerEnabled'));
     }
 
     // Keep answer review locked until submission is complete.
@@ -441,8 +528,15 @@ class StudentQuizController extends Controller
         abort_unless($session->status === 'completed', 409, 'Submit this quiz before viewing its results.');
 
         $session->load('questions');
+        $rewards = [
+            'node_awarded' => $session->node_earned,
+            'node_bonus' => $session->node_bonus,
+            'total_node' => Auth::user()->node_balance,
+            'streak' => Auth::user()->quiz_streak,
+            'badges' => Auth::user()->badges ?? [],
+        ];
 
-        return view('student.results', compact('session'));
+        return view('student.results', compact('session', 'rewards'));
     }
 
     // Check answers server-side; keep the answer key out of the quiz page.
@@ -450,6 +544,7 @@ class StudentQuizController extends Controller
     {
         abort_unless($session->student_id === Auth::id(), 403);
         abort_unless($session->status === 'active', 409, 'This quiz has already been submitted.');
+        abort_unless(! $session->bonus_pending, 409, 'Complete the bonus round before changing answers.');
 
         $validated = $request->validate([
             'question_id' => ['required', 'integer'],
@@ -475,10 +570,30 @@ class StudentQuizController extends Controller
         }
 
         $isCorrect = ! $timedOut && $question->isCorrectAnswer($normalizedAnswer);
+        $nodeForAnswer = 0;
+        $sessionNodeBonus = (int) $session->node_bonus;
+
+        if ($session->dart_mode === 'answer_selector') {
+            $optionIndex = array_search($normalizedAnswer, $normalizedOptions, true);
+            if ($isCorrect && $optionIndex !== false) {
+                $nodeForAnswer = DartScoring::selectorPoints($optionIndex);
+            }
+
+            $nodeBreakdown = $session->node_breakdown ?? [];
+            $nodeBreakdown[(string) $question->id] = $nodeForAnswer;
+            $sessionNodeBonus = array_sum(array_map('intval', $nodeBreakdown));
+            $session->update([
+                'node_breakdown' => $nodeBreakdown,
+                'node_bonus' => $sessionNodeBonus,
+            ]);
+        }
 
         $response = [
             'success' => true,
             'is_correct' => $isCorrect,
+            'correct_answer_points' => (int) $isCorrect,
+            'node_bonus' => $nodeForAnswer,
+            'session_node_bonus' => $sessionNodeBonus,
         ];
 
         $selectionKey = 'analytics.quiz.'.$session->id.'.question.'.$question->id;
@@ -502,64 +617,190 @@ class StudentQuizController extends Controller
         if (! $isCorrect) {
             $response['correct_answer'] = $question->correct_answer;
             $response['explanation'] = $question->explanation;
+        } else {
+            $response['dart_mode'] = $session->dart_mode;
         }
 
         return response()->json($response);
     }
 
-    public function submit(Request $request, QuizSession $session, AnalyticsService $analytics)
+    public function recordDartThrow(Request $request, QuizSession $session)
     {
-        abort_unless($session->student_id === Auth::id(), 403);
-        abort_unless($session->status === 'active', 409, 'This quiz has already been submitted.');
-
         $validated = $request->validate([
-            'answers' => ['required', 'array', 'min:1'],
-            'answers.*' => ['present', 'nullable', 'string', 'max:1000'],
-            'response_times' => ['sometimes', 'array'],
-            'response_times.*' => ['nullable', 'integer', 'min:0', 'max:3600000'],
+            'question_id' => ['required', 'integer'],
+            'answer' => ['required', 'string', 'max:1000'],
+            'x' => ['required', 'numeric', 'between:0,1'],
+            'y' => ['required', 'numeric', 'between:0,1'],
         ]);
 
-        $questions = $session->questions()->get();
-        $answers = $validated['answers'];
-        $questionIds = $questions->modelKeys();
+        $result = DB::transaction(function () use ($validated, $session): array {
+            $lockedSession = QuizSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
+            abort_unless($lockedSession->student_id === Auth::id(), 403);
+            abort_unless($lockedSession->status === 'active', 409, 'This quiz has already been submitted.');
+            abort_unless($lockedSession->dart_mode === 'bonus_throw', 409, 'This quiz has no bonus-throw mode.');
+            abort_unless(! $lockedSession->bonus_pending, 409, 'Complete the multiplier round first.');
 
-        if (count($answers) !== count($questionIds)
-            || array_diff(array_map('strval', array_keys($answers)), array_map('strval', $questionIds))) {
-            abort(422, 'Submit one answer for every question in this quiz.');
-        }
-
-        $score = 0;
-        foreach ($questions as $question) {
-            $answer = $answers[$question->id] ?? null;
-            $normalizedAnswer = trim((string) $answer);
-            $normalizedOptions = array_map(
-                static fn ($option) => trim((string) $option),
-                $question->options ?? []
+            $question = $lockedSession->questions()->findOrFail($validated['question_id']);
+            $answer = trim($validated['answer']);
+            abort_unless(
+                $question->isCorrectAnswer($answer),
+                422,
+                'A correct answer is required to earn a NODE dart bonus.'
             );
 
-            if ($normalizedAnswer === self::TIMEOUT_ANSWER) {
-                continue;
+            $nodeBreakdown = $lockedSession->node_breakdown ?? [];
+            $questionKey = (string) $question->id;
+            if (! array_key_exists($questionKey, $nodeBreakdown)) {
+                $nodeBreakdown[$questionKey] = DartScoring::fromCoordinates($validated['x'], $validated['y']);
             }
 
-            if ($normalizedAnswer !== self::TIMEOUT_ANSWER
-                && $question->question_type !== 'fill_in_the_blank'
-                && $normalizedAnswer !== ''
-                && ! in_array($normalizedAnswer, $normalizedOptions, true)) {
-                abort(422, 'A submitted answer is not one of the available options.');
-            }
+            $nodeBonus = array_sum(array_map('intval', $nodeBreakdown));
+            $lockedSession->update([
+                'node_breakdown' => $nodeBreakdown,
+                'node_bonus' => $nodeBonus,
+            ]);
 
-            $answers[$question->id] = $normalizedAnswer;
+            return [
+                'question_node_bonus' => (int) $nodeBreakdown[$questionKey],
+                'session_node_bonus' => $nodeBonus,
+            ];
+        });
 
-            if ($question->isCorrectAnswer($normalizedAnswer)) {
-                $score++;
-            }
-        }
-
-        $session->update([
-            'score' => $score,
-            'status' => 'completed',
-            'answers' => $answers,
+        return response()->json([
+            'success' => true,
+            ...$result,
         ]);
+    }
+
+    public function submit(Request $request, QuizSession $session, AnalyticsService $analytics, QuizRewardService $rewards)
+    {
+        $submission = DB::transaction(function () use ($request, $session, $rewards): array {
+            $lockedSession = QuizSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
+            abort_unless($lockedSession->student_id === Auth::id(), 403);
+            abort_unless($lockedSession->status === 'active', 409, 'This quiz has already been submitted.');
+            if ($lockedSession->bonus_pending) {
+                return [
+                    'lockedSession' => $lockedSession,
+                    'bonus_round_pending' => true,
+                    'darts_available' => (int) $lockedSession->score,
+                    'score' => (int) $lockedSession->score,
+                    'total' => $lockedSession->questions()->count(),
+                    'already_submitted' => true,
+                ];
+            }
+
+            $validated = $request->validate([
+                'answers' => ['required', 'array', 'min:1'],
+                'answers.*' => ['present', 'nullable', 'string', 'max:1000'],
+                'response_times' => ['sometimes', 'array'],
+                'response_times.*' => ['nullable', 'integer', 'min:0', 'max:3600000'],
+                'dart_throws' => ['sometimes', 'array', 'max:150'],
+                'dart_throws.*.x' => ['required', 'numeric', 'between:0,1'],
+                'dart_throws.*.y' => ['required', 'numeric', 'between:0,1'],
+            ]);
+
+            $questions = $lockedSession->questions()->get();
+            $answers = $validated['answers'];
+            $questionIds = $questions->modelKeys();
+
+            if (count($answers) !== count($questionIds)
+                || array_diff(array_map('strval', array_keys($answers)), array_map('strval', $questionIds))) {
+                abort(422, 'Submit one answer for every question in this quiz.');
+            }
+
+            $score = 0;
+            $nodeBonus = 0;
+            $nodeBreakdown = [];
+            $storedNodeBreakdown = $lockedSession->node_breakdown ?? [];
+            foreach ($questions as $question) {
+                $answer = $answers[$question->id] ?? null;
+                $normalizedAnswer = trim((string) $answer);
+                $normalizedOptions = array_map(
+                    static fn ($option) => trim((string) $option),
+                    $question->options ?? []
+                );
+
+                if ($normalizedAnswer === self::TIMEOUT_ANSWER) {
+                    continue;
+                }
+
+                if ($question->question_type !== 'fill_in_the_blank'
+                    && $normalizedAnswer !== ''
+                    && ! in_array($normalizedAnswer, $normalizedOptions, true)) {
+                    abort(422, 'A submitted answer is not one of the available options.');
+                }
+
+                $answers[$question->id] = $normalizedAnswer;
+                $isCorrect = $question->isCorrectAnswer($normalizedAnswer);
+                $score += (int) $isCorrect;
+                if ($isCorrect && $lockedSession->dart_mode === 'answer_selector') {
+                    $optionIndex = array_search($normalizedAnswer, $normalizedOptions, true);
+                    if ($optionIndex !== false) {
+                        $nodeBreakdown[(string) $question->id] = DartScoring::selectorPoints($optionIndex);
+                    }
+                } elseif ($isCorrect && $lockedSession->dart_mode === 'bonus_throw') {
+                    $questionKey = (string) $question->id;
+                    $throw = $validated['dart_throws'][(string) $question->id]
+                        ?? $validated['dart_throws'][$question->id]
+                        ?? null;
+                    if (array_key_exists($questionKey, $storedNodeBreakdown)) {
+                        $nodeBreakdown[$questionKey] = (int) $storedNodeBreakdown[$questionKey];
+                    } elseif (is_array($throw) && isset($throw['x'], $throw['y'])) {
+                        $nodeBreakdown[$questionKey] = DartScoring::fromCoordinates($throw['x'], $throw['y']);
+                    }
+                }
+            }
+            $nodeBonus = array_sum(array_map('intval', $nodeBreakdown));
+
+            $bonusRoundPending = $lockedSession->dart_mode === 'multiplier_round' && $score > 0;
+            $lockedSession->update([
+                'score' => $score,
+                'status' => $bonusRoundPending ? 'active' : 'completed',
+                'answers' => $answers,
+                'bonus_pending' => $bonusRoundPending,
+                'node_bonus' => $bonusRoundPending ? 0 : $nodeBonus,
+                'node_breakdown' => $bonusRoundPending ? [] : $nodeBreakdown,
+            ]);
+            $reward = null;
+            if (! $bonusRoundPending) {
+                $reward = $rewards->award(Auth::user(), $score, count($questionIds), $nodeBonus);
+                $lockedSession->update(['node_earned' => $reward['node_awarded']]);
+            }
+
+            $submission = compact(
+                'lockedSession',
+                'questions',
+                'answers',
+                'score',
+                'reward',
+                'validated',
+                'bonusRoundPending',
+                'nodeBonus',
+                'nodeBreakdown',
+            );
+            $submission['bonus_round_pending'] = $bonusRoundPending;
+            $submission['darts_available'] = $score;
+            $submission['total'] = count($questionIds);
+
+            return $submission;
+        });
+
+        $session = $submission['lockedSession'];
+        if ($submission['already_submitted'] ?? false) {
+            return response()->json([
+                'success' => true,
+                'bonus_round' => true,
+                'darts_available' => $submission['darts_available'] ?? $submission['score'],
+                'score' => $submission['score'] ?? $session->score,
+                'total' => $submission['total'] ?? $session->questions()->count(),
+            ]);
+        }
+        $questions = $submission['questions'];
+        $answers = $submission['answers'];
+        $score = $submission['score'];
+        $reward = $submission['reward'];
+        $validated = $submission['validated'];
+
         foreach ($questions as $question) {
             $answer = (string) ($answers[$question->id] ?? '');
             $analytics->record([
@@ -581,6 +822,16 @@ class StudentQuizController extends Controller
                 ],
             ]);
         }
+        if ($submission['bonus_round_pending']) {
+            return response()->json([
+                'success' => true,
+                'bonus_round' => true,
+                'darts_available' => $submission['darts_available'],
+                'score' => $score,
+                'total' => $questions->count(),
+            ]);
+        }
+
         $analytics->record([
             'user_id' => Auth::id(),
             'role' => Auth::user()->role,
@@ -588,13 +839,104 @@ class StudentQuizController extends Controller
             'topic' => $session->topic,
             'language' => $session->language,
             'event_type' => 'attempt_completed',
-            'payload' => ['score' => $score, 'question_count' => count($questionIds), 'attempt_type' => 'self_study'],
+            'payload' => [
+                'score' => $score,
+                'question_count' => $questions->count(),
+                'attempt_type' => 'self_study',
+                'node_bonus' => $submission['nodeBonus'],
+            ],
         ]);
 
         return response()->json([
             'success' => true,
             'score' => $score,
-            'total' => count($questionIds),
+            'total' => $questions->count(),
+            'correct_answer_points' => $score,
+            'node_bonus' => $submission['nodeBonus'],
+            'node_earned' => $reward['node_awarded'],
+            'node_balance' => $reward['total_node'],
+            'redirect_url' => route('student.results', $session),
+        ]);
+    }
+
+    public function finishDartBonus(Request $request, QuizSession $session, AnalyticsService $analytics, QuizRewardService $rewards)
+    {
+        $validated = $request->validate([
+            'dart_throws' => ['required', 'array'],
+            'dart_throws.*.x' => ['required', 'numeric', 'between:0,1'],
+            'dart_throws.*.y' => ['required', 'numeric', 'between:0,1'],
+        ]);
+        $result = DB::transaction(function () use ($session, $validated, $rewards): array {
+            $lockedSession = QuizSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
+            abort_unless($lockedSession->student_id === Auth::id(), 403);
+            abort_unless(
+                $lockedSession->type === 'self_study'
+                    && $lockedSession->dart_mode === 'multiplier_round'
+                    && $lockedSession->bonus_pending
+                    && $lockedSession->status === 'active',
+                409,
+                'The bonus round is not pending.'
+            );
+
+            $questions = $lockedSession->questions()->get();
+            $answers = $lockedSession->answers ?? [];
+            $correctQuestions = $questions->filter(function ($question) use ($answers) {
+                $answer = (string) ($answers[(string) $question->id] ?? '');
+                return $question->isCorrectAnswer($answer);
+            });
+            abort_unless(
+                count($validated['dart_throws']) === $correctQuestions->count(),
+                422,
+                'Throw exactly one dart for each correct answer.'
+            );
+
+            $nodeBreakdown = [];
+            foreach ($correctQuestions->values() as $index => $question) {
+                $throw = $validated['dart_throws'][$index];
+                $nodeBreakdown[(string) $question->id] = DartScoring::fromCoordinates($throw['x'], $throw['y']);
+            }
+            $nodeBonus = array_sum(array_map('intval', $nodeBreakdown));
+            $reward = $rewards->award(Auth::user(), (int) $lockedSession->score, $questions->count(), $nodeBonus);
+            $lockedSession->update([
+                'status' => 'completed',
+                'bonus_pending' => false,
+                'node_bonus' => $nodeBonus,
+                'node_earned' => $reward['node_awarded'],
+                'node_breakdown' => $nodeBreakdown,
+            ]);
+
+            return [
+                'score' => (int) $lockedSession->score,
+                'total' => $questions->count(),
+                'node_bonus' => $nodeBonus,
+                'node_breakdown' => $nodeBreakdown,
+                'reward' => $reward,
+            ];
+        });
+
+        $analytics->record([
+            'user_id' => Auth::id(),
+            'role' => Auth::user()->role,
+            'session_id' => $session->id,
+            'topic' => $session->topic,
+            'language' => $session->language,
+            'event_type' => 'attempt_completed',
+            'payload' => [
+                'score' => $result['score'],
+                'question_count' => $result['total'],
+                'attempt_type' => 'self_study',
+                'node_bonus' => $result['node_bonus'],
+            ],
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'score' => $result['score'],
+            'total' => $result['total'],
+            'correct_answer_points' => $result['score'],
+            'node_bonus' => $result['node_bonus'],
+            'node_earned' => $result['reward']['node_awarded'],
+            'node_balance' => $result['reward']['total_node'],
             'redirect_url' => route('student.results', $session),
         ]);
     }

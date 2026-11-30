@@ -1,14 +1,15 @@
 <x-app-layout>
     @php
-        $programmingLanguageOptions = [
-            ['value' => 'PHP', 'label' => 'PHP'],
-            ['value' => 'JavaScript', 'label' => 'JavaScript'],
-            ['value' => 'Python', 'label' => 'Python'],
-            ['value' => 'Java', 'label' => 'Java'],
-        ];
+        $programmingLanguageOptions = $programmingLanguageOptions ?? config('languages.options');
         $questionFormatOptions = [
             ['value' => 'multiple_choice', 'label' => 'Multiple choice'],
             ['value' => 'fill_in_the_blank', 'label' => 'Fill in the blank'],
+        ];
+        $dartModeOptions = [
+            ['value' => '', 'label' => 'Off'],
+            ['value' => 'bonus_throw', 'label' => 'Bonus throw after correct answers'],
+            ['value' => 'answer_selector', 'label' => 'Answer selector (multiple choice)'],
+            ['value' => 'multiplier_round', 'label' => 'Multiplier round at the end'],
         ];
     @endphp
     <div class="auth-shell relative isolate min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
@@ -38,6 +39,28 @@
                             Focus area: {{ $progressWidget['weakest_topic']['topic'] }}
                         @endif
                     </p>
+                    <p class="mt-2 text-xs text-ink-muted">
+                        <span class="inline-flex items-center gap-1.5 font-semibold text-accent-200">
+                            <x-node-icon class="size-4" />
+                            {{ auth()->user()->node_balance ?? 0 }} NODE
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        {{ auth()->user()->quiz_streak ?? 0 }}-day streak
+                        @if (!empty(auth()->user()->badges))
+                            <span aria-hidden="true">·</span>
+                            {{ count(auth()->user()->badges) }} {{ \Illuminate\Support\Str::plural('badge', count(auth()->user()->badges)) }} unlocked
+                        @endif
+                    </p>
+                    @if (!empty(auth()->user()->badges))
+                        <div class="mt-2 flex flex-wrap gap-2" aria-label="Unlocked badges">
+                            @foreach (array_slice(auth()->user()->badges, 0, 3) as $badge)
+                                <span class="rounded-[var(--radius-field)] border border-amber-300/20 bg-amber-300/[0.05] px-2.5 py-1 text-xs text-amber-100">{{ $badge }}</span>
+                            @endforeach
+                            @if (count(auth()->user()->badges) > 3)
+                                <span class="self-center text-xs text-ink-faint">+{{ count(auth()->user()->badges) - 3 }} more</span>
+                            @endif
+                        </div>
+                    @endif
                 </div>
                 <a href="{{ route('student.progress') }}" class="app-secondary-button inline-flex min-h-11 shrink-0 items-center justify-center px-4 text-sm font-semibold">View my progress</a>
             </section>
@@ -47,7 +70,9 @@
                     x-data="{
                         language: @js(request('practice_language', 'PHP')),
                         topic: @js(request('practice_topic', '')),
+                        dartMode: '',
                         isGenerating: false,
+                        timerEnabled: false,
                         progress: 0,
                         statusMessage: '',
                         errorMessage: '',
@@ -85,6 +110,8 @@
                                         language: this.language,
                                         topic: this.topic.trim(),
                                         seconds_per_question: secondsPerQuestion,
+                                        timer_enabled: this.timerEnabled,
+                                        dart_mode: this.dartMode,
                                     }),
                                 });
                                 const data = await response.json();
@@ -128,11 +155,28 @@
                             <input type="text" id="topic" x-model="topic" placeholder="e.g. Arrays, loops" required maxlength="255" class="auth-input mt-2">
                         </div>
                         <div>
-                            <label for="topic-seconds-per-question" class="auth-label">Seconds per question</label>
-                            <input id="topic-seconds-per-question" x-ref="secondsPerQuestion" name="seconds_per_question" type="number" min="0" max="100" step="1" value="20" placeholder="20 (default)" class="auth-input mt-2"
+                            <label for="topic-dart-mode" class="auth-label">Interactive dart mode <span class="font-normal text-ink-subtle">(optional)</span></label>
+                            <x-searchable-select
+                                id="topic-dart-mode"
+                                name="dart_mode"
+                                :options="$dartModeOptions"
+                                value=""
+                                placeholder="Off"
+                                search-placeholder="Search dart modes"
+                                x-model="dartMode"
+                                class="mt-2"
+                            />
+                            <p class="mt-1 text-xs leading-5 text-ink-subtle">NODE is calculated on the server and never changes your quiz accuracy.</p>
+                        </div>
+                        <div>
+                            <label class="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-ink-soft">
+                                <input type="checkbox" x-model="timerEnabled" class="rounded border-white/20 bg-ink-950 text-accent-500 focus:ring-accent-400">
+                                Enable per-question timer
+                            </label>
+                            <input id="topic-seconds-per-question" x-ref="secondsPerQuestion" name="seconds_per_question" type="number" min="1" max="100" step="1" value="30" placeholder="30 seconds" class="auth-input mt-2" :disabled="!timerEnabled"
                                 @input="$event.target.value = window.normalizeQuestionTimer($event.target.value)"
                                 @blur="$event.target.value = window.normalizeQuestionTimer($event.target.value, true)">
-                            <p class="mt-1 text-xs leading-5 text-ink-subtle">1–100s (leave blank or 0 for default 20s; values above 100 cap at 100s)</p>
+                            <p class="mt-1 text-xs leading-5 text-ink-subtle">Timer is off by default. When enabled, choose 1–100 seconds per question.</p>
                         </div>
                         <button type="submit" :disabled="!topic.trim() || isGenerating" class="auth-primary-button inline-flex min-h-12 w-full items-center justify-center px-5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
                             Generate topic quiz
@@ -154,12 +198,16 @@
                         language: 'PHP',
                         count: '',
                         quizFormat: 'multiple_choice',
+                        dartMode: '',
                         fileName: '',
                         isGenerating: false,
+                        timerEnabled: false,
                         progress: 0,
                         errorMessage: '',
                         statusMessage: '',
                         _timer: null,
+                        controller: null,
+                        generationId: @js($documentGenerationId),
                         selectPdf(event) { this.fileName = event.target.files[0]?.name || ''; this.errorMessage = ''; },
                         startProgress() {
                             this.progress = 3;
@@ -170,6 +218,27 @@
                             }, 500);
                         },
                         stopProgress() { if (this._timer) { clearInterval(this._timer); this._timer = null; } },
+                        async cancelGeneration() {
+                            if (!this.isGenerating) return;
+                            this.controller?.abort();
+                            this.stopProgress();
+                            this.isGenerating = false;
+                            this.progress = 0;
+                            this.statusMessage = 'Generation stopped.';
+                            this.$refs.pdf.value = '';
+                            this.fileName = '';
+                            try {
+                                const response = await fetch(@js(route('student.quiz.generate.document.cancel')), {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': @js(csrf_token()) },
+                                    body: JSON.stringify({ generation_id: this.generationId }),
+                                    keepalive: true,
+                                });
+                                if (!response.ok) throw new Error('The browser upload stopped, but the server could not confirm cancellation.');
+                            } catch (error) {
+                                this.errorMessage = error.message || 'The server could not confirm cancellation.';
+                            }
+                        },
                         async generateFromPdf() {
                             if (this.isGenerating) return;
                             const file = this.$refs.pdf.files[0];
@@ -177,6 +246,7 @@
                             this.isGenerating = true;
                             this.errorMessage = '';
                             this.startProgress();
+                            this.controller = new AbortController();
                             try {
                                 const formData = new FormData();
                                 formData.append('pdf', file);
@@ -184,12 +254,16 @@
                                 formData.append('language', this.language);
                                 formData.append('count', this.count || 0);
                                 formData.append('seconds_per_question', window.normalizeQuestionTimer(this.$refs.secondsPerQuestion.value, true));
+                                formData.append('timer_enabled', this.timerEnabled ? '1' : '0');
+                                formData.append('generation_id', this.generationId);
                                 formData.append('quiz_format', this.quizFormat);
+                                formData.append('dart_mode', this.dartMode);
                                 formData.append('_token', '{{ csrf_token() }}');
                                 const response = await fetch('{{ route('student.quiz.generate.document') }}', {
                                     method: 'POST',
                                     headers: { 'Accept': 'application/json' },
                                     body: formData,
+                                    signal: this.controller.signal,
                                 });
                                 const data = await response.json();
                                 if (!response.ok || !data.success) throw new Error(data.message || `Request failed (${response.status})`);
@@ -201,9 +275,12 @@
                                 window.location.href = redirectUrl.pathname + redirectUrl.search + redirectUrl.hash;
                             } catch (error) {
                                 this.stopProgress();
+                                if (error.name === 'AbortError') return;
                                 this.errorMessage = error.message || 'Quiz generation failed. Please try again later.';
                                 this.isGenerating = false;
                                 this.progress = 0;
+                            } finally {
+                                this.controller = null;
                             }
                         }
                     }">
@@ -235,11 +312,14 @@
                                 <p class="mt-1 text-xs leading-5 text-ink-subtle">Blank or 0: generate up to 150. Fewer questions are returned when the source contains fewer.</p>
                             </div>
                             <div>
-                                <label for="document-seconds-per-question" class="auth-label">Seconds per question</label>
-                                <input id="document-seconds-per-question" x-ref="secondsPerQuestion" name="seconds_per_question" type="number" min="0" max="100" step="1" value="20" placeholder="20 (default)" class="auth-input mt-2"
+                                <label class="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-ink-soft">
+                                    <input type="checkbox" x-model="timerEnabled" class="rounded border-white/20 bg-ink-950 text-accent-500 focus:ring-accent-400">
+                                    Enable per-question timer
+                                </label>
+                                <input id="document-seconds-per-question" x-ref="secondsPerQuestion" name="seconds_per_question" type="number" min="1" max="100" step="1" value="30" placeholder="30 seconds" class="auth-input mt-2" :disabled="!timerEnabled"
                                     @input="$event.target.value = window.normalizeQuestionTimer($event.target.value)"
                                     @blur="$event.target.value = window.normalizeQuestionTimer($event.target.value, true)">
-                                <p class="mt-1 text-xs leading-5 text-ink-subtle">1–100s (leave blank or 0 for default 20s; values above 100 cap at 100s)</p>
+                                <p class="mt-1 text-xs leading-5 text-ink-subtle">Timer is off by default. When enabled, choose 1–100 seconds per question.</p>
                             </div>
                             <div>
                                 <label for="document-format" class="auth-label">Question format</label>
@@ -255,6 +335,20 @@
                                 />
                                 <p class="mt-1 text-xs leading-5 text-ink-subtle" x-text="quizFormat === 'multiple_choice' ? 'Four answer choices.' : 'Type a short answer.'"></p>
                             </div>
+                            <div>
+                                <label for="document-dart-mode" class="auth-label">Interactive dart mode <span class="font-normal text-ink-subtle">(optional)</span></label>
+                                <x-searchable-select
+                                    id="document-dart-mode"
+                                    name="dart_mode"
+                                    :options="$dartModeOptions"
+                                    value=""
+                                    placeholder="Off"
+                                    search-placeholder="Search dart modes"
+                                    x-model="dartMode"
+                                    class="mt-2"
+                                />
+                                <p class="mt-1 text-xs leading-5 text-ink-subtle">Answer selector mode requires multiple-choice questions.</p>
+                            </div>
                         </div>
                         <div>
                             <label for="document-pdf" class="auth-label">PDF file</label>
@@ -265,7 +359,13 @@
                         <button type="submit" :disabled="isGenerating" class="auth-primary-button inline-flex min-h-12 w-full items-center justify-center px-5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60">
                             Generate quiz from PDF
                         </button>
-                        <p x-show="errorMessage" x-text="errorMessage" x-cloak class="rounded-[var(--radius-control)] border border-rose-300/25 bg-rose-400/10 px-4 py-3 text-sm leading-5 text-rose-100" role="alert"></p>
+                        <div x-show="errorMessage" x-cloak class="space-y-3">
+                            <p x-text="errorMessage" class="rounded-[var(--radius-control)] border border-rose-300/25 bg-rose-400/10 px-4 py-3 text-sm leading-5 text-rose-100" role="alert"></p>
+                            <div class="flex flex-wrap gap-3">
+                                <button type="button" @click="generateFromPdf()" class="app-secondary-button min-h-11 px-4 text-sm font-semibold">Retry</button>
+                                <a href="#topic-quiz-heading" class="auth-link inline-flex min-h-11 items-center text-sm font-semibold">Switch to topic quiz</a>
+                            </div>
+                        </div>
                     </form>
 
                     <div x-show="isGenerating" x-cloak class="mt-6 space-y-4" role="status" aria-live="polite">
@@ -274,6 +374,7 @@
                             <div class="h-full rounded-full bg-gradient-to-r from-accent-600 to-accent-400 transition-[width] duration-700" :style="'width: ' + Math.round(progress) + '%'"></div>
                         </div>
                         <p class="text-xs leading-5 text-ink-subtle">Keep this page open while the document is processed.</p>
+                        <button type="button" @click="cancelGeneration()" class="app-secondary-button min-h-11 px-5 text-sm font-semibold">Cancel upload / stop generation</button>
                     </div>
                 </section>
             </div>

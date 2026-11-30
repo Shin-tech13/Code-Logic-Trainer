@@ -17,6 +17,9 @@ class Quiz extends Model
         'source_file_id',
         'question_count',
         'seconds_per_question',
+        'timer_enabled',
+        'language',
+        'dart_mode',
         'status',
         'quiz_format',
     ];
@@ -24,6 +27,13 @@ class Quiz extends Model
     public function getSecondsPerQuestionAttribute($value): int
     {
         return QuestionTimer::normalize($value);
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'timer_enabled' => 'boolean',
+        ];
     }
 
     public function setSecondsPerQuestionAttribute($value): void

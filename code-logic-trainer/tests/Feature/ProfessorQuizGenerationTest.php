@@ -9,6 +9,7 @@ use App\Services\DocumentQuizGenerationService;
 use App\Services\GeminiQuizService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -56,13 +57,99 @@ test('a professor can create a private source-backed fill-in-the-blank quiz with
     $quiz = Quiz::query()->firstOrFail();
     $upload = StoredUpload::query()->firstOrFail();
     expect($quiz->professor_id)->toBe($professor->id)
+        ->and($quiz->description)->toBeNull()
+        ->and($quiz->language)->toBe('General / Multi-Language')
+        ->and($quiz->seconds_per_question)->toBe(30)
+        ->and($quiz->timer_enabled)->toBeTrue()
         ->and($quiz->source_file_id)->toBe($upload->id)
         ->and($quiz->quiz_format)->toBe('fill_in_the_blank')
         ->and($quiz->questions()->first()->question_type)->toBe('fill_in_the_blank')
         ->and($upload->professor_id)->toBe($professor->id)
+        ->and($upload->file_size)->toBeGreaterThan(0)
         ->and($upload->status)->toBe('processed');
 
     Storage::disk('local')->assertExists($upload->file_path);
+});
+
+test('a professor can generate from an owned saved PDF without uploading it again', function () {
+    Storage::fake('local');
+    $professor = User::factory()->create(['role' => 'professor']);
+    $file = UploadedFile::fake()->createWithContent('saved-course.pdf', "%PDF-1.4\n%%EOF");
+    $path = $file->store('uploads/pdf', 'local');
+    $savedPdf = StoredUpload::create([
+        'professor_id' => $professor->id,
+        'file_path' => $path,
+        'original_name' => 'saved-course.pdf',
+        'file_size' => $file->getSize(),
+        'page_count' => 3,
+        'status' => 'processed',
+    ]);
+
+    $this->mock(GeminiQuizService::class, function ($mock) {
+        $mock->shouldReceive('extractPdfText')
+            ->once()
+            ->andReturn('Previously uploaded course text.');
+    });
+    $this->mock(DocumentQuizGenerationService::class, function ($mock) {
+        $mock->shouldReceive('generate')
+            ->once()
+            ->andReturn([[
+                'question_text' => 'Saved PDF question.',
+                'options' => ['A', 'B'],
+                'question_type' => 'multiple_choice',
+                'correct_answer' => 'A',
+                'accepted_answers' => [],
+                'explanation' => 'A is correct.',
+                'needs_review' => false,
+            ]]);
+    });
+
+    $this->actingAs($professor)
+        ->withHeader('Accept', 'application/json')
+        ->post(route('professor.quizzes.generate'), [
+            'saved_pdf_id' => $savedPdf->id,
+            'title' => 'Saved course quiz',
+            'quiz_format' => 'multiple_choice',
+            'idempotency_key' => (string) Str::uuid(),
+        ])
+        ->assertOk()
+        ->assertJsonPath('success', true);
+
+    expect(Quiz::query()->firstOrFail()->source_file_id)->toBe($savedPdf->id)
+        ->and($savedPdf->fresh()->page_count)->toBe(3);
+});
+
+test('cancelling an active professor PDF generation stops before the AI quiz provider runs', function () {
+    Storage::fake('local');
+    $professor = User::factory()->create(['role' => 'professor']);
+    $idempotencyKey = (string) Str::uuid();
+    $cancelKey = 'professor-document-quiz:'.hash('sha256', $professor->id.'|'.$idempotencyKey).':cancel';
+
+    $this->mock(GeminiQuizService::class, function ($mock) use ($cancelKey) {
+        $mock->shouldReceive('extractPdfText')->once()->andReturnUsing(function () use ($cancelKey) {
+            Cache::put($cancelKey, true, now()->addMinutes(10));
+
+            return 'Course text.';
+        });
+    });
+    $this->mock(DocumentQuizGenerationService::class, function ($mock) {
+        $mock->shouldNotReceive('generate');
+    });
+
+    $this->actingAs($professor)
+        ->withHeader('Accept', 'application/json')
+        ->post(route('professor.quizzes.generate'), [
+            'pdf' => UploadedFile::fake()->createWithContent('course.pdf', "%PDF-1.4\n%%EOF"),
+            'title' => 'Cancelled quiz',
+            'quiz_format' => 'multiple_choice',
+            'idempotency_key' => $idempotencyKey,
+        ])
+        ->assertStatus(409)
+        ->assertJsonPath('cancelled', true);
+
+    expect(Quiz::query()->count())->toBe(0)
+        ->and(StoredUpload::query()->count())->toBe(1)
+        ->and(StoredUpload::query()->first()->status)->toBe('pending');
 });
 
 test('professors cannot view or delete another professors quiz', function () {

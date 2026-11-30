@@ -26,9 +26,36 @@
                     <h1 class="text-xl font-bold tracking-tight text-ink-text">Live quiz</h1>
                     <div class="flex flex-wrap items-center gap-3">
                         <span class="text-sm font-semibold tabular-nums text-ink-muted" id="question-counter">Question 1 of {{ count($session->quiz->questions) }}</span>
-                        <span id="question-timer" role="timer" aria-live="off" class="rounded-full border border-accent-300/20 bg-accent-300/10 px-3 py-1.5 text-sm font-bold tabular-nums text-accent-100">{{ sprintf('%02d:%02d', intdiv($secondsPerQuestion, 60), $secondsPerQuestion % 60) }}</span>
+                        @if ($timerEnabled)
+                            <span id="question-timer" role="timer" aria-live="off" class="rounded-full border border-accent-300/20 bg-accent-300/10 px-3 py-1.5 text-sm font-bold tabular-nums text-accent-100">{{ sprintf('%02d:%02d', intdiv($secondsPerQuestion, 60), $secondsPerQuestion % 60) }}</span>
+                        @else
+                            <span class="text-xs text-ink-subtle">Timer off</span>
+                        @endif
                     </div>
                 </div>
+                <div class="mb-5 grid gap-3 sm:grid-cols-2" aria-label="Live quiz points">
+                    <div class="rounded-[var(--radius-control)] border border-white/10 bg-ink-950/25 p-3">
+                        <p class="text-xs font-semibold text-ink-subtle">Correct-answer Points</p>
+                        <p class="mt-1 text-sm font-semibold text-ink-soft">Revealed after submission</p>
+                    </div>
+                    <div class="rounded-[var(--radius-control)] border border-accent-300/15 bg-accent-300/[0.04] p-3">
+                        <p class="inline-flex items-center gap-1.5 text-xs font-semibold text-accent-200">
+                            <x-node-icon class="size-4" />
+                            Potential NODE bonus this session
+                        </p>
+                        <p id="session-node-bonus" class="mt-1 text-lg font-bold tabular-nums text-accent-100" aria-live="polite">{{ $participant->node_bonus }}</p>
+                        <p class="text-xs text-ink-subtle">Server-confirmed after submission</p>
+                    </div>
+                </div>
+                @if ($session->dart_mode === 'answer_selector')
+                    <p class="mb-4 rounded-[var(--radius-field)] border border-accent-300/15 bg-accent-300/[0.04] px-3 py-2 text-xs leading-5 text-ink-subtle">
+                        Dart sectors map to answer buttons in order: A bullseye (+50), B inner ring (+25), C outer ring (+10), D miss (+0). Use the same accessible answer buttons as usual.
+                    </p>
+                @elseif ($session->dart_mode === 'bonus_throw')
+                    <p class="mb-4 rounded-[var(--radius-field)] border border-accent-300/15 bg-accent-300/[0.04] px-3 py-2 text-xs leading-5 text-ink-subtle">
+                        After each answer, aim one bonus dart. NODE is server-calculated after submission, and only correct answers qualify.
+                    </p>
+                @endif
 
                 @foreach ($session->quiz->questions as $index => $question)
                     <div class="question-slide {{ $index > 0 ? 'hidden' : '' }}" data-index="{{ $index }}"
@@ -37,12 +64,16 @@
 
                         @if (($question->question_type ?? 'multiple_choice') === 'multiple_choice')
                             <div class="grid grid-cols-1 gap-3">
-                                @foreach ($question->options ?? [] as $option)
-                                    <button type="button" class="option-btn app-secondary-button min-h-12 w-full px-4 py-3 text-left text-sm font-medium text-ink-soft hover:border-accent-300/40 hover:bg-accent-300/[0.08]" data-option="{{ $option }}">
+                                @foreach ($question->options ?? [] as $optionIndex => $option)
+                                    <button type="button" aria-pressed="false" class="option-btn app-secondary-button min-h-12 w-full px-4 py-3 text-left text-sm font-medium text-ink-soft hover:border-accent-300/40 hover:bg-accent-300/[0.08]" data-option="{{ $option }}" data-option-index="{{ $optionIndex }}">
+                                        @if ($session->dart_mode === 'answer_selector')
+                                            <span class="mr-2 font-mono text-xs text-accent-200">{{ chr(65 + $optionIndex) }}</span>
+                                        @endif
                                         {{ $option }}
                                     </button>
                                 @endforeach
                             </div>
+                            <p class="answer-selection-hint sr-only" aria-live="polite"></p>
                         @else
                             <div class="space-y-3">
                                 <label for="answer-{{ $question->id }}" class="auth-label">Your answer <span class="font-normal text-ink-subtle">(optional)</span></label>
@@ -50,9 +81,54 @@
                                 <button type="button" class="auth-primary-button submit-fill-answer inline-flex min-h-11 items-center justify-center px-5 text-sm font-semibold">Submit answer</button>
                             </div>
                         @endif
+                        @if ($session->dart_mode === 'bonus_throw')
+                            <div class="dart-bonus-panel hidden rounded-[var(--radius-control)] border border-accent-300/20 bg-ink-950/35 p-4" aria-label="Bonus dart throw">
+                                <p class="mb-3 text-sm font-semibold text-accent-100">Aim your dart. This does not reveal whether the answer is correct.</p>
+                                <button type="button" data-dart-board aria-label="Aim dart by clicking or tapping a location on the board" class="mx-auto block w-full max-w-56 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300">
+                                    <svg viewBox="0 0 100 100" class="aspect-square w-full" aria-hidden="true">
+                                        <circle cx="50" cy="50" r="48" fill="#171126" stroke="#a78bfa" stroke-width="1.5"/>
+                                        <circle cx="50" cy="50" r="33" fill="#241b39" stroke="#c4b5fd" stroke-width="1.2"/>
+                                        <circle cx="50" cy="50" r="18" fill="#31214b" stroke="#ddd6fe" stroke-width="1.2"/>
+                                        <circle cx="50" cy="50" r="7.5" fill="#8b5cf6" stroke="#ede9fe" stroke-width="1.2"/>
+                                    </svg>
+                                </button>
+                                <div class="mt-3 flex flex-wrap justify-center gap-2">
+                                    <button type="button" data-dart-fallback="bullseye" class="app-secondary-button min-h-10 px-3 text-xs">Bullseye</button>
+                                    <button type="button" data-dart-fallback="inner" class="app-secondary-button min-h-10 px-3 text-xs">Inner ring</button>
+                                    <button type="button" data-dart-fallback="outer" class="app-secondary-button min-h-10 px-3 text-xs">Outer ring</button>
+                                    <button type="button" data-dart-fallback="miss" class="app-secondary-button min-h-10 px-3 text-xs">Miss</button>
+                                </div>
+                            </div>
+                        @endif
                     </div>
                 @endforeach
             </section>
+
+            @if ($session->dart_mode === 'multiplier_round')
+                <section id="multiplier-round" class="app-glass-panel hidden p-5 text-center sm:p-7" aria-labelledby="multiplier-round-heading" aria-live="polite">
+                    <h2 id="multiplier-round-heading" class="text-xl font-bold text-ink-text">Multiplier dart round</h2>
+                    <p id="multiplier-round-progress" class="mt-2 text-sm text-ink-subtle"></p>
+                    <p class="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-accent-200">
+                        <x-node-icon class="size-4" />
+                        Potential NODE bonus this session: <span id="multiplier-node-bonus">{{ $participant->node_bonus }}</span>
+                    </p>
+                    <button id="multiplier-dart-board" type="button" aria-label="Aim and throw a dart" class="mx-auto mt-4 block w-full max-w-64 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300">
+                        <svg viewBox="0 0 100 100" class="aspect-square w-full" aria-hidden="true">
+                            <circle cx="50" cy="50" r="48" fill="#171126" stroke="#a78bfa" stroke-width="1.5"/>
+                            <circle cx="50" cy="50" r="33" fill="#241b39" stroke="#c4b5fd" stroke-width="1.2"/>
+                            <circle cx="50" cy="50" r="18" fill="#31214b" stroke="#ddd6fe" stroke-width="1.2"/>
+                            <circle cx="50" cy="50" r="7.5" fill="#8b5cf6" stroke="#ede9fe" stroke-width="1.2"/>
+                        </svg>
+                    </button>
+                    <div class="mt-4 flex flex-wrap justify-center gap-2">
+                        <button type="button" data-multiplier-fallback="bullseye" class="app-secondary-button min-h-10 px-3 text-xs">Bullseye</button>
+                        <button type="button" data-multiplier-fallback="inner" class="app-secondary-button min-h-10 px-3 text-xs">Inner ring</button>
+                        <button type="button" data-multiplier-fallback="outer" class="app-secondary-button min-h-10 px-3 text-xs">Outer ring</button>
+                        <button type="button" data-multiplier-fallback="miss" class="app-secondary-button min-h-10 px-3 text-xs">Miss</button>
+                    </div>
+                    <p id="multiplier-round-error" class="mt-3 hidden text-sm text-rose-200" role="alert"></p>
+                </section>
+            @endif
 
             <div id="submission-error" class="app-glass-panel hidden border-rose-300/25 p-6 text-center text-rose-100" role="alert">
                 <h2 class="text-lg font-bold tracking-tight text-ink-text">We couldn’t submit your quiz</h2>
@@ -69,11 +145,15 @@
             let currentIndex = 0;
             const answers = {};
             const responseTimes = {};
+            const dartThrows = {};
+            let potentialNodeBonus = @json((int) $participant->node_bonus);
             const counter = document.getElementById('question-counter');
             const progressBar = document.getElementById('progress-bar');
             const progressText = document.getElementById('progress-text');
             const timer = document.getElementById('question-timer');
             const questionTimeLimit = @json($secondsPerQuestion);
+            const timerEnabled = @json($timerEnabled);
+            const dartMode = @js($session->dart_mode);
             let timerInterval = null;
             let remainingSeconds = questionTimeLimit;
             let questionStartedAt = Date.now();
@@ -86,6 +166,89 @@
             let heartbeatInterval = null;
             let lastTabSwitchSentAt = 0;
             let tabSwitchWarningTimeout = null;
+            const multiplierPanel = document.getElementById('multiplier-round');
+            let multiplierThrows = [];
+            let multiplierDartsAvailable = 0;
+
+            function dartPoint(name) {
+                return {
+                    bullseye: { x: 0.5, y: 0.5 },
+                    inner: { x: 0.5, y: 0.34 },
+                    outer: { x: 0.5, y: 0.2 },
+                    miss: { x: 0.99, y: 0.99 },
+                }[name];
+            }
+
+            function renderPotentialNodeBonus() {
+                document.getElementById('session-node-bonus').textContent = String(potentialNodeBonus);
+                const multiplierNode = document.getElementById('multiplier-node-bonus');
+                if (multiplierNode) multiplierNode.textContent = String(potentialNodeBonus);
+            }
+
+            function nodeValueAtPoint(point) {
+                const distance = Math.sqrt(((point.x - 0.5) ** 2) + ((point.y - 0.5) ** 2));
+                if (distance <= 0.075) return 50;
+                if (distance <= 0.18) return 25;
+                if (distance <= 0.34) return 10;
+                return 0;
+            }
+
+            function startMultiplierRound(darts) {
+                multiplierDartsAvailable = darts;
+                multiplierThrows = [];
+                document.getElementById('quiz-box').classList.add('hidden');
+                multiplierPanel?.classList.remove('hidden');
+                document.getElementById('multiplier-round-progress').textContent =
+                    `${darts} darts available, one for each correct answer. Throw all darts to finalize your score.`;
+                document.getElementById('multiplier-dart-board')?.focus();
+            }
+
+            async function finishMultiplierRound() {
+                const error = document.getElementById('multiplier-round-error');
+                error.classList.add('hidden');
+                try {
+                    const response = await fetch("{{ route('student.live.bonus', $session->id) }}", {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                        },
+                        body: JSON.stringify({ dart_throws: multiplierThrows })
+                    });
+                    const data = await response.json();
+                    if (!response.ok || !data.success) throw new Error(data.message || 'Could not complete the bonus round.');
+                    window.location.href = data.redirect_url;
+                } catch (exception) {
+                    error.textContent = exception.message;
+                    error.classList.remove('hidden');
+                }
+            }
+
+            function recordMultiplierThrow(point) {
+                if (multiplierThrows.length >= multiplierDartsAvailable) return;
+                multiplierThrows.push(point);
+                potentialNodeBonus += nodeValueAtPoint(point);
+                renderPotentialNodeBonus();
+                if (multiplierThrows.length >= multiplierDartsAvailable) {
+                    document.getElementById('multiplier-round-progress').textContent = 'All darts thrown. Finalizing your score...';
+                    finishMultiplierRound();
+                    return;
+                }
+                document.getElementById('multiplier-round-progress').textContent =
+                    `Dart ${multiplierThrows.length + 1} of ${multiplierDartsAvailable}. Aim and throw.`;
+            }
+
+            document.getElementById('multiplier-dart-board')?.addEventListener('click', event => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                recordMultiplierThrow({
+                    x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
+                    y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)),
+                });
+            });
+            document.querySelectorAll('[data-multiplier-fallback]').forEach(button => {
+                button.addEventListener('click', () => recordMultiplierThrow(dartPoint(button.dataset.multiplierFallback)));
+            });
 
             async function sendHeartbeat() {
                 if (!examActive) return;
@@ -114,6 +277,7 @@
             }
 
             function renderTimer() {
+                if (!timer) return;
                 const minutes = Math.floor(remainingSeconds / 60);
                 const seconds = remainingSeconds % 60;
                 timer.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
@@ -131,8 +295,9 @@
             }
 
             function startTimer() {
-                remainingSeconds = questionTimeLimit;
                 questionStartedAt = Date.now();
+                if (!timerEnabled) return;
+                remainingSeconds = questionTimeLimit;
                 renderTimer();
                 timerInterval = window.setInterval(() => {
                     remainingSeconds--;
@@ -240,10 +405,14 @@
                         'Accept': 'application/json',
                         'X-CSRF-TOKEN': '{{ csrf_token() }}'
                     },
-                    body: JSON.stringify({ answers })
+                    body: JSON.stringify({ answers, dart_throws: dartThrows })
                 }).then(async response => {
                     const data = await response.json();
                     if (!response.ok || !data.success) throw new Error(data.message || 'Could not submit quiz answers.');
+                    if (data.bonus_round) {
+                        startMultiplierRound(data.darts_available);
+                        return;
+                    }
                     window.location.href = data.redirect_url;
                 }).catch(error => {
                     document.getElementById('submission-error-message').textContent = error.message;
@@ -271,9 +440,42 @@
                 answers[slide.dataset.questionId] = answer;
                 responseTimes[slide.dataset.questionId] = Math.max(0, Date.now() - questionStartedAt);
                 queueProgressSave(slide.dataset.questionId, answer);
-                button?.classList.add('border-violet-300/40', 'bg-violet-300/10');
+                button?.classList.add('border-accent-300/40', 'bg-accent-300/10');
+                if (dartMode === 'bonus_throw') {
+                    const panel = slide.querySelector('.dart-bonus-panel');
+                    panel?.classList.remove('hidden');
+                    panel?.querySelector('[data-dart-board]')?.focus();
+                    return;
+                }
                 window.setTimeout(() => advanceQuestion(slide), 3000);
             }
+
+            function storeAnswerDart(slide, point) {
+                const questionId = slide.dataset.questionId;
+                if (dartThrows[questionId]) return;
+                dartThrows[questionId] = point;
+                potentialNodeBonus += nodeValueAtPoint(point);
+                renderPotentialNodeBonus();
+                slide.querySelector('.dart-bonus-panel')?.classList.add('hidden');
+                window.setTimeout(() => advanceQuestion(slide), 250);
+            }
+
+            document.querySelectorAll('[data-dart-board]').forEach(board => {
+                board.addEventListener('click', event => {
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    const slide = event.currentTarget.closest('.question-slide');
+                    storeAnswerDart(slide, {
+                        x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
+                        y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)),
+                    });
+                });
+            });
+            document.querySelectorAll('[data-dart-fallback]').forEach(button => {
+                button.addEventListener('click', () => storeAnswerDart(
+                    button.closest('.question-slide'),
+                    dartPoint(button.dataset.dartFallback)
+                ));
+            });
 
             slides.forEach(slide => {
                 const buttons = slide.querySelectorAll('.option-btn');
@@ -281,7 +483,23 @@
                 const fillSubmit = slide.querySelector('.submit-fill-answer');
 
                 buttons.forEach(button => button.addEventListener('click', () => {
-                    answerQuestion(slide, button.getAttribute('data-option'), button);
+                    const answer = button.getAttribute('data-option');
+                    const decision = window.resolveQuizAnswerClick(slide.dataset.pendingAnswer ?? null, answer);
+                    if (decision.action === 'select') {
+                        slide.dataset.pendingAnswer = decision.pendingAnswer;
+                        buttons.forEach(optionButton => {
+                            const selected = optionButton === button;
+                            optionButton.setAttribute('aria-pressed', selected ? 'true' : 'false');
+                            optionButton.classList.toggle('border-accent-300/45', selected);
+                            optionButton.classList.toggle('bg-accent-300/10', selected);
+                        });
+                        slide.querySelector('.answer-selection-hint').textContent =
+                            `Selected ${answer}. Click it again to confirm, or choose another answer.`;
+                        return;
+                    }
+
+                    delete slide.dataset.pendingAnswer;
+                    answerQuestion(slide, answer, button);
                 }));
 
                 fillSubmit?.addEventListener('click', () => {
@@ -290,6 +508,9 @@
             });
 
             updateProgress();
+            if (@json($participant->bonus_pending)) {
+                startMultiplierRound(@json((int) $participant->score));
+            }
             startTimer();
             if (examActive) {
                 sendHeartbeat();

@@ -7,6 +7,7 @@
             $timedOut = $selectedAnswer === \App\Http\Controllers\StudentQuizController::TIMEOUT_ANSWER;
             $isCorrect = ! $timedOut && $question->isCorrectAnswer($selectedAnswer);
             $isBlank = $selectedAnswer === null || trim((string) $selectedAnswer) === '';
+            $questionNode = (int) (($nodeBreakdown ?? [])[$question->id] ?? ($nodeBreakdown ?? [])[(string) $question->id] ?? 0);
         @endphp
 
         <article class="app-glass-panel p-5 sm:p-6 {{ $isCorrect ? 'border-emerald-300/25 bg-emerald-300/[0.04]' : 'border-rose-300/20 bg-rose-300/[0.04]' }}">
@@ -17,6 +18,17 @@
                 </span>
             </div>
             <x-quiz-content :content="$question->question_text" class="mt-3 leading-6 text-ink-soft" />
+
+            <div class="mt-4">
+                <p class="text-sm font-semibold text-ink-soft">
+                    Correct-answer Points:
+                    <span class="{{ $isCorrect ? 'text-emerald-200' : 'text-ink-muted' }}">{{ $isCorrect ? '+1' : '+0' }}</span>
+                </p>
+                <p class="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-accent-200">
+                    <x-node-icon class="size-4" />
+                    NODE bonus: +{{ $questionNode }}
+                </p>
+            </div>
 
             <div class="mt-4">
                 <h5 class="mb-1 text-sm font-semibold text-ink-muted">Your answer:</h5>

@@ -92,6 +92,23 @@ it('masks question breakdowns below five and reveals them at the cohort threshol
         ->and($thresholdReport['participation']['completed'])->toBe(5);
 });
 
+it('shows per-student improvement areas and distinct mastery levels', function () {
+    $professor = User::factory()->create(['role' => 'professor']);
+    [$quiz, , $students, $classroom] = makeAnalyticsLayerReport($professor, 5);
+
+    $report = app(AnalyticsService::class)->professorReport($professor, $quiz, [
+        'class_id' => $classroom->id,
+    ]);
+    $breakdown = $report['student_breakdown']->keyBy('student_id');
+
+    expect($breakdown[$students[0]->id]['what_to_improve'])->toBe('None')
+        ->and($breakdown[$students[4]->id]['what_to_improve'])->toContain('Q1:')
+        ->and($breakdown[$students[0]->id]['knowledge_level_key'])->toBe('advanced')
+        ->and($breakdown[$students[4]->id]['knowledge_level_key'])->toBe('needs_improvement')
+        ->and($report['student_level_counts']['advanced'])->toBe(3)
+        ->and($report['student_level_counts']['needs_improvement'])->toBe(2);
+});
+
 it('counts distinct students rather than repeated attempts for privacy thresholds', function () {
     $professor = User::factory()->create(['role' => 'professor']);
     [$quiz, $question, $students, $classroom] = makeAnalyticsLayerReport($professor, 1);

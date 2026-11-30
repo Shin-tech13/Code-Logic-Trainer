@@ -19,6 +19,7 @@
                     <p class="text-sm font-semibold text-accent-300">Quiz analytics</p>
                     <h1 class="mt-2 text-3xl font-bold tracking-tight text-ink-text sm:text-4xl">{{ $quiz->title }}</h1>
                     <p class="mt-2 text-sm text-ink-subtle">Live assessments from your managed student cohort.</p>
+                    <p class="mt-1 text-xs text-ink-muted">Programming language: {{ $quiz->language ?? 'General / Multi-Language' }}</p>
                 </div>
                 <a href="{{ route('professor.quizzes.show', $quiz) }}" class="app-secondary-button inline-flex min-h-11 items-center justify-center px-4 text-sm font-semibold">Back to quiz</a>
             </header>
@@ -134,6 +135,51 @@
                     @endif
                 </section>
             </div>
+
+            <section class="app-glass-panel overflow-hidden" aria-labelledby="student-progress-heading">
+                <header class="border-b border-white/10 p-5 sm:p-6">
+                    <h2 id="student-progress-heading" class="text-lg font-semibold text-ink-text">Student progress and coaching</h2>
+                    <p class="mt-1 text-sm text-ink-subtle">Knowledge level uses the latest completed attempt per student. Improvement areas come from missed questions.</p>
+                    <p class="mt-2 text-xs text-ink-muted">
+                        Needs More Improvement {{ $student_level_counts['needs_improvement'] }}
+                        <span aria-hidden="true">·</span> Beginner {{ $student_level_counts['beginner'] }}
+                        <span aria-hidden="true">·</span> Intermediate {{ $student_level_counts['intermediate'] }}
+                        <span aria-hidden="true">·</span> Advanced {{ $student_level_counts['advanced'] }}
+                    </p>
+                </header>
+                <div class="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-accent-300" tabindex="0" role="region" aria-label="Scrollable student coaching table">
+                    <table class="w-full min-w-[820px] text-left text-sm">
+                        <thead class="bg-white/[0.025] text-xs font-semibold text-ink-muted">
+                            <tr>
+                                <th scope="col" class="px-5 py-3">Student</th>
+                                <th scope="col" class="px-4 py-3">Latest accuracy</th>
+                                <th scope="col" class="px-4 py-3">Knowledge level</th>
+                                <th scope="col" class="px-5 py-3">What to improve</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-white/[0.07]">
+                            @forelse ($student_breakdown as $student)
+                                @php($levelColor = match ($student['knowledge_level_key']) {
+                                    'needs_improvement' => 'border-rose-300/20 bg-rose-300/[0.06] text-rose-200',
+                                    'beginner' => 'border-amber-300/20 bg-amber-300/[0.06] text-amber-200',
+                                    'intermediate' => 'border-accent-300/20 bg-accent-300/[0.06] text-accent-200',
+                                    default => 'border-emerald-300/20 bg-emerald-300/[0.06] text-emerald-200',
+                                })
+                                <tr>
+                                    <th scope="row" class="px-5 py-3 font-medium text-ink-soft">{{ $student['name'] }}</th>
+                                    <td class="px-4 py-3 font-mono tabular-nums text-ink-soft">{{ number_format($student['accuracy'], 1) }}%</td>
+                                    <td class="px-4 py-3">
+                                        <span class="inline-flex min-h-7 items-center rounded-[var(--radius-field)] border px-2.5 text-xs font-medium {{ $levelColor }}">{{ $student['knowledge_level'] }}</span>
+                                    </td>
+                                    <td class="max-w-lg px-5 py-3 text-ink-subtle">{{ $student['what_to_improve'] }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="4" class="px-5 py-8 text-center text-sm text-ink-subtle">No completed student attempts match these filters.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </section>
 
             <section class="app-glass-panel overflow-hidden" aria-labelledby="question-diagnostics-heading">
                 <header class="border-b border-white/10 p-5 sm:p-6">

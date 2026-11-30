@@ -106,6 +106,8 @@ Route::middleware(['auth', 'account-approved', 'professor'])->prefix('professor'
     Route::post('/quizzes/generate', [ProfessorQuizController::class, 'uploadAndGenerate'])
         ->middleware('throttle:quiz-generation')
         ->name('quizzes.generate');
+    Route::post('/quizzes/generate/cancel', [ProfessorQuizController::class, 'cancelGeneration'])
+        ->name('quizzes.generate.cancel');
     Route::get('/quizzes/{quiz}', [ProfessorQuizController::class, 'show'])->name('quizzes.show');
     Route::get('/quizzes/{quiz}/analytics/export', [AnalyticsController::class, 'export'])->name('analytics.export');
     Route::get('/quizzes/{quiz}/analytics', [AnalyticsController::class, 'professor'])->name('analytics.show');
@@ -137,9 +139,13 @@ Route::middleware(['auth', 'account-approved', 'student', 'whitelisted'])->prefi
     Route::post('/quiz/generate-from-document', [StudentQuizController::class, 'generateFromDocument'])
         ->middleware('throttle:quiz-generation')
         ->name('quiz.generate.document');
+    Route::post('/quiz/generate-from-document/cancel', [StudentQuizController::class, 'cancelDocumentGeneration'])
+        ->name('quiz.generate.document.cancel');
     Route::get('/quiz/{session}/play', [StudentQuizController::class, 'play'])->name('play');
     Route::post('/quiz/{session}/answer', [StudentQuizController::class, 'answer'])->name('quiz.answer');
+    Route::post('/quiz/{session}/dart', [StudentQuizController::class, 'recordDartThrow'])->name('quiz.dart');
     Route::post('/quiz/{session}/submit', [StudentQuizController::class, 'submit'])->name('quiz.submit');
+    Route::post('/quiz/{session}/bonus', [StudentQuizController::class, 'finishDartBonus'])->name('quiz.bonus');
     Route::get('/quiz/{session}/results', [StudentQuizController::class, 'results'])->name('results');
 
     Route::middleware('student')->group(function () {
@@ -164,6 +170,7 @@ Route::middleware(['auth', 'account-approved', 'student'])->prefix('live')->name
     Route::post('/session/{session}/flag-tab-switch', [StudentLiveQuizController::class, 'flagTabSwitch'])->name('flag-tab-switch');
     Route::post('/session/{session}/progress', [StudentLiveQuizController::class, 'saveProgress'])->name('progress');
     Route::post('/session/{session}/submit', [StudentLiveQuizController::class, 'submit'])->name('submit');
+    Route::post('/session/{session}/bonus', [StudentLiveQuizController::class, 'finishDartBonus'])->name('bonus');
     Route::get('/session/{session}/complete', [StudentLiveQuizController::class, 'complete'])->name('complete');
 });
 

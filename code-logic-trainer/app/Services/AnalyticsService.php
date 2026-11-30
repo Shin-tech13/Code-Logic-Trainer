@@ -9,6 +9,7 @@ use App\Models\QuizSession;
 use App\Models\SessionParticipant;
 use App\Models\User;
 use App\Models\WhitelistedStudent;
+use App\Support\KnowledgeLevel;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -64,7 +65,7 @@ class AnalyticsService
             ->where('quiz_id', $quiz->id)
             ->where('professor_id', $professor->id)
             ->where('type', 'live')
-            ->with(['participants' => function ($query) use ($managedStudentIds, $filters) {
+            ->with(['participants.student', 'participants' => function ($query) use ($managedStudentIds, $filters) {
                 $query->whereIn('student_id', $managedStudentIds);
                 if (! empty($filters['date_from'])) {
                     $query->whereDate('joined_at', '>=', $filters['date_from']);
@@ -117,6 +118,41 @@ class AnalyticsService
             ->values();
 
         $questions = $quiz->questions()->get();
+        $studentBreakdown = $completed
+            ->groupBy('student_id')
+            ->map(function (Collection $attempts) use ($questions): array {
+                $latest = $attempts->sortBy('updated_at')->last();
+                $answers = $latest->answers ?? [];
+                $missed = $questions->values()->filter(function ($question) use ($answers): bool {
+                    $answer = $answers[(string) $question->id] ?? $answers[$question->id] ?? null;
+                    return ! is_string($answer) || ! $question->isCorrectAnswer($answer);
+                });
+                $areas = $missed->map(function ($question, int $index): string {
+                    $topic = $question->getAttribute('topic');
+                    return is_string($topic) && trim($topic) !== ''
+                        ? trim($topic)
+                        : 'Q'.($index + 1).': '.mb_strimwidth(strip_tags($question->question_text), 0, 64, '…');
+                })->unique()->take(3)->values();
+                $accuracy = $questions->count() > 0
+                    ? round(((int) $latest->score / $questions->count()) * 100, 1)
+                    : 0;
+                $level = KnowledgeLevel::forAccuracy($accuracy);
+
+                return [
+                    'student_id' => $latest->student_id,
+                    'name' => $latest->student?->name ?? 'Student '.$latest->student_id,
+                    'attempts' => $attempts->count(),
+                    'accuracy' => $accuracy,
+                    'knowledge_level_key' => $level['key'],
+                    'knowledge_level' => $level['label'],
+                    'what_to_improve' => $areas->isEmpty() ? 'None' : $areas->join('; '),
+                ];
+            })
+            ->sortBy(fn (array $student) => mb_strtolower($student['name']))
+            ->values();
+        $studentLevelCounts = $studentBreakdown
+            ->countBy('knowledge_level_key')
+            ->all();
         $questionMetrics = $questions->map(function ($question) use ($participants, $events) {
             $responses = $participants
                 ->filter(fn (SessionParticipant $participant) => $participant->status === 'completed')
@@ -194,6 +230,13 @@ class AnalyticsService
             'score_distribution_suppressed' => $completedStudentCount < self::MIN_COHORT_SIZE,
             'questions' => $questionMetrics,
             'topic_mastery' => $topicMastery,
+            'student_breakdown' => $studentBreakdown,
+            'student_level_counts' => [
+                'needs_improvement' => $studentLevelCounts['needs_improvement'] ?? 0,
+                'beginner' => $studentLevelCounts['beginner'] ?? 0,
+                'intermediate' => $studentLevelCounts['intermediate'] ?? 0,
+                'advanced' => $studentLevelCounts['advanced'] ?? 0,
+            ],
         ];
     }
 
@@ -229,7 +272,7 @@ class AnalyticsService
             'id' => $participant->id,
             'type' => 'live',
             'label' => $participant->quizSession?->quiz?->title ?? 'Live assessment',
-            'language' => 'Live assessment',
+            'language' => $participant->quizSession?->quiz?->language ?? 'General / Multi-Language',
             'topic' => $participant->quizSession?->quiz?->title ?? 'Live assessment',
             'score' => $this->scorePercent($participant, $participant->quizSession?->quiz?->questions->count() ?? 0),
             'taken_at' => $participant->updated_at,
@@ -278,10 +321,8 @@ class AnalyticsService
             ->sortDesc()
             ->take(4);
 
-        $weakestTopic = $mastery
-            ->where('language', '!=', 'Live assessment')
-            ->sortBy('accuracy')
-            ->first();
+        $weakestTopic = $mastery->sortBy('accuracy')->first();
+        $overallAccuracy = $attempts->isEmpty() ? null : round($attempts->avg('score'), 1);
 
         return [
             'mastery' => $mastery,
@@ -303,6 +344,10 @@ class AnalyticsService
             'challenge_concepts' => $challengeConcepts,
             'challenge_failures' => $failures,
             'weakest_topic' => $weakestTopic,
+            'knowledge_level' => $overallAccuracy === null
+                ? null
+                : KnowledgeLevel::forAccuracy($overallAccuracy),
+            'overall_accuracy' => $overallAccuracy,
         ];
     }
 

@@ -37,7 +37,12 @@ test('a student can access their own quiz session', function () {
     $this->actingAs($student)
         ->get(route('student.play', $session))
         ->assertOk()
-        ->assertSee('00:20');
+        ->assertSee('Timer off')
+        ->assertSee('Correct-answer Points')
+        ->assertSee('NODE bonus this quiz')
+        ->assertSee('aria-pressed="false"', false)
+        ->assertSee('window.resolveQuizAnswerClick', false)
+        ->assertSee('<svg', false);
 });
 
 test('a student cannot access another students quiz session', function () {
@@ -62,10 +67,132 @@ test('a student can submit a score for their own quiz session', function () {
         ])
         ->assertOk()
         ->assertJsonPath('success', true)
-        ->assertJsonPath('score', 1);
+        ->assertJsonPath('score', 1)
+        ->assertJsonPath('correct_answer_points', 1)
+        ->assertJsonPath('node_bonus', 0)
+        ->assertJsonPath('node_earned', 75);
 
     expect($session->fresh()->score)->toBe(1)
-        ->and($session->fresh()->status)->toBe('completed');
+        ->and($session->fresh()->status)->toBe('completed')
+        ->and($session->fresh()->node_earned)->toBe(75)
+        ->and($student->fresh()->node_balance)->toBe(75)
+        ->and($student->fresh()->badges)->toContain('First quiz');
+
+    $this->postJson(route('student.quiz.submit', $session), [
+        'answers' => [$question->id => 'Correct'],
+        'score' => 999,
+    ])->assertStatus(409);
+
+    expect($student->fresh()->node_balance)->toBe(75);
+});
+
+test('answer selector NODE bonuses use the server validated correct choice position', function () {
+    $student = User::factory()->create(['is_whitelisted' => true]);
+    $session = createStudentQuizSession($student);
+    $session->update(['dart_mode' => 'answer_selector']);
+    $question = $session->questions()->first();
+    $question->update([
+        'options' => ['Wrong', 'Correct'],
+        'correct_answer' => 'Correct',
+    ]);
+
+    $this->actingAs($student)
+        ->postJson(route('student.quiz.submit', $session), [
+            'answers' => [$question->id => 'Correct'],
+            'score' => 0,
+        ])
+        ->assertOk()
+        ->assertJsonPath('score', 1)
+        ->assertJsonPath('correct_answer_points', 1)
+        ->assertJsonPath('node_bonus', 25)
+        ->assertJsonPath('node_earned', 100)
+        ->assertJsonPath('node_balance', 100);
+});
+
+test('self-study dart throws are server-scored once and kept separate from correct-answer points', function () {
+    $student = User::factory()->create(['is_whitelisted' => true]);
+    $session = createStudentQuizSession($student);
+    $session->update(['dart_mode' => 'bonus_throw']);
+    $question = $session->questions()->first();
+
+    $this->actingAs($student)
+        ->postJson(route('student.quiz.answer', $session), [
+            'question_id' => $question->id,
+            'answer' => 'Correct',
+            'timed_out' => false,
+        ])
+        ->assertOk()
+        ->assertJsonPath('dart_mode', 'bonus_throw');
+
+    $this->postJson(route('student.quiz.dart', $session), [
+        'question_id' => $question->id,
+        'answer' => 'Correct',
+        'x' => 0.5,
+        'y' => 0.5,
+    ])
+        ->assertOk()
+        ->assertJsonPath('question_node_bonus', 50)
+        ->assertJsonPath('session_node_bonus', 50);
+
+    $this->postJson(route('student.quiz.dart', $session), [
+        'question_id' => $question->id,
+        'answer' => 'Correct',
+        'x' => 0.99,
+        'y' => 0.99,
+    ])
+        ->assertOk()
+        ->assertJsonPath('question_node_bonus', 50)
+        ->assertJsonPath('session_node_bonus', 50);
+
+    $this->postJson(route('student.quiz.submit', $session), [
+        'answers' => [$question->id => 'Correct'],
+    ])
+        ->assertOk()
+        ->assertJsonPath('score', 1)
+        ->assertJsonPath('correct_answer_points', 1)
+        ->assertJsonPath('node_bonus', 50)
+        ->assertJsonPath('node_earned', 125);
+
+    expect($session->fresh()->node_bonus)->toBe(50)
+        ->and($session->fresh()->node_breakdown[(string) $question->id])->toBe(50)
+        ->and($session->fresh()->score)->toBe(1)
+        ->and($student->fresh()->node_balance)->toBe(125);
+
+    $this->get(route('student.results', $session))
+        ->assertOk()
+        ->assertSee('Correct-answer Points:')
+        ->assertSee('+1')
+        ->assertSee('NODE bonus: +50');
+});
+
+test('self-study multiplier rounds finalize only after one dart per correct answer', function () {
+    $student = User::factory()->create(['is_whitelisted' => true]);
+    $session = createStudentQuizSession($student);
+    $session->update(['dart_mode' => 'multiplier_round']);
+    $question = $session->questions()->first();
+
+    $this->actingAs($student)
+        ->postJson(route('student.quiz.submit', $session), [
+            'answers' => [$question->id => 'Correct'],
+        ])
+        ->assertOk()
+        ->assertJsonPath('bonus_round', true)
+        ->assertJsonPath('darts_available', 1);
+
+    expect($session->fresh()->bonus_pending)->toBeTrue()
+        ->and($session->fresh()->status)->toBe('active');
+
+    $this->postJson(route('student.quiz.bonus', $session), [
+        'dart_throws' => [['x' => 0.5, 'y' => 0.34]],
+    ])
+        ->assertOk()
+        ->assertJsonPath('node_bonus', 25)
+        ->assertJsonPath('node_earned', 100);
+
+    expect($session->fresh()->bonus_pending)->toBeFalse()
+        ->and($session->fresh()->status)->toBe('completed')
+        ->and($session->fresh()->node_bonus)->toBe(25)
+        ->and($session->fresh()->score)->toBe(1);
 });
 
 test('student quiz answer feedback is checked by the server after selection', function () {

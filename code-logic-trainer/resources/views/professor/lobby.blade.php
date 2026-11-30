@@ -9,6 +9,7 @@
             pagination: { current_page: 1, last_page: 1, per_page: 20, total: 0 },
             search: '',
             statusFilter: 'all',
+            knowledgeFilter: '',
             activeDimension: 'students',
             lastUpdated: null,
             refreshError: '',
@@ -111,6 +112,7 @@
                 const params = new URLSearchParams({
                     search: this.search,
                     status: this.statusFilter,
+                    knowledge_level: this.knowledgeFilter,
                     page: String(this.pagination.current_page),
                     per_page: String(this.pagination.per_page),
                 });
@@ -153,6 +155,7 @@
                 const params = new URLSearchParams({
                     search: this.search,
                     status: this.statusFilter,
+                    knowledge_level: this.knowledgeFilter,
                     page: String(this.pagination.current_page),
                     per_page: String(this.pagination.per_page),
                 });
@@ -335,15 +338,20 @@
                     @submit="$refs.secondsPerQuestion.value = window.normalizeQuestionTimer($refs.secondsPerQuestion.value, true)">
                     @csrf
                     @method('PATCH')
+                    <input type="hidden" name="timer_enabled" value="0">
+                    <label class="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-ink-soft">
+                        <input type="checkbox" name="timer_enabled" value="1" @checked(old('timer_enabled', $session->timer_enabled)) class="rounded border-white/20 bg-ink-950 text-accent-500 focus:ring-accent-400">
+                        Enable per-question timer
+                    </label>
                     <label for="session-seconds-per-question" class="auth-label">Seconds per question</label>
                     <div class="mt-2 flex flex-col gap-3 sm:flex-row sm:items-start">
                         <div class="w-full sm:max-w-xs">
                             <input id="session-seconds-per-question" x-ref="secondsPerQuestion" name="seconds_per_question" type="number" min="0" max="100" step="1"
-                                value="{{ old('seconds_per_question', $session->seconds_per_question) }}" placeholder="20 (default)"
+                                value="{{ old('seconds_per_question', $session->seconds_per_question) }}" placeholder="30 seconds"
                                 class="min-h-11 w-full rounded-[var(--radius-control)] border border-white/15 bg-ink-900/80 px-3 py-2 text-ink-text placeholder:text-ink-subtle focus:border-accent-400 focus:outline-none focus:ring-2 focus:ring-accent-400/30"
                                 @input="$event.target.value = window.normalizeQuestionTimer($event.target.value)"
                                 @blur="$event.target.value = window.normalizeQuestionTimer($event.target.value, true)">
-                            <p class="mt-2 text-xs leading-5 text-ink-subtle">1–100s (leave blank or 0 for default 20s; values above 100 cap at 100s)</p>
+                            <p class="mt-2 text-xs leading-5 text-ink-subtle">Defaults to 30 seconds; choose 1–100 seconds or turn the timer off.</p>
                             @error('seconds_per_question')
                                 <p class="auth-input-error mt-2 text-sm" role="alert">{{ $message }}</p>
                             @enderror
@@ -534,16 +542,47 @@
                 </div>
             </div>
             <p class="mt-2 text-xs text-ink-faint">A participant is marked disconnected after two minutes without activity. Opening the quiz again refreshes activity.</p>
+            <p class="mt-2 text-xs text-ink-subtle">
+                Knowledge levels:
+                <span class="text-rose-200">Needs More Improvement {{ $analytics['summary']['knowledge_level_counts']['needs_improvement'] }}</span>
+                <span aria-hidden="true">·</span>
+                <span class="text-amber-200">Beginner {{ $analytics['summary']['knowledge_level_counts']['beginner'] }}</span>
+                <span aria-hidden="true">·</span>
+                <span class="text-accent-200">Intermediate {{ $analytics['summary']['knowledge_level_counts']['intermediate'] }}</span>
+                <span aria-hidden="true">·</span>
+                <span class="text-emerald-200">Advanced {{ $analytics['summary']['knowledge_level_counts']['advanced'] }}</span>
+            </p>
 
+            <div class="mt-4 flex flex-col gap-3 sm:flex-row">
+                <div class="sm:w-64">
+                    <label for="knowledge-level-filter" class="sr-only">Filter by knowledge level</label>
+                    <x-searchable-select
+                        id="knowledge-level-filter"
+                        :options="[
+                            ['value' => '', 'label' => 'All knowledge levels'],
+                            ['value' => 'needs_improvement', 'label' => 'Needs More Improvement'],
+                            ['value' => 'beginner', 'label' => 'Beginner'],
+                            ['value' => 'intermediate', 'label' => 'Intermediate'],
+                            ['value' => 'advanced', 'label' => 'Advanced'],
+                        ]"
+                        placeholder="All knowledge levels"
+                        search-placeholder="Search levels"
+                        x-model="knowledgeFilter"
+                        x-on:searchable-select-change="knowledgeFilter = $event.detail.value; pagination.current_page = 1; loadParticipants()"
+                    />
+                </div>
+            </div>
             <div class="mt-4 overflow-x-auto rounded-[var(--radius-control)] border border-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-400"
                 role="region" aria-label="Participant roster table" tabindex="0">
-                <table class="w-full min-w-[900px] border-collapse text-left text-sm">
+                <table class="w-full min-w-[1180px] border-collapse text-left text-sm">
                     <thead class="bg-white/[0.03] text-xs font-medium text-ink-subtle">
                         <tr>
                             <th scope="col" class="px-3 py-3">Student</th>
                             <th scope="col" class="px-3 py-3">Status</th>
+                            <th scope="col" class="px-3 py-3">Knowledge level</th>
                             <th scope="col" class="px-3 py-3">Progress</th>
                             <th scope="col" class="px-3 py-3 text-right">Score</th>
+                            <th scope="col" class="px-3 py-3">What to improve</th>
                             <th scope="col" class="px-3 py-3">Last activity</th>
                             <th scope="col" class="px-3 py-3">Monitoring signal</th>
                             <th scope="col" class="px-3 py-3 text-right">Details</th>
@@ -557,9 +596,20 @@
                                     <span class="inline-flex min-h-7 items-center rounded-[var(--radius-field)] border px-2.5 text-xs font-medium"
                                         :class="statusClass(participant.status)" x-text="participant.status"></span>
                                 </td>
+                                <td class="px-3 py-3">
+                                    <span class="inline-flex min-h-7 items-center rounded-[var(--radius-field)] border px-2.5 text-xs font-medium"
+                                        :class="{
+                                            'border-rose-300/20 bg-rose-300/[0.06] text-rose-200': participant.knowledge_level_key === 'needs_improvement',
+                                            'border-amber-300/20 bg-amber-300/[0.06] text-amber-200': participant.knowledge_level_key === 'beginner',
+                                            'border-accent-300/20 bg-accent-300/[0.06] text-accent-200': participant.knowledge_level_key === 'intermediate',
+                                            'border-emerald-300/20 bg-emerald-300/[0.06] text-emerald-200': participant.knowledge_level_key === 'advanced',
+                                            'border-white/10 bg-white/[0.03] text-ink-muted': participant.knowledge_level_key === undefined,
+                                        }" x-text="participant.knowledge_level"></span>
+                                </td>
                                 <td class="whitespace-nowrap px-3 py-3 text-ink-muted" x-text="participantProgress(participant)"></td>
                                 <td class="whitespace-nowrap px-3 py-3 text-right font-mono text-xs tabular-nums text-ink-soft"
                                     x-text="participant.score_label || 'Not submitted'"></td>
+                                <td class="max-w-64 px-3 py-3 text-xs leading-5 text-ink-subtle" x-text="participant.what_to_improve"></td>
                                 <td class="whitespace-nowrap px-3 py-3 text-ink-muted">
                                     <time :datetime="participant.last_activity_at || ''"
                                         :title="participant.last_activity_at ? new Date(participant.last_activity_at).toLocaleString() : 'No activity recorded'"
@@ -580,7 +630,7 @@
                             </tr>
                         </template>
                         <tr x-show="participants.length === 0" x-cloak>
-                            <td colspan="7" class="px-4 py-8 text-center text-sm text-ink-subtle">
+                            <td colspan="9" class="px-4 py-8 text-center text-sm text-ink-subtle">
                                 No participants match these filters. Try another status or search term.
                             </td>
                         </tr>

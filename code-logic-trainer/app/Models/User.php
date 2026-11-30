@@ -85,6 +85,10 @@ class User extends Authenticatable
             'must_change_password' => 'boolean',
             'approved_at' => 'datetime',
             'age' => 'integer',
+            'node_balance' => 'integer',
+            'quiz_streak' => 'integer',
+            'last_quiz_completed_on' => 'date',
+            'badges' => 'array',
         ];
     }
 

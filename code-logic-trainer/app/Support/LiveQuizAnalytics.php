@@ -6,6 +6,7 @@ use App\Models\Question;
 use App\Models\QuizSession;
 use App\Models\SessionParticipant;
 use Illuminate\Support\Collection;
+use App\Support\KnowledgeLevel;
 
 final class LiveQuizAnalytics
 {
@@ -26,6 +27,15 @@ final class LiveQuizAnalytics
         $completedCount = $participantSummaries->where('status', 'Submitted')->count();
         $participantCount = $participants->count();
         $possibleResponses = $participantCount * $questions->count();
+        $levelCounts = [
+            'needs_improvement' => 0,
+            'beginner' => 0,
+            'intermediate' => 0,
+            'advanced' => 0,
+        ];
+        foreach ($participantSummaries->where('status', 'Submitted') as $participantSummary) {
+            $levelCounts[$participantSummary['knowledge_level_key']]++;
+        }
 
         return [
             'question_count' => $questions->count(),
@@ -53,6 +63,7 @@ final class LiveQuizAnalytics
                     ->where('response_count', '>', 0)
                     ->where('accuracy_percent', '<', self::QUESTION_REVIEW_ACCURACY_THRESHOLD)
                     ->count(),
+                'knowledge_level_counts' => $levelCounts,
             ],
         ];
     }
@@ -72,6 +83,26 @@ final class LiveQuizAnalytics
             ?? $participant->updated_at
             ?? $participant->joined_at;
         $status = self::status($session, $started, $submitted, $lastActivity);
+        $scoreAccuracy = $questions->count() > 0
+            ? round(($metrics['correct_count'] / $questions->count()) * 100, 1)
+            : 0;
+        $knowledgeLevel = KnowledgeLevel::forAccuracy($scoreAccuracy);
+        $whatToImprove = 'Pending submission';
+        if ($submitted) {
+            $missed = $questions->filter(function (Question $question) use ($answers): bool {
+                $answer = self::answerFor($answers, $question);
+                return ! is_string($answer) || ! $question->isCorrectAnswer($answer);
+            });
+            $improvementAreas = $missed->map(function (Question $question, int $index): string {
+                $topic = $question->getAttribute('topic');
+                if (is_string($topic) && trim($topic) !== '') {
+                    return trim($topic);
+                }
+
+                return 'Q'.($index + 1).': '.mb_strimwidth(strip_tags($question->question_text), 0, 64, '…');
+            })->unique()->take(3)->values();
+            $whatToImprove = $improvementAreas->isEmpty() ? 'None' : $improvementAreas->join('; ');
+        }
 
         return [
             'id' => $participant->id,
@@ -93,6 +124,10 @@ final class LiveQuizAnalytics
             'incorrect_count' => $metrics['incorrect_count'],
             'unanswered_count' => max(0, $questions->count() - $metrics['answered_count']),
             'accuracy_percent' => $metrics['accuracy_percent'],
+            'knowledge_level_key' => $knowledgeLevel['key'],
+            'knowledge_level' => $submitted ? $knowledgeLevel['label'] : 'Pending',
+            'knowledge_accuracy_percent' => $submitted ? $scoreAccuracy : null,
+            'what_to_improve' => $whatToImprove,
             'score' => $submitted ? $metrics['correct_count'] : null,
             'score_label' => $submitted ? $metrics['correct_count'].' / '.$questions->count() : null,
             'joined_at' => self::iso($participant->joined_at),

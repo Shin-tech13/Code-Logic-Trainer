@@ -1,14 +1,16 @@
 import './bootstrap';
 import Alpine from 'alpinejs';
+import { resolveQuizAnswerClick } from './quiz-answer-confirmation.mjs';
 
 window.Alpine = Alpine;
+window.resolveQuizAnswerClick = resolveQuizAnswerClick;
 window.normalizeQuestionTimer = (value, commit = false) => {
     if (value === '' && !commit) return '';
 
     const seconds = Number.parseInt(value, 10);
-    if (!Number.isFinite(seconds)) return 20;
+    if (!Number.isFinite(seconds)) return 30;
     if (seconds === 0 && !commit) return 0;
-    if (seconds <= 0) return 20;
+    if (seconds <= 0) return 30;
 
     return Math.max(1, Math.min(100, seconds));
 };

@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\QuizSession;
 use App\Models\SessionParticipant;
 use App\Services\AnalyticsService;
+use App\Services\QuizRewardService;
+use App\Support\DartScoring;
 use App\Support\LiveSessionRoster;
 use App\Support\QuestionTimer;
 use Illuminate\Http\Request;
@@ -154,10 +156,12 @@ class StudentLiveQuizController extends Controller
             ]);
         }
         $secondsPerQuestion = QuestionTimer::normalize($session->seconds_per_question);
+        $timerEnabled = $session->timer_enabled;
         $examActive = $session->status === 'in_progress'
-            && in_array($participant->status, ['joined', 'in_progress'], true);
+            && in_array($participant->status, ['joined', 'in_progress'], true)
+            && ! $participant->bonus_pending;
 
-        return view('student.take', compact('session', 'participant', 'examActive', 'secondsPerQuestion'));
+        return view('student.take', compact('session', 'participant', 'examActive', 'secondsPerQuestion', 'timerEnabled'));
     }
 
     public function heartbeat(QuizSession $session)
@@ -332,9 +336,14 @@ class StudentLiveQuizController extends Controller
         return response()->json(['saved' => true]);
     }
 
-    public function submit(Request $request, QuizSession $session, AnalyticsService $analytics)
+    public function submit(
+        Request $request,
+        QuizSession $session,
+        AnalyticsService $analytics,
+        QuizRewardService $rewards,
+    )
     {
-        $result = DB::transaction(function () use ($request, $session) {
+        $result = DB::transaction(function () use ($request, $session, $rewards) {
             $lockedSession = QuizSession::query()
                 ->whereKey($session->id)
                 ->lockForUpdate()
@@ -350,6 +359,17 @@ class StudentLiveQuizController extends Controller
             abort_unless($participant, 403, 'You are not a participant in this session.');
 
             $questions = $lockedSession->quiz?->questions()->get() ?? collect();
+            if ($participant->bonus_pending) {
+                return [
+                    'score' => (int) $participant->score,
+                    'total' => $questions->count(),
+                    'already_submitted' => false,
+                    'bonus_round_pending' => true,
+                    'darts_available' => (int) $participant->score,
+                    'question_events' => [],
+                    'reward' => null,
+                ];
+            }
             if ($participant->submitted_at !== null || $participant->status === 'completed') {
                 $storedAnswers = $participant->answers ?? [];
                 $score = $questions->filter(function ($question) use ($storedAnswers) {
@@ -362,7 +382,11 @@ class StudentLiveQuizController extends Controller
                     'score' => $score,
                     'total' => $questions->count(),
                     'already_submitted' => true,
+                    'bonus_round_pending' => false,
+                    'node_bonus' => (int) $participant->node_bonus,
+                    'node_earned' => (int) $participant->node_earned,
                     'question_events' => [],
+                    'reward' => null,
                 ];
             }
 
@@ -376,6 +400,9 @@ class StudentLiveQuizController extends Controller
             $validated = $request->validate([
                 'answers' => ['required', 'array', 'min:1'],
                 'answers.*' => ['present', 'nullable', 'string', 'max:1000'],
+                'dart_throws' => ['sometimes', 'array', 'max:150'],
+                'dart_throws.*.x' => ['required', 'numeric', 'between:0,1'],
+                'dart_throws.*.y' => ['required', 'numeric', 'between:0,1'],
             ]);
 
             $answers = $validated['answers'];
@@ -386,6 +413,8 @@ class StudentLiveQuizController extends Controller
             }
 
             $score = 0;
+            $nodeBonus = 0;
+            $nodeBreakdown = [];
             $questionEvents = [];
             foreach ($questions as $question) {
                 $answer = trim((string) ($answers[$question->id] ?? ''));
@@ -403,6 +432,19 @@ class StudentLiveQuizController extends Controller
                 $answers[$question->id] = $answer;
                 $isCorrect = $question->isCorrectAnswer($answer);
                 $score += (int) $isCorrect;
+                if ($isCorrect && $lockedSession->dart_mode === 'answer_selector') {
+                    $optionIndex = array_search($answer, $normalizedOptions, true);
+                    if ($optionIndex !== false) {
+                        $nodeBreakdown[(string) $question->id] = DartScoring::selectorPoints($optionIndex);
+                    }
+                } elseif ($isCorrect && $lockedSession->dart_mode === 'bonus_throw') {
+                    $throw = $validated['dart_throws'][(string) $question->id]
+                        ?? $validated['dart_throws'][$question->id]
+                        ?? null;
+                    if (is_array($throw) && isset($throw['x'], $throw['y'])) {
+                        $nodeBreakdown[(string) $question->id] = DartScoring::fromCoordinates($throw['x'], $throw['y']);
+                    }
+                }
                 $questionEvents[] = [
                     'question_id' => $question->id,
                     'answer' => $answer,
@@ -410,22 +452,38 @@ class StudentLiveQuizController extends Controller
                     'is_fill_in_the_blank' => $question->question_type === 'fill_in_the_blank',
                 ];
             }
+            $nodeBonus = array_sum(array_map('intval', $nodeBreakdown));
 
             $now = now();
+            $mode = $lockedSession->dart_mode;
+            $bonusRoundPending = $mode === 'multiplier_round' && $score > 0;
             $participant->update([
                 'score' => $score,
-                'status' => 'completed',
+                'status' => $bonusRoundPending ? 'in_progress' : 'completed',
                 'answers' => $answers,
                 'started_at' => $participant->started_at ?? $now,
                 'last_active_at' => $now,
-                'submitted_at' => $now,
+                'submitted_at' => $bonusRoundPending ? null : $now,
+                'bonus_pending' => $bonusRoundPending,
+                'node_bonus' => $bonusRoundPending ? 0 : $nodeBonus,
+                'node_breakdown' => $bonusRoundPending ? [] : $nodeBreakdown,
             ]);
+            $reward = null;
+            if (! $bonusRoundPending) {
+                $reward = $rewards->award(Auth::user(), $score, count($questionIds), $nodeBonus);
+                $participant->update(['node_earned' => $reward['node_awarded']]);
+            }
 
             return [
                 'score' => $score,
                 'total' => count($questionIds),
                 'already_submitted' => false,
+                'bonus_round_pending' => $bonusRoundPending,
+                'darts_available' => $bonusRoundPending ? $score : 0,
+                'node_bonus' => $bonusRoundPending ? 0 : $nodeBonus,
+                'node_breakdown' => $bonusRoundPending ? [] : $nodeBreakdown,
                 'question_events' => $questionEvents,
+                'reward' => $reward,
             ];
         });
 
@@ -445,17 +503,30 @@ class StudentLiveQuizController extends Controller
                     ],
                 ]);
             }
-            $analytics->record([
-                'user_id' => Auth::id(),
-                'role' => Auth::user()->role,
-                'session_id' => $session->id,
-                'quiz_id' => $session->quiz_id,
-                'event_type' => 'attempt_completed',
-                'payload' => [
-                    'score' => $result['score'],
-                    'question_count' => $result['total'],
-                    'attempt_type' => 'live',
-                ],
+            if (! $result['bonus_round_pending']) {
+                $analytics->record([
+                    'user_id' => Auth::id(),
+                    'role' => Auth::user()->role,
+                    'session_id' => $session->id,
+                    'quiz_id' => $session->quiz_id,
+                    'event_type' => 'attempt_completed',
+                    'payload' => [
+                        'score' => $result['score'],
+                        'question_count' => $result['total'],
+                        'attempt_type' => 'live',
+                        'node_bonus' => $result['node_bonus'],
+                    ],
+                ]);
+            }
+        }
+
+        if ($result['bonus_round_pending']) {
+            return response()->json([
+                'success' => true,
+                'bonus_round' => true,
+                'darts_available' => $result['darts_available'],
+                'score' => $result['score'],
+                'total' => $result['total'],
             ]);
         }
 
@@ -464,6 +535,94 @@ class StudentLiveQuizController extends Controller
             'score'        => $result['score'],
             'total'        => $result['total'],
             'already_submitted' => $result['already_submitted'],
+            'correct_answer_points' => $result['score'],
+            'node_bonus' => (int) ($result['node_bonus'] ?? 0),
+            'node_earned' => $result['reward']['node_awarded'] ?? (int) ($result['node_earned'] ?? 0),
+            'node_balance' => $result['reward']['total_node'] ?? (int) Auth::user()->node_balance,
+            'redirect_url' => route('student.live.complete', $session->id),
+        ]);
+    }
+
+    public function finishDartBonus(
+        Request $request,
+        QuizSession $session,
+        AnalyticsService $analytics,
+        QuizRewardService $rewards,
+    ) {
+        $validated = $request->validate([
+            'dart_throws' => ['required', 'array'],
+            'dart_throws.*.x' => ['required', 'numeric', 'between:0,1'],
+            'dart_throws.*.y' => ['required', 'numeric', 'between:0,1'],
+        ]);
+        $result = DB::transaction(function () use ($session, $validated, $rewards) {
+            $lockedSession = QuizSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
+            $this->authorizeRoster($lockedSession);
+            abort_unless($lockedSession->dart_mode === 'multiplier_round', 409, 'This session has no multiplier round.');
+
+            $participant = SessionParticipant::query()
+                ->where('quiz_session_id', $lockedSession->id)
+                ->where('student_id', Auth::id())
+                ->lockForUpdate()
+                ->firstOrFail();
+            abort_unless($participant->bonus_pending && $participant->submitted_at === null, 409, 'The bonus round is not pending.');
+
+            $questions = $lockedSession->quiz?->questions()->get() ?? collect();
+            $answers = $participant->answers ?? [];
+            $correctQuestions = $questions->filter(function ($question) use ($answers) {
+                $answer = (string) ($answers[(string) $question->id] ?? '');
+                return $question->isCorrectAnswer($answer);
+            });
+            abort_unless(count($validated['dart_throws']) === $correctQuestions->count(), 422, 'Throw exactly one dart for each correct answer.');
+
+            $nodeBreakdown = [];
+            foreach ($correctQuestions->values() as $index => $question) {
+                $throw = $validated['dart_throws'][$index];
+                $nodeBreakdown[(string) $question->id] = DartScoring::fromCoordinates($throw['x'], $throw['y']);
+            }
+            $nodeBonus = array_sum(array_map('intval', $nodeBreakdown));
+            $now = now();
+            $participant->update([
+                'status' => 'completed',
+                'submitted_at' => $now,
+                'last_active_at' => $now,
+                'bonus_pending' => false,
+                'node_bonus' => $nodeBonus,
+                'node_breakdown' => $nodeBreakdown,
+            ]);
+            $reward = $rewards->award(Auth::user(), (int) $participant->score, $questions->count(), $nodeBonus);
+            $participant->update(['node_earned' => $reward['node_awarded']]);
+
+            return [
+                'score' => (int) $participant->score,
+                'total' => $questions->count(),
+                'node_bonus' => $nodeBonus,
+                'node_breakdown' => $nodeBreakdown,
+                'reward' => $reward,
+            ];
+        });
+
+        $analytics->record([
+            'user_id' => Auth::id(),
+            'role' => Auth::user()->role,
+            'session_id' => $session->id,
+            'quiz_id' => $session->quiz_id,
+            'event_type' => 'attempt_completed',
+            'payload' => [
+                'score' => $result['score'],
+                'question_count' => $result['total'],
+                'attempt_type' => 'live',
+                'node_bonus' => $result['node_bonus'],
+            ],
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'score' => $result['score'],
+            'total' => $result['total'],
+            'correct_answer_points' => $result['score'],
+            'node_bonus' => $result['node_bonus'],
+            'node_earned' => $result['reward']['node_awarded'],
+            'node_balance' => $result['reward']['total_node'],
             'redirect_url' => route('student.live.complete', $session->id),
         ]);
     }
@@ -483,6 +642,7 @@ class StudentLiveQuizController extends Controller
         abort_unless($participant->status === 'completed', 409, 'Submit this quiz before viewing its results.');
 
         $session->load('quiz.questions');
+        $participant->loadMissing('student');
 
         return view('student.complete', compact('session', 'participant'));
     }

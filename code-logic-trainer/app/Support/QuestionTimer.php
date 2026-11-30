@@ -4,7 +4,7 @@ namespace App\Support;
 
 final class QuestionTimer
 {
-    public const DEFAULT_SECONDS = 20;
+    public const DEFAULT_SECONDS = 30;
     public const MAX_SECONDS = 100;
 
     public static function normalize(mixed $value): int
