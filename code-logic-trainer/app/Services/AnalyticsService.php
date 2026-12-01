@@ -354,14 +354,89 @@ class AnalyticsService
     public function studentWidget(User $student): array
     {
         $progress = $this->studentProgress($student);
+        $today = now()->startOfDay();
+        $activitySince = $today->copy()->subDays(6);
+        $selfStudyDates = QuizSession::query()
+            ->where('student_id', $student->id)
+            ->where('type', 'self_study')
+            ->where('status', 'completed')
+            ->where('updated_at', '>=', $activitySince)
+            ->selectRaw('DATE(updated_at) as practice_date')
+            ->distinct()
+            ->pluck('practice_date');
+        $liveDates = SessionParticipant::query()
+            ->where('student_id', $student->id)
+            ->where('status', 'completed')
+            ->where('updated_at', '>=', $activitySince)
+            ->selectRaw('DATE(updated_at) as practice_date')
+            ->distinct()
+            ->pluck('practice_date');
+        $practiceDates = $selfStudyDates
+            ->merge($liveDates)
+            ->map(fn ($date) => (string) $date)
+            ->unique()
+            ->values();
+        $weeklyActivity = collect(range(6, 0))
+            ->map(function (int $daysAgo) use ($practiceDates): array {
+                $date = today()->subDays($daysAgo);
+
+                return [
+                    'date' => $date->toDateString(),
+                    'label' => $date->format('D'),
+                    'completed' => $practiceDates->contains($date->toDateString()),
+                    'is_today' => $daysAgo === 0,
+                ];
+            })
+            ->all();
+        $completedToday = QuizSession::query()
+            ->where('student_id', $student->id)
+            ->where('type', 'self_study')
+            ->where('status', 'completed')
+            ->whereDate('updated_at', today())
+            ->count()
+            + SessionParticipant::query()
+                ->where('student_id', $student->id)
+                ->where('status', 'completed')
+                ->whereDate('updated_at', today())
+                ->count();
+        $todayEvents = AnalyticsEvent::query()
+            ->where('user_id', $student->id)
+            ->where('occurred_at', '>=', $today)
+            ->get(['event_type', 'language', 'payload']);
+        $phpAnswersToday = $todayEvents
+            ->where('event_type', 'answer_submitted')
+            ->filter(fn (AnalyticsEvent $event) => $event->language === 'PHP')
+            ->count();
+        $strongScoresToday = $todayEvents
+            ->where('event_type', 'attempt_completed')
+            ->filter(function (AnalyticsEvent $event): bool {
+                $questionCount = (int) data_get($event->payload, 'question_count', 0);
+
+                return $questionCount > 0
+                    && ((int) data_get($event->payload, 'score', 0) / $questionCount) >= 0.8;
+            })
+            ->count();
+        $challengeRunsToday = $todayEvents->where('event_type', 'challenge_run')->count();
 
         return [
             'attempt_count' => $progress['total_attempts'],
             'weakest_topic' => $progress['weakest_topic'],
+            'mastery' => $progress['mastery']->sortBy([
+                ['language', 'asc'],
+                ['topic', 'asc'],
+            ])->take(12)->values(),
+            'knowledge_level' => $progress['knowledge_level'],
             'recent_attempts' => $progress['attempts']
                 ->sortByDesc('taken_at')
                 ->take(3)
                 ->values(),
+            'completed_today' => $completedToday,
+            'weekly_activity' => $weeklyActivity,
+            'daily_quests' => [
+                'php_questions' => min(10, $phpAnswersToday),
+                'strong_score' => min(1, $strongScoresToday),
+                'challenge_runs' => min(1, $challengeRunsToday),
+            ],
         ];
     }
 

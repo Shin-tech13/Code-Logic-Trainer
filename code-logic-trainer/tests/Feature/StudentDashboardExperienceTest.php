@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AnalyticsEvent;
 use App\Models\Quiz;
 use App\Models\QuizSession;
 use App\Models\User;
@@ -109,9 +110,79 @@ test('student dashboard links to an active quiz and shows recent scores with a p
         ->assertSee('Recent progress')
         ->assertSee('Arrays')
         ->assertSee('100%')
-        ->assertSee('Practice this topic')
+        ->assertSee('Practice weakest topic')
         ->assertSee(route('student.dashboard', [
             'practice_topic' => 'Arrays',
             'practice_language' => 'PHP',
         ]).'#topic');
+});
+
+test('new students see a low-pressure action-first dashboard instead of zero counters', function () {
+    /** @var \Tests\TestCase $this */
+    $student = User::factory()->create([
+        'role' => 'student',
+        'is_whitelisted' => true,
+        'node_balance' => 0,
+        'quiz_streak' => 0,
+    ]);
+
+    $this->actingAs($student)
+        ->get(route('student.dashboard'))
+        ->assertOk()
+        ->assertSee("Today's practice", false)
+        ->assertSee('One quiz, one step forward')
+        ->assertSee('Your first quiz earns 50 NODE')
+        ->assertDontSee('>0 NODE', false)
+        ->assertDontSee('0-day practice streak')
+        ->assertSee('Daily quests')
+        ->assertSee('Class rankings are not available yet')
+        ->assertSee('Answer 10 PHP questions')
+        ->assertSee('Build a quiz from a PDF')
+        ->assertSee('Start a quiz')
+        ->assertDontSee('Choose your next practice')
+        ->assertSee('<details>', false);
+});
+
+test('daily quest progress uses the student’s recorded quiz and challenge events', function () {
+    /** @var \Tests\TestCase $this */
+    $student = User::factory()->create([
+        'role' => 'student',
+        'is_whitelisted' => true,
+        'node_balance' => 135,
+        'quiz_streak' => 2,
+    ]);
+    $now = now();
+
+    AnalyticsEvent::query()->create([
+        'user_id' => $student->id,
+        'role' => 'student',
+        'language' => 'PHP',
+        'event_type' => 'answer_submitted',
+        'payload' => ['is_correct' => true],
+        'occurred_at' => $now,
+    ]);
+    AnalyticsEvent::query()->create([
+        'user_id' => $student->id,
+        'role' => 'student',
+        'language' => 'PHP',
+        'event_type' => 'attempt_completed',
+        'payload' => ['score' => 8, 'question_count' => 10],
+        'occurred_at' => $now,
+    ]);
+    AnalyticsEvent::query()->create([
+        'user_id' => $student->id,
+        'role' => 'student',
+        'language' => 'PHP',
+        'event_type' => 'challenge_run',
+        'payload' => ['passed' => false],
+        'occurred_at' => $now,
+    ]);
+
+    $this->actingAs($student)
+        ->get(route('student.dashboard'))
+        ->assertOk()
+        ->assertSee('Progress 1 / 10')
+        ->assertSee('Progress 1 / 1')
+        ->assertSee('135 / 200 NODE')
+        ->assertSee('Practice activity over the last seven days');
 });

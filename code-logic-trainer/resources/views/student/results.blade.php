@@ -1,4 +1,19 @@
 <x-app-layout>
+    <div
+        x-data="{ visible: true }"
+        x-show="visible"
+        x-transition.opacity.duration.300ms
+        x-init="window.setTimeout(() => visible = false, 3000)"
+        class="fixed inset-x-4 top-20 z-50 mx-auto flex max-w-sm items-center gap-3 rounded-[var(--radius-control)] border border-accent-300/25 bg-ink-800 px-4 py-3 text-sm text-ink-text sm:left-auto sm:right-6"
+        role="status"
+        aria-live="polite"
+    >
+        <x-node-icon class="size-5 text-accent-200" />
+        <span class="flex-1 font-medium">+{{ $rewards['node_awarded'] }} NODE earned</span>
+        <button type="button" @click="visible = false" class="min-h-8 min-w-8 rounded-[var(--radius-field)] text-ink-muted hover:bg-white/5 hover:text-ink-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-300" aria-label="Dismiss NODE reward message">
+            <svg class="mx-auto size-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+        </button>
+    </div>
     <div class="auth-shell relative isolate min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
         <main class="relative z-10 mx-auto max-w-3xl space-y-6">
             <section class="app-glass-panel p-6 text-center sm:p-8">

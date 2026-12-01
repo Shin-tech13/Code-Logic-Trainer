@@ -547,3 +547,17 @@ h2,
 h3 {
     font-weight: 500;
 }
+
+.student-mastery-ring-progress {
+    transition: stroke-dashoffset 300ms var(--ease-craft-out);
+}
+
+.student-live-pulse {
+    animation: student-live-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes student-live-pulse {
+    50% {
+        opacity: 0.45;
+    }
+}
