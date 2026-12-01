@@ -125,10 +125,12 @@ class AnalyticsService
                 $answers = $latest->answers ?? [];
                 $missed = $questions->values()->filter(function ($question) use ($answers): bool {
                     $answer = $answers[(string) $question->id] ?? $answers[$question->id] ?? null;
+
                     return ! is_string($answer) || ! $question->isCorrectAnswer($answer);
                 });
                 $areas = $missed->map(function ($question, int $index): string {
                     $topic = $question->getAttribute('topic');
+
                     return is_string($topic) && trim($topic) !== ''
                         ? trim($topic)
                         : 'Q'.($index + 1).': '.mb_strimwidth(strip_tags($question->question_text), 0, 64, '…');
@@ -247,6 +249,7 @@ class AnalyticsService
             ->where('type', 'self_study')
             ->where('status', 'completed')
             ->withCount('questions')
+            ->with('questions')
             ->orderBy('updated_at')
             ->get();
         $selfStudyStartedCount = QuizSession::query()
@@ -278,11 +281,13 @@ class AnalyticsService
             'taken_at' => $participant->updated_at,
         ]))->sortBy('taken_at')->values();
 
-        $challengeEvents = AnalyticsEvent::query()
+        $studentEvents = AnalyticsEvent::query()
             ->where('user_id', $student->id)
-            ->where('event_type', 'challenge_run')
+            ->whereIn('event_type', ['answer_submitted', 'challenge_run'])
             ->orderBy('occurred_at')
-            ->get(['topic', 'language', 'payload', 'occurred_at']);
+            ->get(['event_type', 'topic', 'language', 'payload', 'occurred_at']);
+        $challengeEvents = $studentEvents->where('event_type', 'challenge_run')->values();
+        $answerEvents = $studentEvents->where('event_type', 'answer_submitted')->values();
         $masteryRecords = $attempts->concat($challengeEvents->map(fn (AnalyticsEvent $event) => [
             'language' => $event->language ?? 'PHP',
             'topic' => data_get($event->payload, 'concept', $event->topic ?? 'Other'),
@@ -323,11 +328,155 @@ class AnalyticsService
 
         $weakestTopic = $mastery->sortBy('accuracy')->first();
         $overallAccuracy = $attempts->isEmpty() ? null : round($attempts->avg('score'), 1);
+        $bestAttempt = $attempts->sortByDesc('score')->first();
+        $bestTopicAttempt = $attempts
+            ->where('type', 'self_study')
+            ->sortByDesc('score')
+            ->first();
+        $today = today();
+        $currentWeekStart = $today->copy()->subDays(6)->startOfDay();
+        $previousWeekStart = $today->copy()->subDays(13)->startOfDay();
+        $currentWeekAttempts = $attempts->filter(
+            fn (array $attempt) => $attempt['taken_at'] && $attempt['taken_at']->greaterThanOrEqualTo($currentWeekStart)
+        );
+        $previousWeekAttempts = $attempts->filter(
+            fn (array $attempt) => $attempt['taken_at']
+                && $attempt['taken_at']->greaterThanOrEqualTo($previousWeekStart)
+                && $attempt['taken_at']->lessThan($currentWeekStart)
+        );
+        $activityCounts = [];
+        foreach ($attempts as $attempt) {
+            if ($attempt['taken_at']) {
+                $date = $attempt['taken_at']->toDateString();
+                $activityCounts[$date] = ($activityCounts[$date] ?? 0) + 1;
+            }
+        }
+        foreach ($challengeEvents as $event) {
+            $date = $event->occurred_at->toDateString();
+            $activityCounts[$date] = ($activityCounts[$date] ?? 0) + 1;
+        }
+        $heatmapStart = $today->copy()->startOfWeek()->subWeeks(11);
+        $activityHeatmap = collect(range(0, 83))
+            ->map(function (int $offset) use ($heatmapStart, $today, $activityCounts): array {
+                $date = $heatmapStart->copy()->addDays($offset);
+                $dateString = $date->toDateString();
+
+                return [
+                    'date' => $dateString,
+                    'count' => $activityCounts[$dateString] ?? 0,
+                    'future' => $date->greaterThan($today),
+                    'label' => $date->format('D, M j'),
+                ];
+            });
+        $answerResponseTimes = $answerEvents
+            ->map(fn (AnalyticsEvent $event) => data_get($event->payload, 'response_time_ms'))
+            ->filter(fn ($time) => is_numeric($time))
+            ->map(fn ($time) => (float) $time);
+        $medianResponseMs = $this->median($answerResponseTimes);
+        $medianResponseSeconds = $medianResponseMs === null ? null : $medianResponseMs / 1000;
+
+        $attemptSequences = $selfStudy->map(fn (QuizSession $session) => [
+            'taken_at' => $session->updated_at,
+            'questions' => $session->questions->sortBy('id'),
+            'answers' => $session->answers ?? [],
+        ])->concat($liveParticipants->map(fn (SessionParticipant $participant) => [
+            'taken_at' => $participant->updated_at,
+            'questions' => $participant->quizSession?->quiz?->questions?->sortBy('id') ?? collect(),
+            'answers' => $participant->answers ?? [],
+        ]))->sortBy('taken_at');
+        $currentCorrectStreak = 0;
+        $longestCorrectStreak = 0;
+        foreach ($attemptSequences as $sequence) {
+            foreach ($sequence['questions'] as $question) {
+                $answer = $sequence['answers'][(string) $question->id] ?? $sequence['answers'][$question->id] ?? null;
+                if (is_string($answer) && $answer !== '' && $question->isCorrectAnswer($answer)) {
+                    $currentCorrectStreak++;
+                    $longestCorrectStreak = max($longestCorrectStreak, $currentCorrectStreak);
+                } else {
+                    $currentCorrectStreak = 0;
+                }
+            }
+        }
+        $nodeBalance = max(0, (int) $student->node_balance);
+        $practiceLevel = intdiv($nodeBalance, 200) + 1;
+        $levelName = match (true) {
+            $practiceLevel === 1 => 'Getting started',
+            $practiceLevel === 2 => 'Apprentice',
+            $practiceLevel === 3 => 'Problem solver',
+            default => 'Logic builder',
+        };
+        $bestScore = $bestAttempt['score'] ?? null;
+        $milestones = collect([
+            [
+                'name' => 'First quiz',
+                'progress' => min(1, $attempts->count()),
+                'target' => 1,
+                'complete' => $attempts->isNotEmpty(),
+                'requirement' => 'Complete one quiz',
+            ],
+            [
+                'name' => '3-day streak',
+                'progress' => min(3, max(0, (int) $student->quiz_streak)),
+                'target' => 3,
+                'complete' => (int) $student->quiz_streak >= 3,
+                'requirement' => 'Practice on 3 consecutive days',
+            ],
+            [
+                'name' => '80% score',
+                'progress' => min(80, (float) ($bestScore ?? 0)),
+                'target' => 80,
+                'complete' => $bestScore !== null && $bestScore >= 80,
+                'requirement' => 'Score at least 80% on a quiz',
+            ],
+            [
+                'name' => '10 correct in a row',
+                'progress' => min(10, $longestCorrectStreak),
+                'target' => 10,
+                'complete' => $longestCorrectStreak >= 10,
+                'requirement' => 'Answer 10 quiz questions correctly in sequence',
+            ],
+        ]);
+        $scoreDelta = $currentWeekAttempts->isNotEmpty() && $previousWeekAttempts->isNotEmpty()
+            ? round($currentWeekAttempts->avg('score') - $previousWeekAttempts->avg('score'), 1)
+            : null;
 
         return [
             'mastery' => $mastery,
             'attempts' => $attempts->sortByDesc('taken_at')->take(12)->sortBy('taken_at')->values(),
             'total_attempts' => $attempts->count(),
+            'latest_attempt' => $attempts->last(),
+            'best_topic_attempt' => $bestTopicAttempt,
+            'growth_label' => match (true) {
+                $attempts->isEmpty() => 'Just getting started',
+                $overallAccuracy >= 85 => 'Strong understanding',
+                $overallAccuracy >= 70 => 'Finding a rhythm',
+                $overallAccuracy >= 50 => 'Building momentum',
+                default => 'Learning the foundations',
+            },
+            'node_progress' => [
+                'balance' => $nodeBalance,
+                'level' => $practiceLevel,
+                'level_name' => $levelName,
+                'current' => $nodeBalance % 200,
+                'target' => 200,
+                'remaining' => 200 - ($nodeBalance % 200),
+                'base_quizzes_to_next' => (int) ceil((200 - ($nodeBalance % 200)) / 50),
+            ],
+            'weekly_comparison' => [
+                'current_quizzes' => $currentWeekAttempts->count(),
+                'previous_quizzes' => $previousWeekAttempts->count(),
+                'quiz_delta' => $currentWeekAttempts->count() - $previousWeekAttempts->count(),
+                'current_average' => $currentWeekAttempts->isEmpty() ? null : round($currentWeekAttempts->avg('score'), 1),
+                'previous_average' => $previousWeekAttempts->isEmpty() ? null : round($previousWeekAttempts->avg('score'), 1),
+                'score_delta' => $scoreDelta,
+            ],
+            'personal_best' => $bestAttempt,
+            'activity_heatmap' => $activityHeatmap,
+            'milestones' => $milestones,
+            'longest_correct_streak' => $longestCorrectStreak,
+            'estimated_quiz_minutes' => $answerResponseTimes->count() >= 5 && $medianResponseSeconds !== null
+                ? max(1, (int) round(($medianResponseSeconds * 10) / 60))
+                : null,
             'self_study_completion' => [
                 'started' => $selfStudyStartedCount,
                 'completed' => $selfStudy->count(),

@@ -9,6 +9,8 @@ use App\Models\SessionParticipant;
 use App\Models\User;
 use App\Services\AnalyticsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 uses(RefreshDatabase::class);
@@ -172,7 +174,10 @@ it('shows only the signed-in student progress data and handles the empty state',
     $this->actingAs($student)
         ->get(route('student.progress'))
         ->assertOk()
-        ->assertSee('Complete a quiz or run a coding challenge');
+        ->assertSee('Complete a quiz or run a coding challenge')
+        ->assertSee('Just getting started')
+        ->assertDontSee('Needs More Improvement')
+        ->assertDontSee('0-day streak');
 
     $this->actingAs($student)
         ->get(route('professor.analytics.show', $quiz))
@@ -220,6 +225,75 @@ it('shows only the signed-in student progress data and handles the empty state',
         ->assertSee('open', false);
 
     expect(AnalyticsEvent::query()->where('user_id', $otherStudent->id)->count())->toBe(0);
+});
+
+it('builds student milestones, weekly comparison, and activity from completed attempts', function () {
+    $student = User::factory()->create([
+        'role' => 'student',
+        'is_whitelisted' => true,
+        'node_balance' => 220,
+        'quiz_streak' => 3,
+    ]);
+
+    $makeAttempt = function (string $topic, int $correct, Carbon $completedAt) use ($student): QuizSession {
+        $attempt = QuizSession::create([
+            'student_id' => $student->id,
+            'language' => 'PHP',
+            'topic' => $topic,
+            'score' => $correct,
+            'status' => 'completed',
+            'type' => 'self_study',
+            'updated_at' => $completedAt,
+            'created_at' => $completedAt,
+        ]);
+        $answers = [];
+
+        for ($index = 0; $index < 10; $index++) {
+            $question = $attempt->questions()->create([
+                'question_text' => 'Question '.($index + 1),
+                'options' => ['A', 'B'],
+                'correct_answer' => 'A',
+                'explanation' => 'A is correct.',
+            ]);
+            $answers[(string) $question->id] = $index < $correct ? 'A' : 'B';
+        }
+
+        DB::table('quiz_sessions')
+            ->where('id', $attempt->id)
+            ->update([
+                'answers' => json_encode($answers),
+                'updated_at' => $completedAt,
+            ]);
+
+        return $attempt;
+    };
+
+    $makeAttempt('Loops', 5, now()->subDays(10));
+    $makeAttempt('Arrays', 10, now()->subDays(2));
+
+    $this->actingAs($student)
+        ->get(route('student.progress'))
+        ->assertOk()
+        ->assertSee('Level <span x-text="displayedLevel">2</span> · Apprentice', false)
+        ->assertSee('Apprentice')
+        ->assertSee('You vs. last week')
+        ->assertSee('+50.0 pts')
+        ->assertSee('10 correct in a row')
+        ->assertSee('Practice activity')
+        ->assertSee('Take 1 more quiz to make the direction clearer')
+        ->assertDontSee('Needs More Improvement');
+
+    $progress = app(AnalyticsService::class)->studentProgress($student);
+
+    expect($progress['activity_heatmap'])->toHaveCount(84)
+        ->and($progress['weekly_comparison']['current_quizzes'])->toBe(1)
+        ->and($progress['weekly_comparison']['previous_quizzes'])->toBe(1)
+        ->and($progress['weekly_comparison']['score_delta'])->toBe(50.0)
+        ->and($progress['personal_best']['topic'])->toBe('Arrays')
+        ->and($progress['longest_correct_streak'])->toBe(10)
+        ->and($progress['milestones']->firstWhere('name', '3-day streak')['complete'])->toBeTrue()
+        ->and($progress['milestones']->firstWhere('name', '80% score')['complete'])->toBeTrue()
+        ->and($progress['milestones']->firstWhere('name', '10 correct in a row')['complete'])->toBeTrue();
 });
 
 it('records telemetry after the response without blocking the request', function () {

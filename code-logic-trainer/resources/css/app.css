@@ -36,6 +36,7 @@
     --color-accent-600: #74619f;
     --color-accent-700: #5e4d83;
     --color-accent-800: #493d65;
+    --color-reward-gold: #e7c77f;
 
     --ease-craft-out: cubic-bezier(0.22, 1, 0.36, 1);
     --ease-craft-in: cubic-bezier(0.4, 0, 1, 1);
@@ -554,6 +555,38 @@ h3 {
 
 .student-live-pulse {
     animation: student-live-pulse 1.8s ease-in-out infinite;
+}
+
+.student-progress-confetti span {
+    position: absolute;
+    width: 0.3rem;
+    height: 0.45rem;
+    border-radius: 2px;
+    background-color: var(--color-reward-gold);
+    animation: student-progress-confetti 420ms var(--ease-craft-out) both;
+}
+
+.student-progress-confetti span:nth-child(1) { --confetti-x: -2.5rem; --confetti-y: -2rem; }
+.student-progress-confetti span:nth-child(2) { --confetti-x: 2.25rem; --confetti-y: -2.75rem; animation-delay: 20ms; }
+.student-progress-confetti span:nth-child(3) { --confetti-x: -3.25rem; --confetti-y: 1.25rem; animation-delay: 35ms; }
+.student-progress-confetti span:nth-child(4) { --confetti-x: 3rem; --confetti-y: 1rem; animation-delay: 10ms; }
+.student-progress-confetti span:nth-child(5) { --confetti-x: -1rem; --confetti-y: 3rem; animation-delay: 45ms; }
+.student-progress-confetti span:nth-child(6) { --confetti-x: 1.25rem; --confetti-y: -3.5rem; animation-delay: 25ms; }
+
+@keyframes student-progress-confetti {
+    from {
+        opacity: 0;
+        transform: translate(0, 0) rotate(0deg);
+    }
+
+    20% {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0;
+        transform: translate(var(--confetti-x), var(--confetti-y)) rotate(150deg);
+    }
 }
 
 @keyframes student-live-pulse {
