@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\InvalidQuizOutputException;
+use App\Exceptions\QuizGenerationCancelledException;
 use App\Exceptions\QuizProviderConfigurationException;
 use App\Exceptions\QuizProviderException;
-use App\Exceptions\QuizGenerationCancelledException;
 use App\Models\QuizSession;
 use App\Models\SessionParticipant;
 use App\Models\UploadedFile as StoredUpload;
@@ -13,12 +13,12 @@ use App\Services\AnalyticsService;
 use App\Services\GeminiQuizService;
 use App\Services\QuizGeneratorService;
 use App\Services\QuizRewardService;
-use App\Support\QuestionTimer;
 use App\Support\DartScoring;
+use App\Support\QuestionTimer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -111,7 +111,9 @@ class StudentQuizController extends Controller
 
         $selfStudyAttempts = DB::table('quiz_sessions')
             ->selectRaw("'self_study' as history_type")
-            ->addSelect('id as attempt_id', 'updated_at as taken_at', 'score', 'language', 'topic')
+            ->addSelect('id as attempt_id', 'updated_at as taken_at', 'score', 'node_earned')
+            ->selectRaw('(SELECT COUNT(*) FROM questions WHERE questions.quiz_session_id = quiz_sessions.id) as total')
+            ->addSelect('language', 'topic')
             ->selectRaw('NULL as quiz_title')
             ->where('student_id', $studentId)
             ->where('type', 'self_study')
@@ -125,30 +127,85 @@ class StudentQuizController extends Controller
                 'participants.id as attempt_id',
                 'participants.updated_at as taken_at',
                 'participants.score',
+                'participants.node_earned',
             )
+            ->selectRaw('(SELECT COUNT(*) FROM questions WHERE questions.quiz_id = quizzes.id) as total')
             ->selectRaw('NULL as language, NULL as topic, quizzes.title as quiz_title')
             ->where('participants.student_id', $studentId)
             ->where('participants.status', 'completed')
             ->where('sessions.type', 'live');
 
-        $attemptsQuery = DB::query()
-            ->fromSub($selfStudyAttempts->unionAll($liveAttempts), 'history_attempts')
-            ->select('history_attempts.*');
+        $allAttempts = $selfStudyAttempts->unionAll($liveAttempts);
+        $makeAttemptsQuery = fn () => DB::query()
+            ->fromSub(clone $allAttempts, 'history_attempts');
+        $applyFilters = static function ($query) use ($filters): void {
+            if (! empty($filters['type'])) {
+                $query->where('history_type', $filters['type']);
+            }
+            if (! empty($filters['attempt_id'])) {
+                $query->where('attempt_id', $filters['attempt_id']);
+            }
+            if (! empty($filters['date_from'])) {
+                $query->whereDate('taken_at', '>=', $filters['date_from']);
+            }
+            if (! empty($filters['date_to'])) {
+                $query->whereDate('taken_at', '<=', $filters['date_to']);
+            }
+        };
+        $summaryColumns = 'COUNT(*) as attempts, '
+            .'MAX(CASE WHEN total > 0 THEN score * 100.0 / total END) as best_score, '
+            .'AVG(CASE WHEN total > 0 THEN score * 100.0 / total END) as average_score, '
+            .'SUM(COALESCE(node_earned, 0)) as total_node, '
+            .'COUNT(node_earned) as reward_records';
 
-        if (! empty($filters['type'])) {
-            $attemptsQuery->where('history_type', $filters['type']);
-        }
-        if (! empty($filters['attempt_id'])) {
-            $attemptsQuery->where('attempt_id', $filters['attempt_id']);
-        }
-        if (! empty($filters['date_from'])) {
-            $attemptsQuery->whereDate('taken_at', '>=', $filters['date_from']);
-        }
-        if (! empty($filters['date_to'])) {
-            $attemptsQuery->whereDate('taken_at', '<=', $filters['date_to']);
+        $overallSummary = $makeAttemptsQuery()
+            ->selectRaw($summaryColumns)
+            ->first();
+        $hasHistoryFilters = ! empty($filters['date_from'])
+            || ! empty($filters['date_to'])
+            || ! empty($filters['type'])
+            || ! empty($filters['attempt_id']);
+        $summary = $overallSummary;
+        if ($hasHistoryFilters) {
+            $summaryQuery = $makeAttemptsQuery();
+            $applyFilters($summaryQuery);
+            $summary = $summaryQuery->selectRaw($summaryColumns)->first();
         }
 
+        $firstAttempt = $makeAttemptsQuery()
+            ->orderBy('taken_at')
+            ->orderBy('attempt_id')
+            ->first(['history_type', 'attempt_id']);
+        $studentBadges = Auth::user()->badges ?? [];
+
+        $weeklyDelta = null;
+        if (empty($filters['date_from']) && empty($filters['date_to']) && empty($filters['attempt_id'])) {
+            $recentStart = now()->subDays(7);
+            $previousStart = now()->subDays(14);
+            $weeklyQuery = $makeAttemptsQuery()->where('taken_at', '>=', $previousStart);
+            if (! empty($filters['type'])) {
+                $weeklyQuery->where('history_type', $filters['type']);
+            }
+            $weekly = $weeklyQuery
+                ->selectRaw(
+                    'COUNT(CASE WHEN taken_at >= ? THEN 1 END) as recent_count, '
+                    .'AVG(CASE WHEN taken_at >= ? AND total > 0 THEN score * 100.0 / total END) as recent_average, '
+                    .'COUNT(CASE WHEN taken_at < ? THEN 1 END) as previous_count, '
+                    .'AVG(CASE WHEN taken_at < ? AND total > 0 THEN score * 100.0 / total END) as previous_average',
+                    [$recentStart, $recentStart, $recentStart, $recentStart],
+                )
+                ->first();
+
+            if ($weekly->recent_count > 0 && $weekly->previous_count > 0
+                && $weekly->recent_average !== null && $weekly->previous_average !== null) {
+                $weeklyDelta = round((float) $weekly->recent_average - (float) $weekly->previous_average, 1);
+            }
+        }
+
+        $attemptsQuery = $makeAttemptsQuery();
+        $applyFilters($attemptsQuery);
         $history = $attemptsQuery
+            ->select('history_attempts.*')
             ->orderByDesc('taken_at')
             ->orderByDesc('attempt_id')
             ->paginate(10)
@@ -184,6 +241,9 @@ class StudentQuizController extends Controller
                     answers: $session->answers ?? [],
                     type: 'self_study',
                     attemptId: $attempt->attempt_id,
+                    nodeEarned: $attempt->node_earned === null ? null : (int) $attempt->node_earned,
+                    language: $session->language,
+                    topic: $session->topic,
                 );
             }
 
@@ -198,14 +258,61 @@ class StudentQuizController extends Controller
                 answers: $participant->answers ?? [],
                 type: 'live',
                 attemptId: $attempt->attempt_id,
+                nodeEarned: $attempt->node_earned === null ? null : (int) $attempt->node_earned,
+                language: null,
+                topic: null,
             );
         });
 
-        return view('student.history', compact('history', 'filters'));
+        $history->getCollection()->transform(function (array $attempt) use ($overallSummary, $firstAttempt, $studentBadges) {
+            $attempt['is_personal_best'] = $attempt['accuracy'] !== null
+                && $overallSummary->best_score !== null
+                && abs($attempt['accuracy'] - (float) $overallSummary->best_score) < 0.05;
+            $attempt['badge_earned'] = in_array('First quiz', $studentBadges, true)
+                && $firstAttempt?->history_type === $attempt['type']
+                && (string) $firstAttempt->attempt_id === (string) $attempt['attempt_id']
+                ? 'First quiz'
+                : null;
+            $attempt['previous_topic_score'] = null;
+
+            return $attempt;
+        });
+
+        $topicAttempts = $history->getCollection()
+            ->filter(fn (array $attempt) => $attempt['type'] === 'self_study' && $attempt['language'] && $attempt['topic'])
+            ->groupBy(fn (array $attempt) => $attempt['language'].'|'.$attempt['topic']);
+        $previousTopicScores = [];
+        foreach ($topicAttempts as $attempts) {
+            $chronological = $attempts
+                ->sortBy(fn (array $attempt) => $attempt['taken_at']?->getTimestamp() ?? 0)
+                ->values();
+
+            for ($index = 1; $index < $chronological->count(); $index++) {
+                $attempt = $chronological[$index];
+                $previousTopicScores[$attempt['type'].':'.$attempt['attempt_id']] = $chronological[$index - 1]['accuracy'];
+            }
+        }
+        $history->setCollection($history->getCollection()->map(function (array $attempt) use ($previousTopicScores) {
+            $attempt['previous_topic_score'] = $previousTopicScores[$attempt['type'].':'.$attempt['attempt_id']] ?? null;
+
+            return $attempt;
+        }));
+
+        return view('student.history', compact('history', 'filters', 'summary', 'overallSummary', 'weeklyDelta'));
     }
 
-    private function historyEntry(string $title, $takenAt, int $score, $questions, array $answers, string $type, int $attemptId): array
-    {
+    private function historyEntry(
+        string $title,
+        $takenAt,
+        int $score,
+        $questions,
+        array $answers,
+        string $type,
+        int $attemptId,
+        ?int $nodeEarned,
+        ?string $language,
+        ?string $topic,
+    ): array {
         $reviewAnswers = $questions->values()->map(function ($question, $index) use ($answers) {
             $answer = $answers[$question->id] ?? null;
             $isCorrect = $question->isCorrectAnswer($answer);
@@ -223,17 +330,23 @@ class StudentQuizController extends Controller
                 'is_correct' => $isCorrect,
             ];
         })->values();
+        $total = $questions->count();
+        $correctCount = $reviewAnswers->where('is_correct', true)->count();
 
         return [
             'title' => $title !== '' ? $title : 'Quiz',
             'taken_at' => $takenAt,
             'score' => $score,
-            'total' => $questions->count(),
-            'correct_count' => $reviewAnswers->where('is_correct', true)->count(),
+            'total' => $total,
+            'accuracy' => $total > 0 ? round(($correctCount / $total) * 100, 1) : null,
+            'correct_count' => $correctCount,
             'incorrect' => $reviewAnswers->where('is_correct', false)->values(),
             'answers' => $reviewAnswers,
             'type' => $type,
             'attempt_id' => $attemptId,
+            'node_earned' => $nodeEarned,
+            'language' => $language,
+            'topic' => $topic,
         ];
     }
 
@@ -924,6 +1037,7 @@ class StudentQuizController extends Controller
             $answers = $lockedSession->answers ?? [];
             $correctQuestions = $questions->filter(function ($question) use ($answers) {
                 $answer = (string) ($answers[(string) $question->id] ?? '');
+
                 return $question->isCorrectAnswer($answer);
             });
             abort_unless(

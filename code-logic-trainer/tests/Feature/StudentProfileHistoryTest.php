@@ -185,13 +185,18 @@ test('student history includes completed live quiz answers', function () {
 });
 
 test('student history summarizes attempts and safely formats fenced code in answer reviews', function () {
-    $student = User::factory()->create(['role' => 'student', 'is_whitelisted' => true]);
+    $student = User::factory()->create([
+        'role' => 'student',
+        'is_whitelisted' => true,
+        'badges' => ['First quiz'],
+    ]);
     $session = QuizSession::create([
         'student_id' => $student->id,
         'language' => 'PHP',
         'topic' => 'Loops',
         'status' => 'completed',
         'score' => 1,
+        'node_earned' => 75,
         'answers' => [],
     ]);
     $correctQuestion = $session->questions()->create([
@@ -216,17 +221,75 @@ test('student history summarizes attempts and safely formats fenced code in answ
     $this->actingAs($student)
         ->get(route('student.history'))
         ->assertOk()
-        ->assertSee('Score: 1 / 2')
-        ->assertSee('Correct: 1')
-        ->assertSee('Incorrect: 1')
-        ->assertSee('Incorrect answers (1)')
-        ->assertSee('Review all answers (2)')
+        ->assertSee('Attempts')
+        ->assertSee('Best score')
+        ->assertSee('Average score')
+        ->assertSee('NODE earned')
+        ->assertSee('50.0%')
+        ->assertSee('+75 NODE')
+        ->assertSee('First quiz')
+        ->assertSee('Complete 4 more quizzes to unlock your trend')
+        ->assertSee('1 / 2')
+        ->assertSee('1 correct and 1 to revisit')
+        ->assertSee('1 to revisit')
+        ->assertSee('To revisit (1)')
+        ->assertSee('All answers (2)')
+        ->assertSee('Review answers')
+        ->assertSee('Hide answers')
+        ->assertSee('Practice this')
+        ->assertSee('Mark to revisit')
         ->assertSee('<pre', false)
         ->assertSee('print(&#039;ready&#039;);', false)
         ->assertSee('&lt;script&gt;alert(&quot;unsafe&quot;)&lt;/script&gt;', false)
         ->assertSee('&lt;img src=x onerror=alert(1)&gt;', false)
         ->assertDontSee('<script>alert("unsafe")</script>', false)
         ->assertDontSee('<img src=x onerror=alert(1)>', false);
+});
+
+test('history shows a same-topic score change and aggregates recorded rewards', function () {
+    $student = User::factory()->create(['role' => 'student', 'is_whitelisted' => true]);
+
+    foreach ([
+        ['score' => 1, 'node_earned' => 50, 'days_ago' => 2, 'answers' => ['A', 'B']],
+        ['score' => 2, 'node_earned' => 75, 'days_ago' => 1, 'answers' => ['A', 'A']],
+    ] as $attempt) {
+        $session = QuizSession::create([
+            'student_id' => $student->id,
+            'language' => 'PHP',
+            'topic' => 'Arrays',
+            'status' => 'completed',
+            'score' => $attempt['score'],
+            'node_earned' => $attempt['node_earned'],
+            'answers' => [],
+        ]);
+        $questions = collect([
+            ['correct_answer' => 'A', 'explanation' => 'Check the index.'],
+            ['correct_answer' => 'A', 'explanation' => 'Compare the values.'],
+        ])->map(fn (array $question) => $session->questions()->create([
+            'question_text' => 'Which answer is correct?',
+            'options' => ['A', 'B'],
+            ...$question,
+        ]));
+        $session->update([
+            'answers' => $questions->pluck('id')
+                ->mapWithKeys(fn (int $id, int $index) => [$id => $attempt['answers'][$index]])
+                ->all(),
+        ]);
+        QuizSession::whereKey($session->id)->update([
+            'updated_at' => now()->subDays($attempt['days_ago']),
+        ]);
+    }
+
+    $this->actingAs($student)
+        ->get(route('student.history'))
+        ->assertOk()
+        ->assertSee('2 attempts')
+        ->assertSee('100.0%')
+        ->assertSee('75.0%')
+        ->assertSee('125')
+        ->assertSee('Complete 3 more quizzes to unlock your trend')
+        ->assertSee('PHP Arrays:')
+        ->assertSee('up 50.0 pp from 50.0%');
 });
 
 test('student history filters attempts and paginates results', function () {
@@ -254,6 +317,10 @@ test('student history filters attempts and paginates results', function () {
         ->assertOk()
         ->assertSee('Topic 1')
         ->assertSee('Topic 10')
+        ->assertSee('10 attempts')
+        ->assertSee('Last 7 days')
+        ->assertSee('Custom dates')
+        ->assertSee('name="date_from"', false)
         ->assertDontSee('Topic 11')
         ->assertDontSee('Topic 12');
 
@@ -261,6 +328,7 @@ test('student history filters attempts and paginates results', function () {
         ->assertOk()
         ->assertSee('Topic 1')
         ->assertSee('Topic 10')
+        ->assertSee('12 attempts')
         ->assertDontSee('Topic 11')
         ->assertSee('page=2', false);
 
