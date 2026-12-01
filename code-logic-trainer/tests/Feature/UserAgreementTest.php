@@ -5,23 +5,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-test('sign in and registration both require agreement acceptance', function () {
-    $admin = User::factory()->create([
-        'role' => 'admin',
-        'password' => 'StrongPassword123!',
-    ]);
-
-    $this->from(route('login'))
-        ->post(route('login'), [
-            'email' => $admin->email,
-            'password' => 'StrongPassword123!',
-        ])
-        ->assertRedirect(route('login'))
-        ->assertSessionHasErrors('terms')
-        ->assertSessionHas('errors', fn ($errors) => $errors->first('terms') === 'You must agree to the User Agreement before continuing.');
-
-    expect(auth()->check())->toBeFalse();
-
+test('registration requires agreement acceptance', function () {
     $this->from(route('register'))
         ->post(route('register'), [
             'name' => 'Agreement Test',
@@ -38,19 +22,39 @@ test('sign in and registration both require agreement acceptance', function () {
     expect(User::where('personal_email', 'agreement@example.test')->exists())->toBeFalse();
 });
 
-test('auth forms show the policy and preserve agreement input after validation errors', function () {
+test('sign in does not require accepting the agreement again', function () {
+    $admin = User::factory()->create([
+        'role' => 'admin',
+        'password' => 'StrongPassword123!',
+    ]);
+
+    $this->post(route('login'), [
+        'email' => $admin->email,
+        'password' => 'StrongPassword123!',
+    ])->assertRedirect();
+
+    $this->assertAuthenticatedAs($admin);
+});
+
+test('agreement is shown on sign-up but not on every login', function () {
     $this->get(route('login'))
         ->assertOk()
-        ->assertSee('name="terms"', false)
-        ->assertSee('required', false)
-        ->assertSee('Read the User Agreement & Academic Integrity Policy')
-        ->assertSee('Tab switches, minimizing the browser, or losing window focus may be recorded');
+        ->assertDontSee('name="terms"', false)
+        ->assertSee('Students and instructors use their Code Logic login address.')
+        ->assertSee('Quizzes, coding practice and live class sessions.')
+        ->assertSee('Trace the loop before you run it')
+        ->assertSee('Forgot password?')
+        ->assertSee('Remember me')
+        ->assertSee(route('help'))
+        ->assertSee(route('legal.privacy'))
+        ->assertSee(route('legal.terms'));
 
     $this->get(route('register'))
         ->assertOk()
         ->assertSee('name="terms"', false)
         ->assertSee('required', false)
-        ->assertSee('Read the User Agreement & Academic Integrity Policy');
+        ->assertSee('I agree to the')
+        ->assertSee(route('legal.terms'));
 
     $this->from(route('register'))
         ->post(route('register'), [
@@ -65,4 +69,39 @@ test('auth forms show the policy and preserve agreement input after validation e
         ->assertSessionHasErrors('year_level');
 
     $this->get(route('register'))->assertSee('checked', false);
+});
+
+test('login error shows a summary and marks the email field invalid', function () {
+    $this->from(route('login'))
+        ->post(route('login'), [
+            'email' => 'student@example.test',
+            'password' => 'incorrect',
+        ])
+        ->assertRedirect(route('login'))
+        ->assertSessionHasErrors('email');
+
+    $this->get(route('login'))
+        ->assertOk()
+        ->assertSee('Sign-in did not succeed. Check your email and password and try again.')
+        ->assertSee('aria-invalid="true"', false)
+        ->assertSee('aria-describedby="login-error-banner"', false)
+        ->assertSee('Caps Lock is on')
+        ->assertSee('login-primary-button');
+});
+
+test('public footer destinations open help privacy and terms information', function () {
+    $this->get(route('help'))
+        ->assertOk()
+        ->assertSee('Account help')
+        ->assertSee(route('password.request'));
+
+    $this->get(route('legal.privacy'))
+        ->assertOk()
+        ->assertSee('Privacy overview')
+        ->assertSee('Tab switches and changes in window focus may be recorded');
+
+    $this->get(route('legal.terms'))
+        ->assertOk()
+        ->assertSee('User Agreement & Academic Integrity Policy')
+        ->assertSee('Do not copy answers');
 });

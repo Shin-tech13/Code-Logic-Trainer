@@ -16,6 +16,10 @@ use App\Http\Controllers\ProfessorStudentController;
 use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\SuperAdminController;
 
+Route::view('/help', 'auth.help')->name('help');
+Route::view('/privacy', 'auth.privacy')->name('legal.privacy');
+Route::view('/terms', 'auth.terms')->name('legal.terms');
+
 // Route signed-in users to their role dashboard.
 Route::get('/', function () {
     $user = Auth::user();

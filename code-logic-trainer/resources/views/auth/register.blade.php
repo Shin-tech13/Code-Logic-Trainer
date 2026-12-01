@@ -79,15 +79,16 @@
             <x-input-error :messages="$errors->get('password_confirmation')" class="auth-input-error mt-2" />
         </div>
 
-        <div class="rounded-[var(--radius-control)] border border-white/10 bg-ink-950/30 p-4">
-            <x-user-agreement-disclosure />
-
-            <label for="terms" class="mt-3 flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--radius-field)] px-1 py-2">
+        <div>
+            <div class="flex min-h-11 items-start gap-3 py-2">
                 <input id="terms" type="checkbox" name="terms" value="1" required @checked(old('terms'))
-                    class="auth-checkbox mt-1 size-4 shrink-0 accent-accent-500 focus-visible:ring-2 focus-visible:ring-accent-400 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-850"
+                    class="auth-checkbox mt-1 size-4 shrink-0"
                     @if ($errors->has('terms')) aria-invalid="true" aria-describedby="terms-error" @endif>
-                <span class="text-sm leading-6 text-ink-muted">{{ __('I have read and agree to the User Agreement & Academic Integrity Policy.') }}</span>
-            </label>
+                <div class="text-sm leading-6 text-ink-muted">
+                    <label for="terms">{{ __('I agree to the') }}</label>
+                    <a href="{{ route('legal.terms') }}" class="auth-link">{{ __('User Agreement & Academic Integrity Policy') }}</a>
+                </div>
+            </div>
             <x-input-error id="terms-error" :messages="$errors->get('terms')" class="auth-input-error mt-1" />
         </div>
 

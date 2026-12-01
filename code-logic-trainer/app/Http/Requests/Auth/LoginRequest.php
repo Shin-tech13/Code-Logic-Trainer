@@ -23,15 +23,6 @@ class LoginRequest extends FormRequest
         return [
             'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'string'],
-            'terms' => ['accepted'],
-        ];
-    }
-
-    /** @return array<string, string> */
-    public function messages(): array
-    {
-        return [
-            'terms.accepted' => 'You must agree to the User Agreement before continuing.',
         ];
     }
 

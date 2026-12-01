@@ -1,3 +1,5 @@
+@props(['split' => false])
+
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
@@ -13,21 +15,53 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans antialiased">
-        <main class="auth-shell relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 py-6 sm:px-6 sm:py-10">
-            <div class="relative z-10 mb-6 text-center sm:mb-8">
-                <a href="/" class="inline-flex flex-col items-center rounded-[var(--radius-control)] transition-opacity duration-quick hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent-300 focus-visible:ring-offset-4 focus-visible:ring-offset-ink-900">
-                    <x-application-logo class="h-12 w-auto sm:h-14" />
-                    <span class="mt-2 text-sm font-medium text-ink-muted">Code Logic Trainer</span>
-                </a>
-            </div>
+        @if ($split)
+            <main class="auth-shell login-shell">
+                <div class="login-layout">
+                    <section class="login-form-side">
+                        <a href="/" class="login-logo rounded-[var(--radius-control)] focus-visible:ring-2 focus-visible:ring-accent-300 focus-visible:ring-offset-4 focus-visible:ring-offset-ink-850">
+                            <x-application-logo class="h-9 w-auto" />
+                            <span class="text-sm font-medium text-ink-muted">Code Logic Trainer</span>
+                        </a>
 
-            <section class="app-glass-panel auth-card relative z-10 w-full max-w-[25rem] px-5 py-6 sm:px-8 sm:py-8 @if ($errors->any()) auth-card--has-errors @endif">
-                {{ $slot }}
-            </section>
+                        <div class="login-form-content">
+                            {{ $slot }}
+                        </div>
 
-            <p class="relative z-10 mt-5 text-center text-xs leading-5 text-ink-subtle sm:mt-6">
-                Programming logic practice for students and classroom quizzes for instructors.
-            </p>
-        </main>
+                        <footer class="login-footer">
+                            <nav class="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm" aria-label="Help and policies">
+                                <a class="auth-link" href="{{ route('help') }}">Help</a>
+                                <a class="auth-link" href="{{ route('legal.privacy') }}">Privacy</a>
+                                <a class="auth-link" href="{{ route('legal.terms') }}">Terms</a>
+                            </nav>
+                            <p class="mt-3 text-center text-xs leading-5 text-ink-subtle">
+                                Programming logic practice for students and classroom quizzes for instructors.
+                            </p>
+                        </footer>
+                    </section>
+
+                    <aside class="login-brand-panel" aria-label="Code Logic Trainer learning tools">
+                        {{ $brand }}
+                    </aside>
+                </div>
+            </main>
+        @else
+            <main class="auth-shell relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 py-6 sm:px-6 sm:py-10">
+                <div class="relative z-10 mb-6 text-center sm:mb-8">
+                    <a href="/" class="inline-flex flex-col items-center rounded-[var(--radius-control)] transition-opacity duration-quick hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent-300 focus-visible:ring-offset-4 focus-visible:ring-offset-ink-900">
+                        <x-application-logo class="h-12 w-auto sm:h-14" />
+                        <span class="mt-2 text-sm font-medium text-ink-muted">Code Logic Trainer</span>
+                    </a>
+                </div>
+
+                <section class="app-glass-panel auth-card relative z-10 w-full max-w-[25rem] px-5 py-6 sm:px-8 sm:py-8 @if ($errors->any()) auth-card--has-errors @endif">
+                    {{ $slot }}
+                </section>
+
+                <p class="relative z-10 mt-5 text-center text-xs leading-5 text-ink-subtle sm:mt-6">
+                    Programming logic practice for students and classroom quizzes for instructors.
+                </p>
+            </main>
+        @endif
     </body>
 </html>

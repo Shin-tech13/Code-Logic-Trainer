@@ -1,6 +1,8 @@
-<details class="group">
+@props(['expanded' => false])
+
+<details class="group" @if ($expanded) open @endif>
     <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-[var(--radius-field)] border border-white/10 bg-white/[0.03] px-3 py-2 text-sm font-semibold leading-5 text-accent-200 transition-colors duration-quick hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
-        <span>{{ __('Read the User Agreement & Academic Integrity Policy') }}</span>
+        <span>{{ $expanded ? __('User Agreement & Academic Integrity Policy') : __('Read the User Agreement & Academic Integrity Policy') }}</span>
         <svg class="h-4 w-4 shrink-0 transition-transform duration-quick group-open:rotate-180" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
             <path fill-rule="evenodd" d="M5.22 7.47a.75.75 0 0 1 1.06 0L10 11.19l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.53a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" />
         </svg>
