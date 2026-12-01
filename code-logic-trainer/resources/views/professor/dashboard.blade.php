@@ -1,8 +1,5 @@
 <x-app-layout>
     <div class="auth-shell relative isolate min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-        <div class="ambient-orb ambient-orb--violet" aria-hidden="true"></div>
-        <div class="ambient-orb ambient-orb--indigo" aria-hidden="true"></div>
-        <div class="ambient-orb ambient-orb--plum" aria-hidden="true"></div>
 
         <main class="relative z-10 mx-auto max-w-5xl space-y-7">
             <header>
@@ -342,7 +339,7 @@
                     <div class="h-3 overflow-hidden rounded-full bg-white/10" role="progressbar"
                         aria-label="Quiz generation progress" aria-valuemin="0" aria-valuemax="100"
                         :aria-valuenow="Math.round(progress)">
-                        <div class="h-full rounded-full bg-gradient-to-r from-accent-600 to-accent-400 transition-[width] duration-700 ease-out"
+                        <div class="h-full rounded-full bg-accent-400"
                             :style="'width: ' + Math.round(progress) + '%'"></div>
                     </div>
                     <p class="font-mono text-xs tabular-nums text-ink-subtle"

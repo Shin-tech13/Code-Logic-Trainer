@@ -299,7 +299,7 @@ test('system overview uses real account and sign-in records and shows a useful e
     $this->actingAs($superAdmin)
         ->get(route('super-admin.dashboard'))
         ->assertOk()
-        ->assertSee('PLATFORM GOVERNANCE')
+        ->assertSee('Platform governance')
         ->assertSee('System overview')
         ->assertSee('Re-run checks')
         ->assertSee('Manage accounts')

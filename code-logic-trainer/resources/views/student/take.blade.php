@@ -7,13 +7,13 @@
             <p id="progress-sync-warning" class="hidden border-s border-amber-300/50 bg-amber-400/[0.08] px-4 py-3 text-sm leading-6 text-amber-100"
                 role="status" aria-live="polite"></p>
 
-            <section class="rounded-[var(--radius-panel)] border border-white/10 bg-ink-850 p-4 shadow-xl shadow-black/20 sm:p-7" id="quiz-box" aria-label="Live quiz">
+            <section class="rounded-[var(--radius-panel)] border border-white/10 bg-ink-850 p-4 sm:p-7" id="quiz-box" aria-label="Live quiz">
                 <div class="mb-2 flex items-center justify-between gap-3">
                     <span class="text-xs text-ink-subtle">Quiz progress</span>
                     <span id="progress-text" class="text-xs font-medium tabular-nums text-ink-muted">0%</span>
                 </div>
                 <div id="progress-track" role="progressbar" aria-label="Quiz progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0 percent complete" class="mb-5 h-2 w-full overflow-hidden rounded-full bg-ink-700">
-                    <div id="progress-bar" class="h-full w-0 rounded-full bg-accent-400 transition-[width] duration-150 motion-reduce:transition-none"></div>
+                    <div id="progress-bar" class="h-full w-0 rounded-full bg-accent-400"></div>
                 </div>
                 <div class="mb-5 flex flex-col gap-3 border-b border-white/10 pb-4 sm:flex-row sm:items-center sm:justify-between">
                     <div class="min-w-0">

@@ -44,14 +44,56 @@ class StudentQuizController extends Controller
     // Resume the student's latest quiz when one exists.
     public function index(AnalyticsService $analytics)
     {
-        $session = QuizSession::where('student_id', Auth::id())
+        $student = Auth::user();
+        $session = QuizSession::where('student_id', $student->id)
             ->latest()
             ->first();
-        $progressWidget = $analytics->studentWidget(Auth::user());
+        $activeSession = QuizSession::query()
+            ->where('student_id', $student->id)
+            ->where('type', 'self_study')
+            ->where('status', 'active')
+            ->latest('updated_at')
+            ->first();
+        $progressWidget = $analytics->studentWidget($student);
+
+        $liveSessions = QuizSession::live()
+            ->whereIn('status', ['waiting', 'in_progress'])
+            ->where(function ($eligibility) use ($student) {
+                $email = strtolower(trim((string) $student->personal_email));
+
+                $eligibility->where(function ($specificRoster) use ($student, $email) {
+                    $specificRoster->whereNotNull('roster_mode')
+                        ->whereHas('invitees', function ($invitees) use ($student, $email) {
+                            $invitees->where('user_id', $student->id);
+                            if ($email !== '') {
+                                $invitees->orWhereRaw('LOWER(email) = ?', [$email]);
+                            }
+                        });
+                });
+
+                if ($student->is_whitelisted) {
+                    $eligibility->orWhereNull('roster_mode');
+                }
+            })
+            ->whereDoesntHave('participants', fn ($participants) => $participants
+                ->where('student_id', $student->id)
+                ->where('status', 'completed'))
+            ->with([
+                'quiz:id,title',
+                'participants' => fn ($participants) => $participants
+                    ->where('student_id', $student->id)
+                    ->select('id', 'quiz_session_id', 'student_id', 'status'),
+            ])
+            ->orderByRaw("CASE WHEN status = 'in_progress' THEN 0 ELSE 1 END")
+            ->latest('created_at')
+            ->limit(4)
+            ->get();
 
         return view('student.dashboard', [
             'session' => $session,
+            'activeSession' => $activeSession,
             'progressWidget' => $progressWidget,
+            'liveSessions' => $liveSessions,
             'programmingLanguageOptions' => config('languages.options'),
             'documentGenerationId' => (string) Str::uuid(),
         ]);

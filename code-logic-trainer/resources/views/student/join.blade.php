@@ -1,8 +1,5 @@
 <x-app-layout>
     <div class="auth-shell relative isolate min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-10 sm:px-6 lg:px-8">
-        <div class="ambient-orb ambient-orb--violet" aria-hidden="true"></div>
-        <div class="ambient-orb ambient-orb--indigo" aria-hidden="true"></div>
-        <div class="ambient-orb ambient-orb--plum" aria-hidden="true"></div>
 
         <main class="relative z-10 mx-auto max-w-md">
             <section class="app-glass-panel p-6 sm:p-8">

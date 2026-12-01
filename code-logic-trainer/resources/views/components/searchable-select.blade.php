@@ -135,7 +135,7 @@
             x-transition:leave-start="opacity-100 translate-y-0"
             x-transition:leave-end="opacity-0 -translate-y-1"
             :style="menuStyle"
-            class="fixed z-[100] overflow-hidden rounded-[var(--radius-control)] border border-white/12 bg-ink-800 shadow-xl shadow-black/30 motion-reduce:transition-none"
+            class="fixed z-[100] overflow-hidden rounded-[var(--radius-control)] border border-white/12 bg-ink-800 motion-reduce:transition-none"
         >
             <ul
                 x-show="filteredOptions.length > 0"

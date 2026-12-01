@@ -444,7 +444,7 @@
                                         <span class="truncate text-xs text-ink-muted" x-text="series.label"></span>
                                         <div class="h-2 overflow-hidden rounded-full bg-white/[0.07]" role="img"
                                             :aria-label="seriesTooltip(row, series)" :title="seriesTooltip(row, series)">
-                                            <div class="h-full rounded-full transition-[width] duration-quick ease-craft-out motion-reduce:transition-none" :class="series.color"
+                                            <div class="h-full rounded-full" :class="series.color"
                                                 :style="'width: ' + seriesPercent(row, series.key) + '%'"></div>
                                         </div>
                                         <span class="text-right font-mono text-xs tabular-nums text-ink-soft" x-text="formatCount(seriesValue(row, series.key))"></span>
@@ -652,7 +652,7 @@
 
         <dialog x-ref="participantDialog" @close="details = null"
             class="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-[var(--radius-modal)] border border-white/15 bg-ink-850 p-0 text-ink-text shadow-2xl backdrop:bg-black/70">
-            <div class="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-white/10 bg-ink-850/95 px-4 py-4 backdrop-blur sm:px-5">
+            <div class="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-white/10 bg-ink-850 px-4 py-4 sm:px-5">
                 <div>
                     <h2 class="text-lg font-semibold tracking-tight" id="participant-details-heading"
                         x-text="details?.participant?.name || 'Participant progress'"></h2>

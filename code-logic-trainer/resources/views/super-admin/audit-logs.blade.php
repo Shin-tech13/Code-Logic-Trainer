@@ -67,7 +67,7 @@
     >
         <header class="flex flex-col gap-3 border-b border-white/10 pb-5 sm:flex-row sm:items-end sm:justify-between">
             <div class="min-w-0">
-                <p class="text-[11px] font-semibold tracking-[0.12em] text-ink-subtle">PLATFORM GOVERNANCE</p>
+                <p class="text-sm font-medium text-ink-muted">Platform governance</p>
                 <h1 class="mt-1 text-2xl font-semibold tracking-tight text-ink-text sm:text-3xl">Audit logs</h1>
                 <p class="mt-1 max-w-2xl text-sm leading-6 text-ink-subtle">Append-only records of role, access, settings, and recovery changes. Sensitive values are redacted.</p>
             </div>

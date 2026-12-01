@@ -1,7 +1,7 @@
 <x-guest-layout>
     <header class="mb-6 text-center">
-        <h1 class="text-[1.625rem] font-bold leading-tight tracking-tight text-ink-text">Welcome back</h1>
-        <p class="mt-2 text-sm leading-6 text-ink-subtle">Log in to continue your coding journey.</p>
+        <h1 class="text-[1.625rem] font-medium leading-tight tracking-tight text-ink-text">Log in to Code Logic Trainer</h1>
+        <p class="mt-2 text-sm leading-6 text-ink-subtle">Continue quizzes, coding practice, and class sessions.</p>
     </header>
 
     <x-auth-session-status class="auth-session-status mb-5" :status="session('status')" />

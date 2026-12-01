@@ -25,10 +25,10 @@ $width = match ($width) {
             x-transition:leave="transition ease-in duration-75"
             x-transition:leave-start="opacity-100 scale-100"
             x-transition:leave-end="opacity-0 scale-95"
-            class="absolute z-50 mt-2 {{ $width }} rounded-[var(--radius-control)] border border-white/10 shadow-[0_16px_36px_-18px_rgba(0,0,0,0.8)] {{ $alignmentClasses }}"
+            class="absolute z-50 mt-2 {{ $width }} rounded-[var(--radius-control)] {{ $alignmentClasses }}"
             style="display: none;"
             @click="open = false">
-        <div class="rounded-[var(--radius-control)] bg-ink-750/95 backdrop-blur-xl {{ $contentClasses }}">
+        <div class="rounded-[var(--radius-control)] {{ $contentClasses }}">
             {{ $content }}
         </div>
     </div>

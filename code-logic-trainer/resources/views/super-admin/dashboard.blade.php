@@ -29,7 +29,7 @@
     <div class="mx-auto max-w-7xl space-y-5">
         <header class="flex flex-col gap-4 border-b border-white/10 pb-5 lg:flex-row lg:items-end lg:justify-between">
             <div class="min-w-0">
-                <p class="text-xs font-semibold tracking-[0.12em] text-accent-200">PLATFORM GOVERNANCE</p>
+                <p class="text-sm font-medium text-ink-muted">Platform governance</p>
                 <h1 class="mt-1 text-3xl font-semibold tracking-tight text-ink-text">System overview</h1>
                 <p class="mt-1 max-w-2xl text-sm leading-6 text-ink-subtle">
                     Read-only service health and account totals. Credentials and secret values are never displayed.

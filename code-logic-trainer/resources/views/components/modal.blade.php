@@ -60,7 +60,7 @@ $maxWidth = [
         x-transition:leave-start="opacity-100"
         x-transition:leave-end="opacity-0"
     >
-        <div class="absolute inset-0 bg-ink-950/85 backdrop-blur-sm"></div>
+        <div class="absolute inset-0 bg-ink-950/85"></div>
     </div>
 
     <div

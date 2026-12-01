@@ -5,58 +5,46 @@
 @source '../views/**/*.blade.php';
 @source '../js/**/*.js';
 
-/* ============================================================================
-   Design tokens
-   Same-family refinement only. Every value below deepens or re-tunes the
-   violet / indigo / neutral ramp this app already uses. No element is moved
-   into a new color family; status colors (emerald / rose / amber) are kept.
-   ============================================================================ */
 @theme {
     --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 
-    /* Radii — deliberately varied: fields < controls < panels < overlays */
     --radius-field: 0.5rem;
-    --radius-control: 0.75rem;
-    --radius-panel: 1rem;
-    --radius-modal: 1.25rem;
+    --radius-control: 0.625rem;
+    --radius-panel: 0.875rem;
+    --radius-modal: 1rem;
 
-    /* Ink — the app's existing violet-black surfaces, extended one step each way */
-    --color-ink-950: #08050e;
-    --color-ink-900: #0d0916;
-    --color-ink-850: #120d1f;
-    --color-ink-800: #150e24;
-    --color-ink-750: #1a132b;
-    --color-ink-700: #241b39;
-    --color-ink-650: #2f2549;
+    --color-ink-950: #0b0c0f;
+    --color-ink-900: #111317;
+    --color-ink-850: #171a20;
+    --color-ink-800: #1d2027;
+    --color-ink-750: #242830;
+    --color-ink-700: #2e333d;
+    --color-ink-650: #39414d;
 
-    /* Text on ink */
-    --color-ink-text: #f8fafc;
-    --color-ink-soft: #e8e2f0;
-    --color-ink-muted: #c8bed6;
-    --color-ink-subtle: #a59eb8;
-    --color-ink-faint: #80778f;
+    --color-ink-text: #f2f4f7;
+    --color-ink-soft: #d7dbe2;
+    --color-ink-muted: #b1b7c1;
+    --color-ink-subtle: #969eaa;
+    --color-ink-faint: #7b8491;
 
-    /* Accent — the app's own violet ramp */
-    --color-accent-100: #ede9fe;
-    --color-accent-200: #ddd6fe;
-    --color-accent-300: #c4b5fd;
-    --color-accent-400: #a78bfa;
-    --color-accent-500: #8b5cf6;
-    --color-accent-600: #7c3aed;
-    --color-accent-700: #61288e;
-    --color-accent-800: #4c1d95;
+    --color-accent-100: #eeeaf7;
+    --color-accent-200: #d8d0eb;
+    --color-accent-300: #b9acd8;
+    --color-accent-400: #9d8bc8;
+    --color-accent-500: #8976b8;
+    --color-accent-600: #74619f;
+    --color-accent-700: #5e4d83;
+    --color-accent-800: #493d65;
 
-    /* Motion — one scale shared by every surface */
-    --ease-craft-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-craft-out: cubic-bezier(0.22, 1, 0.36, 1);
     --ease-craft-in: cubic-bezier(0.4, 0, 1, 1);
     --duration-quick: 120ms;
-    --duration-base: 200ms;
-    --duration-enter: 320ms;
+    --duration-base: 160ms;
+    --duration-enter: 280ms;
 
-    /* Retune Tailwind's default `transition` utility onto the motion scale */
-    --default-transition-duration: 200ms;
-    --default-transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    --default-transition-duration: 160ms;
+    --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
@@ -90,127 +78,80 @@
     }
 
     ::selection {
-        background-color: rgb(139 92 246 / 35%);
-        color: #fff;
+        background-color: rgb(157 139 200 / 32%);
+        color: var(--color-ink-text);
     }
 
     [x-cloak] {
         display: none !important;
     }
+
+    :focus-visible {
+        outline: 2px solid var(--color-accent-300);
+        outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            scroll-behavior: auto !important;
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
 }
 
 @layer components {
-    /* ---------------------------------------------------------------------
-       Shells
-       Two-layer background: a violet bloom above, a deep ink gradient below.
-       --------------------------------------------------------------------- */
     .auth-shell {
-        background:
-            radial-gradient(ellipse 90% 55% at 50% -12%, rgb(97 40 142 / 20%) 0%, transparent 62%),
-            linear-gradient(180deg, var(--color-ink-850) 0%, var(--color-ink-900) 58%, var(--color-ink-950) 100%);
+        background-color: var(--color-ink-900);
         isolation: isolate;
     }
 
     .admin-directory-shell {
-        background:
-            radial-gradient(ellipse 80% 50% at 50% -10%, rgb(124 58 237 / 16%) 0%, transparent 60%),
-            linear-gradient(180deg, var(--color-ink-850) 0%, var(--color-ink-900) 60%, var(--color-ink-950) 100%);
+        background-color: var(--color-ink-900);
         isolation: isolate;
     }
 
-    /* ---------------------------------------------------------------------
-       Ambient orbs — the app's signature motif, tamed.
-       All three sit in the violet / indigo / plum family so the field reads as
-       one drift instead of three unrelated blooms.
-       --------------------------------------------------------------------- */
-    .ambient-orb {
-        position: absolute;
-        z-index: -1;
-        width: min(42rem, 85vw);
-        aspect-ratio: 1;
-        border-radius: 9999px;
-        filter: blur(96px);
-        opacity: 0.8;
-        pointer-events: none;
-        animation: orb-drift 26s var(--ease-craft-out) infinite alternate;
-        will-change: transform;
-    }
-
-    .ambient-orb--violet {
-        top: -18rem;
-        left: -12rem;
-        background: rgb(97 40 142 / 42%);
-    }
-
-    .ambient-orb--indigo {
-        top: 16%;
-        right: -24rem;
-        width: min(48rem, 90vw);
-        background: rgb(76 29 149 / 32%);
-        animation-delay: -8s;
-    }
-
-    /* Formerly the cyan orb; the interface owns no cyan family. */
-    .ambient-orb--plum {
-        bottom: -27rem;
-        left: 18%;
-        width: min(36rem, 75vw);
-        background: rgb(47 37 73 / 46%);
-        animation-delay: -16s;
-    }
-
-    /* ---------------------------------------------------------------------
-       Surfaces — layered light (ambient + direct) instead of a flat border
-       --------------------------------------------------------------------- */
     .app-glass-panel {
+        border: 1px solid rgb(255 255 255 / 9%);
         border-radius: var(--radius-panel);
-        border-color: rgb(255 255 255 / 12%);
-        background-color: rgb(26 19 43 / 78%);
-        box-shadow:
-            inset 0 1px 0 0 rgb(255 255 255 / 4%),
-            0 14px 30px -18px rgb(0 0 0 / 60%),
-            0 40px 80px -40px rgb(0 0 0 / 50%);
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
+        background-color: var(--color-ink-850);
     }
 
-    /* Inner tile: code blocks, nested panels, read-out rows */
     .app-tile {
-        border: 1px solid rgb(255 255 255 / 10%);
+        border: 1px solid rgb(255 255 255 / 8%);
         border-radius: var(--radius-control);
-        background-color: rgb(15 11 26 / 72%);
+        background-color: var(--color-ink-900);
     }
 
-    /* ---------------------------------------------------------------------
-       Buttons
-       --------------------------------------------------------------------- */
     .app-secondary-button {
-        border: 1px solid rgb(255 255 255 / 16%);
+        border: 1px solid rgb(255 255 255 / 14%);
         border-radius: var(--radius-control);
-        background-color: transparent;
-        color: var(--color-ink-soft);
+        background-color: var(--color-ink-800);
+        color: var(--color-ink-text);
         touch-action: manipulation;
         transition-property: background-color, border-color, color;
-        transition-duration: var(--duration-base);
+        transition-duration: var(--duration-quick);
         transition-timing-function: var(--ease-craft-out);
     }
 
     @media (hover: hover) and (pointer: fine) {
         .app-secondary-button:not(:disabled):hover {
-            border-color: rgb(196 181 253 / 45%);
-            background-color: rgb(139 92 246 / 10%);
-            color: #fff;
+            border-color: rgb(255 255 255 / 24%);
+            background-color: var(--color-ink-700);
+            color: var(--color-ink-text);
         }
     }
 
     .app-secondary-button:focus-visible {
         border-color: var(--color-accent-300);
-        outline: 2px solid var(--color-accent-300);
-        outline-offset: 2px;
+        outline-color: var(--color-accent-300);
     }
 
     .app-secondary-button:active:not(:disabled) {
-        background-color: rgb(139 92 246 / 16%);
+        background-color: var(--color-ink-650);
     }
 
     .app-secondary-button:disabled {
@@ -224,48 +165,53 @@
         align-items: center;
         justify-content: center;
         border-radius: var(--radius-control);
-        background-color: var(--color-accent-600);
-        padding: 0.5rem 0.75rem;
-        color: #fff;
+        border: 1px solid var(--color-accent-100);
+        background-color: var(--color-accent-100);
+        padding: 0.5rem 1rem;
+        color: var(--color-ink-950);
         font-size: 0.875rem;
-        font-weight: 600;
-        transition-property: background-color, box-shadow;
-        transition-duration: var(--duration-base);
+        font-weight: 500;
+        transition-property: background-color, border-color, color;
+        transition-duration: var(--duration-quick);
         transition-timing-function: var(--ease-craft-out);
     }
 
     .app-primary-button:hover {
-        background-color: var(--color-accent-500);
-        box-shadow: 0 8px 20px -14px rgb(139 92 246 / 70%);
+        border-color: #fff;
+        background-color: #fff;
+    }
+
+    .app-primary-button:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
     }
 
     .app-primary-button:focus-visible {
-        outline: 2px solid var(--color-accent-300);
-        outline-offset: 2px;
+        outline-color: var(--color-accent-300);
     }
 
     .app-action-button {
         min-height: 2.5rem;
         border-radius: var(--radius-control);
         padding: 0.5rem 0.75rem;
-        color: var(--color-accent-300);
+        color: var(--color-accent-200);
         font-size: 0.8125rem;
-        font-weight: 600;
+        font-weight: 500;
         transition-property: background-color, color;
-        transition-duration: var(--duration-base);
+        transition-duration: var(--duration-quick);
         transition-timing-function: var(--ease-craft-out);
     }
 
     .app-action-button:hover {
-        background-color: rgb(139 92 246 / 14%);
-        color: #fff;
+        background-color: rgb(255 255 255 / 6%);
+        color: var(--color-ink-text);
     }
 
     .app-action-select {
         min-height: 2.5rem;
-        border: 1px solid rgb(255 255 255 / 16%);
+        border: 1px solid rgb(255 255 255 / 14%);
         border-radius: var(--radius-field);
-        background-color: rgb(15 11 26 / 88%);
+        background-color: var(--color-ink-950);
         padding: 0.5rem 2rem 0.5rem 0.75rem;
         color: var(--color-ink-text);
         font-size: 0.8125rem;
@@ -275,17 +221,17 @@
     .app-filter-chip {
         display: inline-flex;
         align-items: center;
-        border: 1px solid rgb(196 181 253 / 22%);
-        border-radius: 9999px;
-        background-color: rgb(139 92 246 / 9%);
+        border: 1px solid rgb(255 255 255 / 12%);
+        border-radius: var(--radius-field);
+        background-color: var(--color-ink-800);
         padding: 0.25rem 0.625rem;
-        color: var(--color-accent-200, #ddd6fe);
+        color: var(--color-ink-muted);
         font-size: 0.75rem;
         line-height: 1rem;
     }
 
     .app-action-select option {
-        background: var(--color-ink-750);
+        background: var(--color-ink-850);
         color: var(--color-ink-text);
     }
 
@@ -295,11 +241,11 @@
         overflow: hidden;
         border: 1px solid rgb(255 255 255 / 15%);
         border-radius: var(--radius-field);
-        background-color: rgb(15 11 26 / 75%);
+        background-color: var(--color-ink-950);
         color: var(--color-ink-muted);
         font-size: 0.875rem;
-        transition-property: border-color, box-shadow, background-color;
-        transition-duration: var(--duration-base);
+        transition-property: border-color, background-color;
+        transition-duration: var(--duration-quick);
         transition-timing-function: var(--ease-craft-out);
     }
 
@@ -308,35 +254,152 @@
         margin-right: 0.875rem;
         border: 0;
         border-right: 1px solid rgb(255 255 255 / 12%);
-        background-color: rgb(139 92 246 / 12%);
+        background-color: var(--color-ink-800);
         padding: 0 0.875rem;
-        color: var(--color-accent-100);
-        font-weight: 600;
+        color: var(--color-ink-text);
+        font-weight: 500;
         cursor: pointer;
         transition-property: background-color;
-        transition-duration: var(--duration-base);
+        transition-duration: var(--duration-quick);
         transition-timing-function: var(--ease-craft-out);
     }
 
     .professor-file-input::file-selector-button:hover {
-        background-color: rgb(139 92 246 / 22%);
+        background-color: var(--color-ink-700);
     }
 
     .professor-file-input:focus-visible {
-        border-color: var(--color-accent-500);
-        outline: none;
-        box-shadow: 0 0 0 3px rgb(139 92 246 / 22%);
+        border-color: var(--color-accent-300);
     }
 
     .app-readonly-input {
-        border-color: rgb(255 255 255 / 10%);
-        background-color: rgb(255 255 255 / 4%);
+        border-color: rgb(255 255 255 / 8%);
+        background-color: var(--color-ink-800);
         color: var(--color-ink-muted);
         cursor: default;
     }
 
     .app-readonly-input:focus {
-        border-color: rgb(255 255 255 / 18%);
+        border-color: rgb(255 255 255 / 16%);
         box-shadow: none;
     }
+
+    .auth-card {
+        border-color: rgb(255 255 255 / 10%);
+        background-color: var(--color-ink-850);
+    }
+
+    .auth-label {
+        display: block;
+        color: var(--color-ink-soft);
+        font-size: 0.875rem;
+        font-weight: 500;
+        line-height: 1.25rem;
+    }
+
+    .auth-input {
+        display: block;
+        width: 100%;
+        min-height: 2.75rem;
+        border: 1px solid rgb(255 255 255 / 14%);
+        border-radius: var(--radius-field);
+        background-color: var(--color-ink-950);
+        padding: 0.625rem 0.75rem;
+        color: var(--color-ink-text);
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        transition-property: border-color, background-color;
+        transition-duration: var(--duration-quick);
+        transition-timing-function: var(--ease-craft-out);
+    }
+
+    .auth-input::placeholder {
+        color: var(--color-ink-faint);
+        opacity: 1;
+    }
+
+    .auth-input:focus {
+        border-color: var(--color-accent-300);
+        outline: 2px solid rgb(185 172 216 / 28%);
+        outline-offset: 1px;
+    }
+
+    .auth-input:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
+    }
+
+    .auth-input--with-toggle {
+        padding-inline-end: 3rem;
+    }
+
+    .auth-checkbox {
+        width: 1rem;
+        height: 1rem;
+        flex: 0 0 auto;
+        border: 1px solid rgb(255 255 255 / 24%);
+        border-radius: 0.25rem;
+        background-color: var(--color-ink-950);
+        accent-color: var(--color-accent-400);
+    }
+
+    .auth-checkbox:focus-visible {
+        outline-color: var(--color-accent-300);
+        outline-offset: 2px;
+    }
+
+    .auth-primary-button {
+        display: inline-flex;
+        min-height: 2.75rem;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        border: 1px solid var(--color-accent-100);
+        border-radius: var(--radius-control);
+        background-color: var(--color-accent-100);
+        padding: 0.625rem 1rem;
+        color: var(--color-ink-950);
+        font-size: 0.875rem;
+        font-weight: 500;
+        line-height: 1.25rem;
+        transition-property: background-color, border-color, color;
+        transition-duration: var(--duration-quick);
+        transition-timing-function: var(--ease-craft-out);
+    }
+
+    .auth-primary-button:hover:not(:disabled) {
+        border-color: #fff;
+        background-color: #fff;
+    }
+
+    .auth-primary-button:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
+    }
+
+    .auth-link {
+        color: var(--color-accent-200);
+        text-decoration: underline;
+        text-decoration-color: rgb(216 208 235 / 35%);
+        text-underline-offset: 3px;
+        transition-property: color, text-decoration-color;
+        transition-duration: var(--duration-quick);
+    }
+
+    .auth-link:hover {
+        color: var(--color-ink-text);
+        text-decoration-color: currentColor;
+    }
+
+    .auth-input-error {
+        color: #fda4af;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+    }
+}
+
+h1,
+h2,
+h3 {
+    font-weight: 500;
 }

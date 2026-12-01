@@ -358,6 +358,10 @@ class AnalyticsService
         return [
             'attempt_count' => $progress['total_attempts'],
             'weakest_topic' => $progress['weakest_topic'],
+            'recent_attempts' => $progress['attempts']
+                ->sortByDesc('taken_at')
+                ->take(3)
+                ->values(),
         ];
     }
 

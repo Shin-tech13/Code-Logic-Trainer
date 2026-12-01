@@ -1,7 +1,7 @@
 <x-app-layout>
     <div class="mx-auto max-w-5xl space-y-5">
         <header class="border-b border-white/10 pb-5">
-            <p class="text-xs font-semibold tracking-[0.12em] text-ink-subtle">PLATFORM GOVERNANCE</p>
+            <p class="text-sm font-medium text-ink-muted">Platform governance</p>
             <h1 class="mt-1 text-3xl font-semibold tracking-tight text-ink-text">Platform settings</h1>
             <p class="mt-1 max-w-2xl text-sm leading-6 text-ink-subtle">Control registration, approved account domains, and AI availability. Secret values stay in the deployment environment and are never shown here.</p>
         </header>

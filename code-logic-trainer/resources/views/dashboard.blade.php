@@ -7,7 +7,7 @@
         }
     </style>
 
-    <div class="mx-auto max-w-3xl rounded-[var(--radius-panel)] border border-white/10 bg-ink-800/80 px-5 py-7 shadow-[0_20px_48px_-32px_rgba(0,0,0,0.8)] sm:px-8 sm:py-9">
+    <div class="mx-auto max-w-3xl rounded-[var(--radius-panel)] border border-white/10 bg-ink-850 px-5 py-7 sm:px-8 sm:py-9">
         @if (isset($session) && $session)
             <h2 class="mb-4 text-xl font-bold tracking-tight text-accent-200">
                 Quiz: {{ $session->language }} - {{ $session->topic }}
@@ -175,7 +175,7 @@
                     </div>
 
                     <div class="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
-                        <div class="h-full rounded-full bg-accent-500 transition-[width] duration-700 ease-out"
+                        <div class="h-full rounded-full bg-accent-400"
                             :style="'width: ' + Math.round(progress) + '%'"></div>
                     </div>
 

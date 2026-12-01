@@ -1,6 +1,6 @@
 <nav x-data="{ open: false }" aria-label="Main navigation"
-    class="relative z-20 border-b border-white/10 bg-ink-850/95 text-ink-text shadow-[0_8px_28px_rgba(0,0,0,0.22)] backdrop-blur-xl">
-    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    class="relative z-20 border-b border-white/10 bg-ink-850 text-ink-text">
+    <div class="mx-auto max-w-[88rem] px-4 sm:px-6 lg:px-8">
         <div class="flex h-16 justify-between">
             <div class="flex">
                 <div class="shrink-0 flex items-center">
@@ -69,7 +69,7 @@
 
             <div class="hidden sm:flex sm:items-center sm:ms-6">
                 <x-dropdown align="right" width="48"
-                    content-classes="py-1.5 border border-white/10 rounded-[var(--radius-control)] bg-ink-750/95 shadow-[0_16px_36px_-18px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+                    content-classes="py-1.5 border border-white/10 rounded-[var(--radius-control)] bg-ink-750">
                     <x-slot name="trigger">
                         <button
                             x-bind:aria-expanded="open.toString()"
@@ -126,7 +126,7 @@
     </div>
 
     <div :class="{ 'block': open, 'hidden': !open }"
-        class="hidden border-t border-white/8 bg-ink-850/95 px-4 pb-3 pt-2 sm:hidden">
+        class="hidden border-t border-white/8 bg-ink-850 px-4 pb-3 pt-2 sm:hidden">
         <div class="space-y-1">
             @if (Auth::user()->isSuperAdmin())
                 <x-responsive-nav-link :href="route('super-admin.dashboard')" :active="request()->routeIs('super-admin.dashboard')">

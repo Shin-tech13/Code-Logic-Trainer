@@ -15,9 +15,6 @@
         );
     @endphp
     <div class="auth-shell relative isolate min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-        <div class="ambient-orb ambient-orb--violet" aria-hidden="true"></div>
-        <div class="ambient-orb ambient-orb--indigo" aria-hidden="true"></div>
-        <div class="ambient-orb ambient-orb--plum" aria-hidden="true"></div>
         <main class="relative z-10 mx-auto max-w-7xl space-y-6">
             <header>
                 <p class="text-xs font-semibold tracking-wide text-accent-300">Professor workspace</p>

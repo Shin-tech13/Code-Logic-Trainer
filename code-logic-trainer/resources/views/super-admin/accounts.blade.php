@@ -69,7 +69,7 @@
     >
         <header class="flex flex-col gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-end sm:justify-between">
             <div class="min-w-0">
-                <p class="text-xs font-semibold tracking-[0.12em] text-ink-subtle">PLATFORM GOVERNANCE</p>
+                <p class="text-sm font-medium text-ink-muted">Platform governance</p>
                 <h1 class="mt-1 text-3xl font-semibold tracking-tight text-ink-text">Account governance</h1>
                 <p class="mt-1 max-w-2xl text-sm leading-6 text-ink-subtle">
                     Manage account roles and access. The final active super admin is protected from suspension, demotion, and deletion.
@@ -243,12 +243,12 @@
             @close="pendingForm = null; reason = ''"
             aria-labelledby="role-change-title"
             aria-describedby="role-change-description"
-            class="m-auto w-[min(42rem,calc(100%-2rem))] rounded-[var(--radius-modal)] border border-white/15 bg-ink-850 p-0 text-ink-text shadow-2xl shadow-black/50 backdrop:bg-ink-950/80 backdrop:backdrop-blur-sm"
+            class="m-auto w-[min(42rem,calc(100%-2rem))] rounded-[var(--radius-modal)] border border-white/15 bg-ink-850 p-0 text-ink-text backdrop:bg-ink-950/80"
         >
             <div class="space-y-5 p-5 sm:p-6">
                 <div class="flex items-start justify-between gap-4">
                     <div>
-                        <p class="text-xs font-semibold tracking-[0.1em] text-ink-subtle">ACCESS REVIEW</p>
+                        <p class="text-xs font-medium text-ink-subtle">Access review</p>
                         <h2 id="role-change-title" class="mt-1 text-xl font-semibold tracking-tight text-ink-text">Confirm role change</h2>
                         <p id="role-change-description" class="mt-2 text-sm leading-5 text-ink-subtle">
                             Review the permission changes before saving. This action will be recorded in the audit log.
