@@ -199,7 +199,7 @@
                             <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-ink-700" role="progressbar" aria-label="NODE progress to next practice milestone" aria-valuemin="0" aria-valuemax="200" aria-valuenow="{{ $levelProgress }}">
                                 <div class="h-full rounded-full bg-accent-300 transition-[width] duration-300" style="width: {{ ($levelProgress / 200) * 100 }}%"></div>
                             </div>
-                            <p class="mt-2 text-xs leading-5 text-ink-faint">Each 200 NODE marks a level milestone. Level unlocks are not configured yet.</p>
+                            <p class="mt-2 text-xs leading-5 text-ink-faint">Each 200 NODE marks a new practice level.</p>
                         </div>
                     </div>
                 </div>
@@ -209,10 +209,9 @@
                 <section class="app-glass-panel p-5 sm:p-6" aria-labelledby="daily-quests-heading">
                     <div class="flex flex-wrap items-end justify-between gap-3">
                         <div>
-                            <h2 id="daily-quests-heading" class="text-lg font-semibold text-ink-text">Daily quests</h2>
-                            <p class="mt-1 text-sm text-ink-subtle">Small practice goals, tracked from today's activity.</p>
+                            <h2 id="daily-quests-heading" class="text-lg font-semibold text-ink-text">Practice goals for today</h2>
+                            <p class="mt-1 text-sm text-ink-subtle">Small goals to build a steady practice habit.</p>
                         </div>
-                        <span class="text-xs text-ink-faint">Progress only · quest bonuses are not enabled</span>
                     </div>
                     <ul class="mt-4 divide-y divide-white/[0.08]">
                         @foreach ($questDefinitions as $quest)
@@ -222,10 +221,6 @@
                                         <p class="text-sm font-medium text-ink-text">{{ $quest['title'] }}</p>
                                         <p class="mt-1 text-xs text-ink-muted">Progress {{ $quest['progress'] }} / {{ $quest['target'] }}</p>
                                     </div>
-                                    <span class="inline-flex shrink-0 items-center gap-1.5 text-xs text-ink-faint">
-                                        <x-node-icon class="size-4" />
-                                        Reward not active
-                                    </span>
                                 </div>
                                 <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-ink-700" role="progressbar" aria-label="{{ $quest['title'] }} progress" aria-valuemin="0" aria-valuemax="{{ $quest['target'] }}" aria-valuenow="{{ $quest['progress'] }}">
                                     <div class="h-full rounded-full {{ $quest['progress'] >= $quest['target'] ? 'bg-emerald-300' : 'bg-accent-300' }}" style="width: {{ $quest['percent'] }}%"></div>
@@ -310,21 +305,12 @@
                         @endif
                     </section>
 
-                    <section class="app-glass-panel p-5 sm:p-6" aria-labelledby="class-leaderboard-heading" x-data="{ leaderboardVisible: true }">
-                        <div class="flex items-center justify-between gap-4">
-                            <div>
-                                <h2 id="class-leaderboard-heading" class="text-lg font-semibold text-ink-text">Class leaderboard</h2>
-                                <p class="mt-1 text-sm text-ink-subtle">Weekly group progress</p>
-                            </div>
-                            <button type="button" @click="leaderboardVisible = !leaderboardVisible" :aria-pressed="(!leaderboardVisible).toString()" class="app-action-button min-h-10 px-2 text-xs">
-                                <span x-text="leaderboardVisible ? 'Hide leaderboard' : 'Show leaderboard'"></span>
-                            </button>
+                    <section class="app-glass-panel p-5 sm:p-6" aria-labelledby="practice-next-heading">
+                        <div>
+                            <h2 id="practice-next-heading" class="text-lg font-semibold text-ink-text">Choose your next topic</h2>
+                            <p class="mt-1 text-sm text-ink-subtle">Use your scores and topic map to guide what you practice next.</p>
                         </div>
-                        <div x-show="leaderboardVisible" x-cloak class="mt-4 border-t border-white/10 pt-4">
-                            <p class="text-sm font-medium text-ink-soft">Class rankings are not available yet</p>
-                            <p class="mt-1 text-sm leading-5 text-ink-subtle">For now, use your own recent scores to see how your practice is changing.</p>
-                        </div>
-                        <p x-show="!leaderboardVisible" x-cloak class="mt-4 text-sm text-ink-muted">Solo focus is on</p>
+                        <a href="#topic" class="app-secondary-button mt-4 inline-flex min-h-11 items-center justify-center px-4 text-sm font-medium">Choose a topic</a>
                     </section>
                 </div>
             </div>
@@ -522,7 +508,6 @@
                     @if ($liveSessions->isEmpty())
                         <div class="mt-4 border-t border-white/10 pt-4">
                             <p class="text-sm text-ink-subtle">No live quizzes are open for your account right now.</p>
-                            <p class="mt-1 text-xs text-ink-faint">Scheduled start times and countdowns are not published here yet.</p>
                         </div>
                     @else
                         <ul class="mt-3 divide-y divide-white/10">

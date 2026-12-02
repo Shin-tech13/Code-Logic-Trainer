@@ -177,7 +177,10 @@ it('shows only the signed-in student progress data and handles the empty state',
         ->assertSee('Complete a quiz or run a coding challenge')
         ->assertSee('Just getting started')
         ->assertDontSee('Needs More Improvement')
-        ->assertDontSee('0-day streak');
+        ->assertDontSee('0-day streak')
+        ->assertSee('Each 200 NODE marks a new practice level')
+        ->assertDontSee('Level unlocks are not configured yet')
+        ->assertDontSee('Practice milestones only; no access is locked');
 
     $this->actingAs($student)
         ->get(route('professor.analytics.show', $quiz))

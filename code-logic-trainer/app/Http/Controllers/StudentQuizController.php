@@ -640,6 +640,16 @@ class StudentQuizController extends Controller
                 'message' => 'Validation failed.',
                 'errors' => $e->errors(),
             ], 422);
+        } catch (QuizProviderConfigurationException $e) {
+            Log::channel('stderr')->warning('Student quiz generation provider is not configured.', [
+                'provider' => $e->providerName,
+                'request_id' => $requestId,
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Quiz generation is currently unavailable. Please try again later or contact your instructor.',
+            ], 503);
         } catch (Throwable $e) {
             Log::channel('stderr')->error('Student quiz generation failed.', [
                 'exception_class' => $e::class,

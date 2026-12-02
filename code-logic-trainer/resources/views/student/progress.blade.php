@@ -132,7 +132,7 @@
                                 <span>
                                     {{ $node['base_quizzes_to_next'] }} {{ \Illuminate\Support\Str::plural('quiz', $node['base_quizzes_to_next']) }} at the base reward to Level {{ $node['level'] + 1 }}
                                 </span>
-                                <span>Practice milestones only; no access is locked</span>
+                                <span>Each 200 NODE marks a new practice level</span>
                             </div>
                         </div>
 
