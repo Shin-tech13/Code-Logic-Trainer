@@ -244,8 +244,8 @@ class GeminiQuizService
     protected function ensureApiKey(): void
     {
         $settings = app(PlatformSettingsService::class);
-        if (! $settings->get('feature_cassie_enabled', true)
-            || ! $settings->get('ai_gemini_enabled', true)) {
+        if ($settings->get('feature_cassie_enabled') === false
+            || $settings->get('ai_gemini_enabled') === false) {
             throw new QuizProviderConfigurationException('gemini');
         }
 

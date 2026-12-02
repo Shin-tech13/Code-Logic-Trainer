@@ -27,9 +27,9 @@ class PlatformSettingsService
             'registration_open' => true,
             'student_email_domains' => [],
             'professor_email_domains' => [],
-            'feature_cassie_enabled' => true,
-            'ai_gemini_enabled' => true,
-            'ai_groq_enabled' => true,
+            'feature_cassie_enabled' => config('ai.features.cassie_enabled', true),
+            'ai_gemini_enabled' => config('ai.features.gemini_enabled', true),
+            'ai_groq_enabled' => config('ai.features.groq_enabled', true),
         ];
     }
 

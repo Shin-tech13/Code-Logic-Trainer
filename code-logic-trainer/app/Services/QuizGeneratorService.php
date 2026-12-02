@@ -21,8 +21,9 @@ class QuizGeneratorService
 
     public function __construct()
     {
-        $this->apiKey = config('services.groq.api_key') ?: env('GROQ_API_KEY');
-        $this->model = config('services.groq.model') ?: env('GROQ_MODEL', 'openai/gpt-oss-120b');
+        $this->apiKey = config('services.groq.api_key');
+        $this->model = config('services.groq.model', 'openai/gpt-oss-120b');
+        $this->apiUrl = config('services.groq.api_url', $this->apiUrl);
     }
 
     /** @return array<int, array{question_text: string, options: array<int,string>, question_type: string, correct_answer: string, accepted_answers: array<int,string>, explanation: string, needs_review: bool}> */
@@ -250,8 +251,8 @@ PROMPT;
     {
         $settings = app(PlatformSettingsService::class);
 
-        if ($settings->get('feature_cassie_enabled', true) === false
-            || $settings->get('ai_groq_enabled', true) === false) {
+        if ($settings->get('feature_cassie_enabled') === false
+            || $settings->get('ai_groq_enabled') === false) {
             throw new QuizProviderConfigurationException('groq');
         }
     }

@@ -110,8 +110,8 @@ class SystemHealthCheckService
     private function aiProvider(string $provider): array
     {
         $settings = app(PlatformSettingsService::class);
-        $enabled = $settings->get('feature_cassie_enabled', true)
-            && $settings->get('ai_'.$provider.'_enabled', true);
+        $enabled = $settings->get('feature_cassie_enabled')
+            && $settings->get('ai_'.$provider.'_enabled');
         $configured = filled(config('services.'.$provider.'.api_key'));
         try {
             $failure = $this->providerHealth->recentFailure($provider);
