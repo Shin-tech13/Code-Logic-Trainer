@@ -181,10 +181,18 @@
                                 </h2>
                                 <p class="mt-1 text-sm leading-6 text-ink-subtle">Choose a target on the board or use a
                                     button. A miss earns 0 NODE.</p>
-                                <div data-self-study-dart-board role="img"
+                                <div data-self-study-dart-board data-dartboard-stage role="img"
                                     aria-label="Dartboard. Choose a position with touch or a pointer, or select a target button below."
                                     class="mx-auto mt-3 w-full max-w-56 cursor-crosshair">
                                     <x-dartboard />
+                                    <div class="student-dart-overlay" aria-hidden="true">
+                                        <svg class="student-dart-projectile" viewBox="0 0 40 14" fill="none">
+                                            <path d="M37 7 28 2 30 6H7v2h23l-2 4 9-5Z" fill="currentColor" />
+                                            <path d="M7 6 2 2l2 5-2 5 5-4" fill="#c4b5fd" />
+                                        </svg>
+                                        <span class="student-dart-impact"></span>
+                                        <span class="student-dart-score-pop"></span>
+                                    </div>
                                 </div>
                                 <div class="mt-3 flex flex-wrap justify-center gap-2">
                                     <button type="button" data-self-study-fallback="bullseye"
@@ -227,10 +235,18 @@
                     </p>
                     <p class="mt-2 text-sm text-ink-subtle">Bullseye earns 50 NODE, inner ring 25, outer ring 10, and a
                         miss 0.</p>
-                    <div id="multiplier-dart-board" role="img"
+                    <div id="multiplier-dart-board" data-dartboard-stage role="img"
                         aria-label="Dartboard. Choose a position with touch or a pointer, or select a target button below."
                         class="mx-auto mt-4 w-full max-w-64 cursor-crosshair">
                         <x-dartboard />
+                        <div class="student-dart-overlay" aria-hidden="true">
+                            <svg class="student-dart-projectile" viewBox="0 0 40 14" fill="none">
+                                <path d="M37 7 28 2 30 6H7v2h23l-2 4 9-5Z" fill="currentColor" />
+                                <path d="M7 6 2 2l2 5-2 5 5-4" fill="#c4b5fd" />
+                            </svg>
+                            <span class="student-dart-impact"></span>
+                            <span class="student-dart-score-pop"></span>
+                        </div>
                     </div>
                     <div class="mt-4 flex flex-wrap justify-center gap-2">
                         <button type="button" data-multiplier-fallback="bullseye"
@@ -336,6 +352,75 @@
                 if (distance <= 0.18) return 25;
                 if (distance <= 0.34) return 10;
                 return 0;
+            }
+
+            function animateDartThrow(container, point) {
+                const stage = container?.querySelector('[data-dartboard-stage]');
+                const projectile = stage?.querySelector('.student-dart-projectile');
+                const impact = stage?.querySelector('.student-dart-impact');
+                if (!stage || !projectile || !impact) return null;
+
+                const bounds = stage.getBoundingClientRect();
+                if (!bounds.width || !bounds.height) return null;
+                const startX = bounds.width * 0.12 - 20;
+                const startY = bounds.height * 0.88 - 7;
+                const targetX = bounds.width * Math.max(0, Math.min(1, point.x)) - 20;
+                const targetY = bounds.height * Math.max(0, Math.min(1, point.y)) - 7;
+                const apexX = (startX + targetX) / 2;
+                const apexY = (startY + targetY) / 2 - Math.min(64, bounds.height * 0.25);
+                const token = `${Date.now()}-${Math.random()}`;
+                const startedAt = performance.now();
+
+                stage.dataset.throwToken = token;
+                stage.dataset.throwStartedAt = String(startedAt);
+                projectile.style.setProperty('--dart-start-x', `${startX}px`);
+                projectile.style.setProperty('--dart-start-y', `${startY}px`);
+                projectile.style.setProperty('--dart-apex-x', `${apexX}px`);
+                projectile.style.setProperty('--dart-apex-y', `${apexY}px`);
+                projectile.style.setProperty('--dart-target-x', `${targetX}px`);
+                projectile.style.setProperty('--dart-target-y', `${targetY}px`);
+                impact.style.setProperty('--dart-target-x', `${targetX + 20}px`);
+                impact.style.setProperty('--dart-target-y', `${targetY + 7}px`);
+
+                projectile.classList.remove('is-throwing');
+                impact.classList.remove('is-impacting');
+                void projectile.offsetWidth;
+                projectile.classList.add('is-throwing');
+                impact.classList.add('is-impacting');
+
+                setTimeout(() => {
+                    if (stage.dataset.throwToken === token) projectile.classList.remove('is-throwing');
+                }, 780);
+                setTimeout(() => {
+                    if (stage.dataset.throwToken === token) impact.classList.remove('is-impacting');
+                }, 1050);
+
+                return { stage, token, startedAt };
+            }
+
+            function showDartScore(point, value, isPotential, flight) {
+                if (!flight) return;
+                const stage = flight.stage;
+                const scorePop = stage.querySelector('.student-dart-score-pop');
+                if (!scorePop) return;
+                const bounds = stage.getBoundingClientRect();
+                const targetX = bounds.width * Math.max(0, Math.min(1, point.x));
+                const targetY = bounds.height * Math.max(0, Math.min(1, point.y));
+                scorePop.style.setProperty('--dart-score-x', `${targetX}px`);
+                scorePop.style.setProperty('--dart-score-y', `${targetY}px`);
+                const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ?
+                    0 : Math.max(0, 460 - (performance.now() - flight.startedAt));
+
+                setTimeout(() => {
+                    if (stage.dataset.throwToken !== flight.token) return;
+                    scorePop.textContent = `${isPotential ? 'Potential ' : ''}+${Number(value) || 0} NODE`;
+                    scorePop.classList.remove('is-visible');
+                    void scorePop.offsetWidth;
+                    scorePop.classList.add('is-visible');
+                    setTimeout(() => {
+                        if (stage.dataset.throwToken === flight.token) scorePop.classList.remove('is-visible');
+                    }, 1100);
+                }, delay);
             }
 
             function renderTimer() {
@@ -446,7 +531,10 @@
             function recordMultiplierThrow(point) {
                 if (multiplierThrows.length >= multiplierDartsAvailable) return;
                 multiplierThrows.push(point);
-                renderNodeBonus(sessionNodeBonus + nodeValueAtPoint(point));
+                const nodeValue = nodeValueAtPoint(point);
+                const flight = animateDartThrow(multiplierPanel, point);
+                showDartScore(point, nodeValue, true, flight);
+                renderNodeBonus(sessionNodeBonus + nodeValue);
                 if (multiplierThrows.length >= multiplierDartsAvailable) {
                     document.getElementById('multiplier-round-progress').textContent =
                         'All darts thrown. Saving your results…';
@@ -822,6 +910,7 @@
                 const controls = panel.querySelectorAll('button');
                 if (panel.dataset.saving === 'true') return;
                 panel.dataset.saving = 'true';
+                const flight = animateDartThrow(panel, point);
                 dartThrows[questionId] = point;
                 error.classList.add('hidden');
                 status.classList.remove('hidden');
@@ -845,6 +934,7 @@
                     if (!response.ok || !data.success) throw new Error(data.message ||
                         'The NODE bonus could not be saved.');
 
+                    showDartScore(point, data.question_node_bonus, false, flight);
                     renderNodeBonus(data.session_node_bonus);
                     const feedbackNode = slide.querySelector('.feedback-node');
                     feedbackNode.querySelector('span').textContent = `NODE bonus: +${data.question_node_bonus}`;

@@ -48,6 +48,7 @@ test('a student can access their own quiz session', function () {
         ->assertSee('data-answer-letter="A"', false)
         ->assertSee('student-option-check', false)
         ->assertSee('student-option-cross', false)
+        ->assertSee('student-dart-projectile', false)
         ->assertDontSee('choose it again to lock it in')
         ->assertSee('<svg', false)
         ->assertDontSee('ambient-orb', false)
@@ -171,6 +172,10 @@ test('self-study dart throws are server-scored once and kept separate from corre
         ->assertOk()
         ->assertSee('Correct-answer Points:')
         ->assertSee('+1')
+        ->assertSee('aria-label="Quiz score: 100 percent"', false)
+        ->assertSee('student-results-confetti', false)
+        ->assertSee('Balance')
+        ->assertSee('Streak')
         ->assertSee('NODE bonus: +50');
 });
 
@@ -268,6 +273,8 @@ test('timed-out student quiz answers are incorrect and shown in review', functio
     $this->get(route('student.results', $session))
         ->assertOk()
         ->assertSee('Time expired')
+        ->assertSee('student-score-ring--starting', false)
+        ->assertDontSee('student-results-confetti', false)
         ->assertSee('Correct answer:')
         ->assertSee('Secret explanation');
 });
