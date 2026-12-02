@@ -1,8 +1,8 @@
 <x-app-layout>
-    <div class="min-h-[calc(100dvh-4rem)] bg-ink-900 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
+    <div class="student-play-page min-h-[calc(100dvh-4rem)] px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
         <main class="mx-auto max-w-3xl space-y-5">
             <section
-                class="rounded-[var(--radius-panel)] border border-white/10 bg-ink-850 p-4 sm:p-7"
+                class="student-quiz-panel p-4 sm:p-7"
                 id="quiz-box">
                 <div
                     class="mb-5 flex flex-col gap-3 border-b border-white/10 pb-4 sm:flex-row sm:items-center sm:justify-between">
@@ -15,9 +15,16 @@
                         <span class="text-sm font-medium tabular-nums text-ink-muted" id="question-counter">Question 1 of
                             {{ count($session->questions) }}</span>
                         @if ($timerEnabled)
-                            <span id="question-timer" role="timer" aria-label="Time remaining for this question"
-                                aria-live="off"
-                                class="font-mono text-lg font-semibold tabular-nums text-accent-100">{{ sprintf('%02d:%02d', intdiv($secondsPerQuestion, 60), $secondsPerQuestion % 60) }}</span>
+                            <span class="student-timer-wrap">
+                                <svg class="student-timer-ring" viewBox="0 0 40 40" aria-hidden="true">
+                                    <circle class="student-timer-ring-track" cx="20" cy="20" r="17"></circle>
+                                    <circle id="question-timer-ring" class="student-timer-ring-progress" cx="20"
+                                        cy="20" r="17"></circle>
+                                </svg>
+                                <span id="question-timer" role="timer" aria-label="Time remaining for this question"
+                                    aria-live="off"
+                                    class="font-mono text-lg font-semibold tabular-nums">{{ sprintf('%02d:%02d', intdiv($secondsPerQuestion, 60), $secondsPerQuestion % 60) }}</span>
+                            </span>
                         @else
                             <span class="text-sm text-ink-subtle">No time limit</span>
                         @endif
@@ -26,13 +33,22 @@
                 <div class="mb-5" aria-label="Quiz progress">
                     <div class="mb-2 flex items-center justify-between text-xs text-ink-subtle">
                         <span>Progress</span>
-                        <span id="progress-text" class="tabular-nums">0%</span>
+                        <div class="flex items-center gap-3">
+                            <span id="quiz-combo" class="hidden font-semibold text-amber-100" role="status"
+                                aria-live="polite"></span>
+                            <span id="quiz-milestone" class="hidden font-semibold text-accent-100" role="status"
+                                aria-live="polite">Halfway there</span>
+                            <span id="progress-text" class="tabular-nums">0%</span>
+                        </div>
                     </div>
                     <div id="progress-track" role="progressbar" aria-label="Quiz progress" aria-valuemin="0"
                         aria-valuemax="100" aria-valuenow="0" aria-valuetext="0 percent complete"
-                        class="h-2 w-full overflow-hidden rounded-full bg-ink-700">
-                        <div id="progress-bar"
-                            class="h-full w-0 rounded-full bg-accent-400">
+                        class="student-segment-track">
+                        <div id="progress-bar" class="student-segment-list"
+                            style="--segment-count: {{ count($session->questions) }}">
+                            @foreach ($session->questions as $segmentIndex => $progressQuestion)
+                                <span class="student-segment" data-progress-index="{{ $segmentIndex }}"></span>
+                            @endforeach
                         </div>
                     </div>
                 </div>
@@ -46,11 +62,11 @@
                         </p>
                     </div>
                     <div>
-                        <p class="inline-flex items-center gap-1.5 text-xs font-semibold text-accent-200">
+                        <p class="student-node-label inline-flex items-center gap-1.5 text-xs font-semibold text-accent-200">
                             <x-node-icon class="size-4" />
                             {{ $session->dart_mode === 'multiplier_round' ? 'Potential NODE bonus this quiz' : 'NODE bonus this quiz' }}
                         </p>
-                        <p id="session-node-bonus" class="mt-1 text-lg font-semibold tabular-nums text-accent-100"
+                        <p id="session-node-bonus" class="student-node-value mt-1 text-lg font-semibold tabular-nums text-accent-100"
                             aria-live="polite">{{ $session->node_bonus }}</p>
                     </div>
                 </div>
@@ -71,24 +87,37 @@
                         data-question-id="{{ $question->id }}"
                         data-question-type="{{ $question->question_type ?? 'multiple_choice' }}">
                         <pre id="question-prompt-{{ $question->id }}"
-                            class="mb-5 overflow-x-auto whitespace-pre-wrap rounded-[var(--radius-control)] border border-white/10 bg-ink-950/70 p-4 font-mono text-sm leading-6 text-ink-soft">{{ $question->question_text }}</pre>
+                            class="student-question-prompt mb-5 overflow-x-auto whitespace-pre-wrap p-4 font-mono text-sm leading-6 text-ink-soft">{{ $question->question_text }}</pre>
 
                         @if (($question->question_type ?? 'multiple_choice') === 'multiple_choice')
-                            <p class="answer-selection-hint mb-3 min-h-5 text-sm leading-5 text-ink-subtle"
-                                aria-live="polite">Choose an answer, then choose it again to lock it in.</p>
+                            <p class="answer-selection-hint sr-only" aria-live="polite">Choose an answer, then lock it in.
+                            </p>
                             <div class="mb-4 grid grid-cols-1 gap-2" role="group"
                                 aria-labelledby="question-prompt-{{ $question->id }}">
                                 @foreach ($question->options ?? [] as $optionIndex => $option)
                                     <button type="button" aria-pressed="false"
-                                        class="option-btn app-secondary-button min-h-12 w-full px-4 py-3 text-left text-sm font-medium text-ink-soft"
-                                        data-option="{{ $option }}">
-                                        @if ($session->dart_mode === 'answer_selector')
-                                            <span
-                                                class="mr-2 font-mono text-xs text-accent-200">{{ chr(65 + $optionIndex) }}</span>
-                                        @endif
-                                        {{ $option }}
+                                        class="option-btn student-answer-option min-h-12 w-full px-4 py-3 text-left text-sm font-semibold text-ink-soft"
+                                        data-option="{{ $option }}" data-answer-letter="{{ chr(65 + $optionIndex) }}">
+                                        <span class="student-answer-letter" aria-hidden="true">{{ chr(65 + $optionIndex) }}</span>
+                                        <span>{{ preg_replace('/^[A-D][.)]\s*/i', '', $option) }}</span>
+                                        <span class="student-answer-result-icon hidden" aria-hidden="true">
+                                            <svg class="student-option-check hidden" viewBox="0 0 24 24" fill="none">
+                                                <path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="2.5"
+                                                    stroke-linecap="round" stroke-linejoin="round" />
+                                            </svg>
+                                            <svg class="student-option-cross hidden" viewBox="0 0 24 24" fill="none">
+                                                <path d="m7 7 10 10M17 7 7 17" stroke="currentColor" stroke-width="2.5"
+                                                    stroke-linecap="round" />
+                                            </svg>
+                                        </span>
                                     </button>
                                 @endforeach
+                            </div>
+                            <div class="answer-lock-row hidden">
+                                <button type="button" class="lock-answer student-primary-button min-h-11 w-full">
+                                    <span>Lock in</span>
+                                    <kbd>Enter</kbd>
+                                </button>
                             </div>
                         @else
                             <div class="mb-4 space-y-3">
@@ -96,33 +125,54 @@
                                 <input id="answer-{{ $question->id }}" type="text" maxlength="1000"
                                     class="auth-input fill-answer" placeholder="Type your answer" autocomplete="off">
                                 <button type="button"
-                                    class="auth-primary-button submit-fill-answer inline-flex min-h-11 items-center justify-center px-5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300">Check
+                                    class="student-primary-button submit-fill-answer min-h-11 px-5">Check
                                     answer</button>
                             </div>
                         @endif
 
-                        <p class="answer-checking mb-3 hidden text-sm text-ink-subtle" role="status"
-                            aria-live="polite">Checking your answer…</p>
-                        <div class="answer-feedback hidden border-t border-white/10 pt-4" role="status"
-                            aria-live="polite">
-                            <p class="feedback-status font-bold text-ink-text"></p>
-                            <p class="feedback-points mt-2 hidden text-sm font-semibold text-emerald-100"></p>
-                            <p
-                                class="feedback-node mt-1 hidden inline-flex items-center gap-1.5 text-sm font-semibold text-accent-200">
-                                <x-node-icon class="size-4" />
-                                <span></span>
-                            </p>
-                            <p class="feedback-correct-answer mt-2 hidden text-emerald-100">
-                                <span class="font-semibold">Correct answer:</span>
-                                <span class="feedback-correct-answer-text"></span>
-                            </p>
-                            <p class="feedback-explanation mt-2 hidden leading-6 text-ink-soft">
-                                <span class="font-semibold">Explanation:</span>
-                                <span class="feedback-explanation-text"></span>
-                            </p>
-                            <button type="button"
-                                class="continue-question auth-primary-button mt-4 hidden min-h-11 px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300">Next
-                                question</button>
+                        <p class="answer-checking hidden" role="status" aria-live="polite">
+                            <span class="sr-only">Checking your answer</span>
+                            <span class="student-thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                            <span aria-hidden="true">One moment</span>
+                        </p>
+                        <div class="answer-feedback hidden" role="status" aria-live="polite">
+                            <div class="student-feedback-sheet">
+                                <div class="student-feedback-heading">
+                                    <span class="feedback-status-icon" aria-hidden="true">
+                                        <svg class="feedback-correct-icon hidden" viewBox="0 0 24 24" fill="none">
+                                            <path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="2.5"
+                                                stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
+                                        <svg class="feedback-wrong-icon hidden" viewBox="0 0 24 24" fill="none">
+                                            <path d="m7 7 10 10M17 7 7 17" stroke="currentColor" stroke-width="2.5"
+                                                stroke-linecap="round" />
+                                        </svg>
+                                    </span>
+                                    <p class="feedback-status font-bold"></p>
+                                </div>
+                                <p class="feedback-points hidden"></p>
+                                <p
+                                    class="feedback-node hidden inline-flex items-center gap-1.5 text-sm font-semibold text-accent-200">
+                                    <x-node-icon class="size-4" />
+                                    <span></span>
+                                </p>
+                                <p class="feedback-correct-answer hidden">
+                                    <span class="font-semibold">Correct answer:</span>
+                                    <span class="feedback-correct-answer-text"></span>
+                                </p>
+                                <p class="feedback-explanation hidden leading-6 text-ink-soft">
+                                    <span class="font-semibold">Explanation:</span>
+                                    <span class="feedback-explanation-text"></span>
+                                </p>
+                                <button type="button"
+                                    class="continue-question student-primary-button mt-4 hidden min-h-12 w-full">
+                                    <span class="continue-question-label">Next question</span>
+                                    <kbd>Enter</kbd>
+                                </button>
+                                <div class="feedback-celebration" aria-hidden="true">
+                                    <span></span><span></span><span></span><span></span><span></span><span></span>
+                                </div>
+                            </div>
                         </div>
                         @if ($session->dart_mode === 'bonus_throw')
                             <div class="self-study-dart-panel mt-5 hidden border-t border-white/10 pt-5"
@@ -171,9 +221,9 @@
                     <h2 id="multiplier-round-heading" class="text-xl font-semibold tracking-normal text-ink-text">
                         Bonus dart round</h2>
                     <p id="multiplier-round-progress" class="mt-2 text-sm leading-6 text-ink-subtle"></p>
-                    <p class="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-accent-200">
+                    <p class="student-node-label mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-accent-200">
                         <x-node-icon class="size-4" />
-                        Potential NODE: <span id="multiplier-node-bonus">{{ $session->node_bonus }}</span>
+                        Potential NODE: <span id="multiplier-node-bonus" class="student-node-value">{{ $session->node_bonus }}</span>
                     </p>
                     <p class="mt-2 text-sm text-ink-subtle">Bullseye earns 50 NODE, inner ring 25, outer ring 10, and a
                         miss 0.</p>
@@ -227,6 +277,10 @@
             const progressText = document.getElementById('progress-text');
             const counter = document.getElementById('question-counter');
             const timer = document.getElementById('question-timer');
+            const timerWrap = document.querySelector('.student-timer-wrap');
+            const timerRing = document.getElementById('question-timer-ring');
+            const comboIndicator = document.getElementById('quiz-combo');
+            const milestoneIndicator = document.getElementById('quiz-milestone');
             const questionTimeLimit = @json($secondsPerQuestion);
             const timerEnabled = @json($timerEnabled);
             const timeoutAnswer = @json(\App\Http\Controllers\StudentQuizController::TIMEOUT_ANSWER);
@@ -238,13 +292,35 @@
             let timerInterval = null;
             let remainingSeconds = questionTimeLimit;
             let questionStartedAt = Date.now();
+            let consecutiveCorrect = 0;
 
             function updateProgress() {
                 const percentage = Math.round((currentIndex / totalQuestions) * 100);
-                progressBar.style.width = percentage + '%';
+                progressBar.querySelectorAll('.student-segment').forEach((segment, index) => {
+                    segment.classList.toggle('is-complete', index < currentIndex);
+                    segment.classList.toggle('is-current', index === currentIndex && currentIndex < totalQuestions);
+                });
                 progressText.textContent = percentage + '%';
                 progressTrack.setAttribute('aria-valuenow', String(percentage));
                 progressTrack.setAttribute('aria-valuetext', `${percentage} percent complete`);
+            }
+
+            function animateCorrectPoints(total) {
+                const pointsElement = document.getElementById('session-correct-points');
+                const startValue = Number(pointsElement.textContent) || 0;
+                const endValue = Number(total) || 0;
+                if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                    pointsElement.textContent = String(endValue);
+                    return;
+                }
+
+                const startTime = performance.now();
+                function updateCount(now) {
+                    const progress = Math.min((now - startTime) / 320, 1);
+                    pointsElement.textContent = String(Math.round(startValue + (endValue - startValue) * progress));
+                    if (progress < 1) window.requestAnimationFrame(updateCount);
+                }
+                window.requestAnimationFrame(updateCount);
             }
 
             function renderNodeBonus(value) {
@@ -267,8 +343,10 @@
                 const minutes = Math.floor(remainingSeconds / 60);
                 const seconds = remainingSeconds % 60;
                 timer.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-                timer.classList.toggle('text-rose-100', remainingSeconds <= 3);
-                timer.classList.toggle('text-accent-100', remainingSeconds > 3);
+                timerWrap?.classList.toggle('is-low', remainingSeconds <= 5);
+                const circumference = 2 * Math.PI * 17;
+                const fractionRemaining = questionTimeLimit > 0 ? remainingSeconds / questionTimeLimit : 1;
+                if (timerRing) timerRing.style.strokeDashoffset = String(circumference * (1 - fractionRemaining));
                 timer.setAttribute('aria-label', `${remainingSeconds} seconds remaining for this question`);
             }
 
@@ -448,21 +526,43 @@
                 ));
             }
 
-            function advanceQuestion(slide) {
+            async function advanceQuestion(slide) {
+                slide.classList.add('is-leaving');
+                const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                await new Promise(resolve => setTimeout(resolve, reducedMotion ? 1 : 220));
                 slide.classList.add('hidden');
+                slide.classList.remove('is-leaving', 'is-checking', 'student-dart-active');
                 currentIndex++;
                 if (currentIndex < totalQuestions) {
-                    slides[currentIndex].classList.remove('hidden');
+                    const nextSlide = slides[currentIndex];
+                    nextSlide.classList.remove('hidden');
+                    nextSlide.classList.add('is-entering');
+                    window.requestAnimationFrame(() => setTimeout(() => nextSlide.classList.remove('is-entering'),
+                        reducedMotion ? 1 : 260));
                     counter.textContent = `Question ${currentIndex + 1} of ${totalQuestions}`;
                     updateProgress();
+                    if (currentIndex === Math.ceil(totalQuestions / 2)) {
+                        milestoneIndicator.classList.remove('hidden');
+                        setTimeout(() => milestoneIndicator.classList.add('hidden'), 1800);
+                    }
                     startTimer();
-                    slides[currentIndex].querySelector('.option-btn, .fill-answer')?.focus();
+                    nextSlide.querySelector('.option-btn, .fill-answer')?.focus();
                 } else {
                     submitQuiz();
                 }
             }
 
-            function checkAnswer(slide, selectedAnswer, timedOut) {
+            function markAnswerOption(button, outcome) {
+                if (!button) return;
+                button.classList.add(outcome);
+                button.querySelector('.student-answer-result-icon').classList.remove('hidden');
+                button.querySelector(outcome === 'is-correct' ? '.student-option-check' : '.student-option-cross')
+                    .classList.remove('hidden');
+            }
+
+            async function checkAnswer(slide, selectedAnswer, timedOut) {
+                if (slide.dataset.checking === 'true' || slide.dataset.answered === 'true') return;
+
                 const buttons = Array.from(slide.querySelectorAll('.option-btn'));
                 const fillInput = slide.querySelector('.fill-answer');
                 const fillSubmit = slide.querySelector('.submit-fill-answer');
@@ -470,109 +570,144 @@
                 const feedbackError = slide.querySelector('.answer-feedback-error');
                 const checking = slide.querySelector('.answer-checking');
                 const retryButton = slide.querySelector('.retry-answer');
+                const lockRow = slide.querySelector('.answer-lock-row');
+                const lockButton = slide.querySelector('.lock-answer');
 
+                slide.dataset.checking = 'true';
                 buttons.forEach(button => button.disabled = true);
                 if (fillInput) fillInput.disabled = true;
                 if (fillSubmit) fillSubmit.disabled = true;
                 if (retryButton) retryButton.disabled = true;
+                if (lockButton) lockButton.disabled = true;
                 checking.classList.remove('hidden');
+                slide.classList.add('is-checking');
                 slide.setAttribute('aria-busy', 'true');
                 responseTimes[slide.dataset.questionId] = Math.max(0, Date.now() - questionStartedAt);
                 feedbackError.classList.add('hidden');
 
-                fetch("{{ route('student.quiz.answer', $session->id) }}", {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                    },
-                    body: JSON.stringify({
-                        question_id: slide.dataset.questionId,
-                        answer: selectedAnswer,
-                        timed_out: timedOut
-                    })
-                }).then(async response => {
+                const minimumFeedbackTime = new Promise(resolve => setTimeout(resolve, 420));
+                try {
+                    const responsePromise = fetch("{{ route('student.quiz.answer', $session->id) }}", {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                        },
+                        body: JSON.stringify({
+                            question_id: slide.dataset.questionId,
+                            answer: selectedAnswer,
+                            timed_out: timedOut
+                        })
+                    });
+                    const [response] = await Promise.all([responsePromise, minimumFeedbackTime]);
                     const data = await response.json();
                     if (!response.ok || !data.success) throw new Error(data.message ||
                         'Could not check this answer.');
 
                     checking.classList.add('hidden');
+                    slide.classList.remove('is-checking');
                     slide.removeAttribute('aria-busy');
-                    feedback.classList.remove('hidden', 'border-emerald-300/25',
-                        'bg-emerald-300/[0.05]', 'border-rose-300/25', 'bg-rose-300/[0.05]');
+                    slide.dataset.checking = 'false';
+                    slide.dataset.answered = 'true';
+                    lockRow?.classList.add('hidden');
+                    feedback.classList.remove('hidden', 'is-open', 'is-correct', 'is-wrong');
                     const feedbackStatus = feedback.querySelector('.feedback-status');
                     const feedbackCorrectAnswer = feedback.querySelector('.feedback-correct-answer');
                     const feedbackExplanation = feedback.querySelector('.feedback-explanation');
                     const feedbackPoints = feedback.querySelector('.feedback-points');
                     const feedbackNode = feedback.querySelector('.feedback-node');
+                    const correctIcon = feedback.querySelector('.feedback-correct-icon');
+                    const wrongIcon = feedback.querySelector('.feedback-wrong-icon');
                     const correctPoints = data.correct_answer_points ?? Number(data.is_correct);
 
                     correctPointsByQuestion[slide.dataset.questionId] = correctPoints;
-                    document.getElementById('session-correct-points').textContent =
-                        String(Object.values(correctPointsByQuestion).reduce((sum, points) => sum +
-                            Number(points), 0));
-                    feedbackPoints.textContent = `Correct-answer Points: +${correctPoints}`;
-                    feedbackPoints.classList.remove('hidden');
+                    animateCorrectPoints(Object.values(correctPointsByQuestion).reduce((sum, points) => sum +
+                        Number(points), 0));
                     if (data.session_node_bonus !== undefined) renderNodeBonus(data.session_node_bonus);
                     if (dartMode === 'answer_selector') {
                         feedbackNode.querySelector('span').textContent =
                             `NODE bonus: +${data.node_bonus ?? 0}`;
                         feedbackNode.classList.remove('hidden');
                     }
+                    feedbackExplanation.querySelector('.feedback-explanation-text').textContent =
+                        data.explanation || 'No explanation was provided.';
+                    feedbackExplanation.classList.remove('hidden');
+                    feedbackPoints.textContent = correctPoints > 0 ?
+                        `+${correctPoints} correct-answer point${correctPoints === 1 ? '' : 's'}` :
+                        'No correct-answer points this time';
+                    feedbackPoints.classList.remove('hidden');
+                    feedbackPoints.classList.toggle('student-float-points', Boolean(data.is_correct));
 
                     if (data.is_correct) {
-                        feedback.classList.add('border-emerald-300/25', 'bg-emerald-300/[0.05]');
+                        feedback.classList.add('is-correct');
                         feedbackStatus.className = 'feedback-status font-bold text-emerald-100';
-                        feedbackStatus.textContent = 'Correct!';
+                        feedbackStatus.textContent = 'Correct';
+                        correctIcon.classList.remove('hidden');
+                        consecutiveCorrect++;
                         if (selectedAnswer !== null && buttons.length) {
-                            buttons.find(button => button.dataset.option === selectedAnswer)?.classList
-                                .add('border-emerald-300/40', 'bg-emerald-300/10');
+                            const correctOption = buttons.find(button => button.dataset.option === selectedAnswer);
+                            markAnswerOption(correctOption, 'is-correct');
+                        }
+                        if (consecutiveCorrect >= 2) {
+                            comboIndicator.textContent = `${consecutiveCorrect} correct in a row`;
+                            comboIndicator.classList.remove('hidden');
                         }
                     } else {
-                        feedback.classList.add('border-rose-300/25', 'bg-rose-300/[0.05]');
+                        feedback.classList.add('is-wrong');
                         feedbackStatus.className = 'feedback-status font-bold text-rose-100';
                         feedbackStatus.textContent = timedOut ?
-                            'Time expired. Your answer is incorrect.' : 'Incorrect.';
+                            'Time is up. Here’s the correct answer.' : 'Almost. Here’s why.';
+                        wrongIcon.classList.remove('hidden');
+                        consecutiveCorrect = 0;
+                        comboIndicator.classList.add('hidden');
                         feedbackCorrectAnswer.querySelector('.feedback-correct-answer-text')
                             .textContent = data.correct_answer;
                         feedbackCorrectAnswer.classList.remove('hidden');
-                        feedbackExplanation.querySelector('.feedback-explanation-text').textContent =
-                            data.explanation || 'No explanation was provided.';
-                        feedbackExplanation.classList.remove('hidden');
-                        if (selectedAnswer !== null && buttons.length) {
-                            buttons.find(button => button.dataset.option === selectedAnswer)?.classList
-                                .add('border-rose-300/40', 'bg-rose-300/10');
-                            buttons.find(button => button.dataset.option.trim() === String(data
-                                .correct_answer).trim())?.classList.add('border-emerald-300/40',
-                                'bg-emerald-300/10');
+                        if (buttons.length) {
+                            const selectedOption = buttons.find(button => button.dataset.option === selectedAnswer);
+                            const correctOption = buttons.find(button => button.dataset.option.trim() === String(data
+                                .correct_answer).trim());
+                            if (selectedAnswer !== null) markAnswerOption(selectedOption, 'is-wrong');
+                            markAnswerOption(correctOption, 'is-correct');
                         }
                     }
 
                     const continueButton = feedback.querySelector('.continue-question');
-                    continueButton.textContent = currentIndex === totalQuestions - 1 ? 'Finish quiz' :
-                        'Next question';
+                    continueButton.querySelector('.continue-question-label').textContent =
+                        currentIndex === totalQuestions - 1 ? 'Finish quiz' : 'Next question';
                     continueButton.classList.remove('hidden');
+                    window.requestAnimationFrame(() => feedback.classList.add('is-open'));
+                    if (data.is_correct) {
+                        feedback.classList.add('is-celebrating');
+                        setTimeout(() => feedback.classList.remove('is-celebrating'), 520);
+                    }
                     if (data.is_correct && dartMode === 'bonus_throw') {
                         const dartPanel = slide.querySelector('.self-study-dart-panel');
+                        slide.classList.add('student-dart-active');
                         dartPanel?.classList.remove('hidden');
                         continueButton.classList.add('hidden');
                         dartPanel?.querySelector('[data-self-study-fallback]')?.focus();
                     } else {
                         continueButton.focus();
                     }
-                }).catch(() => {
+                } catch {
+                    await minimumFeedbackTime;
                     checking.classList.add('hidden');
+                    slide.classList.remove('is-checking');
                     slide.removeAttribute('aria-busy');
+                    slide.dataset.checking = 'false';
                     feedbackError.classList.remove('hidden');
                     buttons.forEach(button => button.disabled = false);
                     if (fillInput) fillInput.disabled = false;
                     if (fillSubmit) fillSubmit.disabled = false;
+                    if (lockButton) lockButton.disabled = false;
+                    if (lockRow && selectedAnswer !== null) lockRow.classList.remove('hidden');
                     if (retryButton) {
                         retryButton.disabled = false;
                         retryButton.focus();
                     }
-                });
+                }
             }
 
             slides.forEach(slide => {
@@ -581,26 +716,26 @@
                 const fillSubmit = slide.querySelector('.submit-fill-answer');
                 const retryButton = slide.querySelector('.retry-answer');
                 const continueButton = slide.querySelector('.continue-question');
+                const lockRow = slide.querySelector('.answer-lock-row');
+                const lockButton = slide.querySelector('.lock-answer');
 
                 buttons.forEach(button => button.addEventListener('click', function() {
-                    const answer = this.getAttribute('data-option');
-                    const decision = window.resolveQuizAnswerClick(slide.dataset
-                        .pendingAnswer ?? null, answer);
-                    if (decision.action === 'select') {
-                        slide.dataset.pendingAnswer = decision.pendingAnswer;
-                        buttons.forEach(optionButton => {
-                            const selected = optionButton === this;
-                            optionButton.setAttribute('aria-pressed', selected ?
-                                'true' : 'false');
-                            optionButton.classList.toggle('border-accent-300/45',
-                                selected);
-                            optionButton.classList.toggle('bg-accent-300/10', selected);
-                        });
-                        slide.querySelector('.answer-selection-hint').textContent =
-                            `Selected ${answer}. Select it again to lock it in, or choose another answer.`;
-                        return;
-                    }
+                    if (this.disabled) return;
+                    slide.dataset.pendingAnswer = this.dataset.option;
+                    buttons.forEach(optionButton => {
+                        const selected = optionButton === this;
+                        optionButton.setAttribute('aria-pressed', selected ? 'true' : 'false');
+                        optionButton.classList.toggle('is-selected', selected);
+                    });
+                    lockRow.classList.remove('hidden');
+                    slide.querySelector('.answer-selection-hint').textContent =
+                        'Answer selected. Activate Lock in to submit.';
+                    lockButton.focus();
+                }));
 
+                lockButton?.addEventListener('click', () => {
+                    if (slide.dataset.pendingAnswer === undefined) return;
+                    const answer = slide.dataset.pendingAnswer;
                     delete slide.dataset.pendingAnswer;
                     answers[slide.dataset.questionId] = answer;
                     stopTimer();
@@ -627,6 +762,55 @@
                     continueButton.disabled = true;
                     advanceQuestion(slide);
                 });
+            });
+
+            document.addEventListener('keydown', event => {
+                const slide = slides[currentIndex];
+                if (!slide || event.altKey || event.ctrlKey || event.metaKey) return;
+                const activeElement = document.activeElement;
+                if (activeElement?.matches('.fill-answer') && event.key === 'Enter') {
+                    const fillSubmit = slide.querySelector('.submit-fill-answer');
+                    if (activeElement.value.trim() && fillSubmit) {
+                        event.preventDefault();
+                        fillSubmit.click();
+                    }
+                    return;
+                }
+                if (activeElement?.matches('input, textarea, select, [contenteditable="true"]')) return;
+
+                const feedback = slide.querySelector('.answer-feedback');
+                const continueButton = feedback.querySelector('.continue-question');
+                const lockButton = slide.querySelector('.lock-answer');
+                const isInteractiveTarget = activeElement?.matches('button, a');
+                if (event.key === 'Enter' && !isInteractiveTarget) {
+                    if (!continueButton.classList.contains('hidden')) {
+                        event.preventDefault();
+                        continueButton.click();
+                    } else if (lockButton && !lockButton.classList.contains('hidden') && !lockButton.disabled) {
+                        event.preventDefault();
+                        lockButton.click();
+                    } else {
+                        const fillInput = slide.querySelector('.fill-answer');
+                        const fillSubmit = slide.querySelector('.submit-fill-answer');
+                        if (fillInput && fillInput.value.trim() && fillSubmit) {
+                            event.preventDefault();
+                            fillSubmit.click();
+                        }
+                    }
+                    return;
+                }
+
+                if (slide.dataset.checking === 'true' || !feedback.classList.contains('hidden')) return;
+                const answerNumber = Number.parseInt(event.key, 10);
+                const answerLetter = /^[a-d]$/i.test(event.key) ? event.key.toUpperCase() : null;
+                const option = Array.from(slide.querySelectorAll('.option-btn')).find((button, index) =>
+                    (answerLetter && button.dataset.answerLetter === answerLetter) ||
+                    (answerNumber > 0 && index === answerNumber - 1)
+                );
+                if (option && !option.disabled) {
+                    event.preventDefault();
+                    option.click();
+                }
             });
 
             async function storeAnswerDart(slide, point) {
