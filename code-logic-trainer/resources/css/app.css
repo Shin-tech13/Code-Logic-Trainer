@@ -52,6 +52,40 @@
     :root {
         color-scheme: dark;
         scrollbar-color: rgb(255 255 255 / 16%) transparent;
+
+        --student-ink-950: #111324;
+        --student-ink-900: #17192e;
+        --student-ink-850: #1d2039;
+        --student-ink-800: #252a48;
+        --student-ink-700: #343a5c;
+        --student-text: #f8f7ff;
+        --student-text-soft: #e1e1f1;
+        --student-text-muted: #c3c6de;
+        --student-text-subtle: #a4aac7;
+        --student-violet: #a78bfa;
+        --student-violet-strong: #8b5cf6;
+        --student-violet-deep: #6338b7;
+        --student-mint: #a7f3d0;
+        --student-coral: #ffb4a9;
+        --student-amber: #f6cf73;
+        --student-cyan: #7dd8e8;
+        --font-student-display: 'Nunito', ui-sans-serif, system-ui, sans-serif;
+        --student-radius-card: 1.125rem;
+        --student-radius-control: 0.875rem;
+        --student-radius-sheet: 1.5rem;
+        --student-shadow-panel: 0 18px 44px rgb(3 5 18 / 34%), 0 1px 0 rgb(255 255 255 / 4%);
+        --student-shadow-button: 0 4px 0 var(--student-violet-deep), 0 8px 18px rgb(10 6 30 / 24%);
+        --student-space-1: 0.25rem;
+        --student-space-2: 0.5rem;
+        --student-space-3: 0.75rem;
+        --student-space-4: 1rem;
+        --student-space-5: 1.5rem;
+        --student-space-6: 2rem;
+        --student-motion-fast: 140ms;
+        --student-motion-base: 220ms;
+        --student-motion-enter: 260ms;
+        --student-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+        --student-ease-in: cubic-bezier(0.4, 0, 1, 1);
     }
 
     body {
@@ -85,6 +119,41 @@
 
     [x-cloak] {
         display: none !important;
+    }
+
+    .student-play-page {
+        --color-ink-950: var(--student-ink-950);
+        --color-ink-900: var(--student-ink-900);
+        --color-ink-850: var(--student-ink-850);
+        --color-ink-800: var(--student-ink-800);
+        --color-ink-750: #2d3252;
+        --color-ink-700: var(--student-ink-700);
+        --color-ink-650: #424a70;
+        --color-ink-text: var(--student-text);
+        --color-ink-soft: var(--student-text-soft);
+        --color-ink-muted: var(--student-text-muted);
+        --color-ink-subtle: var(--student-text-subtle);
+        --color-ink-faint: #8f96b7;
+        --color-accent-100: var(--student-violet);
+        --color-accent-200: #c4b5fd;
+        --color-accent-300: #c4b5fd;
+        --color-accent-400: var(--student-violet-strong);
+        --color-accent-500: #7c3aed;
+        --color-accent-600: #6d28d9;
+        --color-accent-700: #5b21b6;
+        --color-accent-800: #4c1d95;
+        --color-reward-gold: var(--student-amber);
+        --radius-field: 0.625rem;
+        --radius-control: var(--student-radius-control);
+        --radius-panel: var(--student-radius-card);
+        --radius-modal: 1.375rem;
+        background-color: var(--student-ink-950);
+        color: var(--student-text);
+        font-family: var(--font-sans);
+    }
+
+    .student-play-page :is(h1, h2, h3, button, .student-display) {
+        font-family: var(--font-student-display);
     }
 
     :focus-visible {
