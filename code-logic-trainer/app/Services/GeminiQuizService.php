@@ -101,13 +101,24 @@ class GeminiQuizService
         ?int $count = null,
         string $format = 'multiple_choice',
     ): array {
-        $this->ensureApiKey();
-
         $questionLimit = $count !== null && $count > 0
             ? min($count, 150)
             : 150;
         $prompt = $this->promptBuilder->build($sourceText, $count, $format);
 
+        return $this->generateQuizFromPrompt($prompt, $format, $questionLimit);
+    }
+
+    /**
+     * @return array<int, array{question_text: string, options: array<int,string>, question_type: string, correct_answer: string, accepted_answers: array<int,string>, explanation: string, needs_review: bool}>
+     */
+    public function generateQuizFromPrompt(
+        string $prompt,
+        string $format,
+        int $count,
+        bool $exactCount = false,
+    ): array {
+        $this->ensureApiKey();
         $raw = $this->request('generateContent', [
             'systemInstruction' => [
                 'parts' => [[
@@ -128,7 +139,7 @@ class GeminiQuizService
             ],
         ]);
 
-        return $this->questionNormalizer->normalize($raw, $format, $questionLimit, 'gemini');
+        return $this->questionNormalizer->normalize($raw, $format, $count, 'gemini', $exactCount);
     }
 
     protected function request(string $action, array $payload): string
@@ -244,13 +255,24 @@ class GeminiQuizService
     protected function ensureApiKey(): void
     {
         $settings = app(PlatformSettingsService::class);
-        if ($settings->get('feature_cassie_enabled') === false
-            || $settings->get('ai_gemini_enabled') === false) {
-            throw new QuizProviderConfigurationException('gemini');
+        if ($settings->get('feature_cassie_enabled') === false) {
+            throw new QuizProviderConfigurationException(
+                'gemini',
+                'feature_disabled',
+                'feature_cassie_enabled',
+            );
+        }
+
+        if ($settings->get('ai_gemini_enabled') === false) {
+            throw new QuizProviderConfigurationException(
+                'gemini',
+                'provider_disabled',
+                'ai_gemini_enabled',
+            );
         }
 
         if (empty($this->apiKey)) {
-            throw new QuizProviderConfigurationException('gemini');
+            throw new QuizProviderConfigurationException('gemini', 'provider_key_missing', 'GEMINI_API_KEY');
         }
     }
 }

@@ -1,7 +1,17 @@
 <?php
 
+use App\Exceptions\GroqProviderException;
+use App\Exceptions\InvalidQuizOutputException;
 use App\Services\QuizGeneratorService;
 use Illuminate\Support\Facades\Http;
+
+beforeEach(function () {
+    config([
+        'ai.primary_provider' => 'groq',
+        'ai.fallback_provider' => 'gemini',
+        'services.gemini.api_key' => null,
+    ]);
+});
 
 test('student quiz generation sends the configured Groq model', function () {
     config([
@@ -59,7 +69,7 @@ test('student quiz generation accepts a fenced JSON object and validates the que
     Http::fake([
         'api.groq.com/openai/v1/chat/completions' => Http::response([
             'choices' => [[
-                'message' => ['content' => "```json\n" . json_encode(['questions' => $questions]) . "\n```"],
+                'message' => ['content' => "```json\n".json_encode(['questions' => $questions])."\n```"],
             ]],
         ]),
     ]);
@@ -88,7 +98,9 @@ test('student quiz generation rejects malformed JSON question data', function ()
     ]);
 
     expect(fn () => app(QuizGeneratorService::class)->generateStudentQuiz('PHP', 'arrays', 5))
-        ->toThrow(RuntimeException::class, 'malformed question');
+        ->toThrow(InvalidQuizOutputException::class);
+
+    expect(Http::recorded())->toHaveCount(2);
 });
 
 test('a rejected Groq model reports how to correct Render configuration', function () {
@@ -106,6 +118,11 @@ test('a rejected Groq model reports how to correct Render configuration', functi
         ], 404),
     ]);
 
-    expect(fn () => app(QuizGeneratorService::class)->generateStudentQuiz('PHP', 'arrays', 5))
-        ->toThrow(RuntimeException::class, 'Set GROQ_MODEL in Render');
+    try {
+        app(QuizGeneratorService::class)->generateStudentQuiz('PHP', 'arrays', 5);
+        $this->fail('Expected Groq to reject the unavailable model.');
+    } catch (GroqProviderException $exception) {
+        expect($exception->httpStatus)->toBe(404)
+            ->and($exception->providerErrorCode)->toBe('model_not_found');
+    }
 });

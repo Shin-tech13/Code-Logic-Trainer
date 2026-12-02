@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\GroqProviderException;
 use App\Exceptions\QuizProviderConfigurationException;
 use App\Models\PlatformSetting;
 use App\Models\QuizSession;
@@ -111,15 +112,22 @@ test('student topic quiz calls Groq with unseeded settings despite stale v2 disa
     Cache::put('platform-setting:v2:feature_cassie_enabled', false, now()->addHour());
     Cache::put('platform-setting:v2:ai_groq_enabled', false, now()->addHour());
     config([
+        'ai.primary_provider' => 'groq',
+        'ai.fallback_provider' => 'gemini',
+        'services.gemini.api_key' => null,
         'services.groq.api_key' => 'test-groq-key',
         'services.groq.model' => 'test-groq-model',
     ]);
-    $questions = array_fill(0, 10, [
-        'question_text' => 'Which value is correct?',
-        'options' => ['A', 'B', 'C', 'D'],
-        'correct_answer' => 'A',
-        'explanation' => 'A is correct.',
-    ]);
+    $questions = [];
+    for ($index = 1; $index <= 10; $index++) {
+        $questions[] = [
+            'question_text' => "Which value is correct for question {$index}?",
+            'options' => ['A. One', 'B. Two', 'C. Three', 'D. Four'],
+            'correct_answer' => 'A. One',
+            'explanation' => 'One is correct.',
+            'needs_review' => false,
+        ];
+    }
     Http::fake([
         'https://api.groq.com/openai/v1/chat/completions' => Http::response([
             'choices' => [[
@@ -174,4 +182,27 @@ test('student topic quiz returns a friendly service-unavailable response for pro
             'message',
             'Quiz generation is currently unavailable. Please try again later or contact your instructor.',
         );
+});
+
+test('student topic quiz reports provider outages as a safe service-unavailable response', function () {
+    $student = User::factory()->create([
+        'role' => User::ROLE_STUDENT,
+        'is_whitelisted' => true,
+    ]);
+
+    $this->mock(GeminiQuizService::class);
+    $this->mock(QuizGeneratorService::class, function ($mock) {
+        $mock->shouldReceive('generateStudentQuiz')
+            ->once()
+            ->andThrow(new GroqProviderException(503, 'service_unavailable'));
+    });
+
+    $this->actingAs($student)
+        ->postJson(route('student.quiz.generate'), [
+            'language' => 'PHP',
+            'topic' => 'Arrays',
+        ])
+        ->assertStatus(503)
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('message', 'Quiz generation is temporarily unavailable. Please try again later.');
 });

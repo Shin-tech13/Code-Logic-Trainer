@@ -210,7 +210,7 @@ test('professor generation logs only safe provider diagnostics to stderr', funct
             'quiz_format' => 'multiple_choice',
             'idempotency_key' => (string) Str::uuid(),
         ])
-        ->assertStatus(502)
+        ->assertStatus(503)
         ->assertJsonPath('message', 'Quiz generation is temporarily unavailable. Please try again later.');
 });
 

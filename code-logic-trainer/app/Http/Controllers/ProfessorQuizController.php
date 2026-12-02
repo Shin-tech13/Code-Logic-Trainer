@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\InvalidQuizOutputException;
+use App\Exceptions\QuizGenerationCancelledException;
 use App\Exceptions\QuizProviderConfigurationException;
 use App\Exceptions\QuizProviderException;
-use App\Exceptions\QuizGenerationCancelledException;
 use App\Models\Quiz;
 use App\Models\UploadedFile;
 use App\Services\DocumentQuizGenerationService;
@@ -278,6 +278,12 @@ class ProfessorQuizController extends Controller
                         ? $e->providerName
                         : null),
                 'exception_class' => $e::class,
+                'configuration_reason' => $e instanceof QuizProviderConfigurationException
+                    ? $e->reasonCode
+                    : null,
+                'setting_name' => $e instanceof QuizProviderConfigurationException
+                    ? $e->settingName
+                    : null,
                 'provider_http_status' => $e instanceof QuizProviderException
                     ? $e->httpStatus
                     : null,
@@ -308,11 +314,16 @@ class ProfessorQuizController extends Controller
                 default => 'Quiz generation could not be completed. Check the PDF and try again later.',
             };
 
+            $status = $e instanceof QuizProviderConfigurationException
+                || ($e instanceof QuizProviderException && $e->transient)
+                ? 503
+                : 502;
+
             return response()->json([
                 'success' => false,
                 'message' => $message,
                 'request_id' => $requestId,
-            ], 502);
+            ], $status);
         } finally {
             if (isset($cancelKey)) {
                 Cache::forget($cancelKey);

@@ -505,6 +505,12 @@ class StudentQuizController extends Controller
                 'failure_stage' => $failureStage,
                 'exception_class' => $e::class,
                 'underlying_exception_class' => $e->getPrevious() ? $e->getPrevious()::class : null,
+                'configuration_reason' => $e instanceof QuizProviderConfigurationException
+                    ? $e->reasonCode
+                    : null,
+                'setting_name' => $e instanceof QuizProviderConfigurationException
+                    ? $e->settingName
+                    : null,
                 'http_status' => $e instanceof QuizProviderException ? $e->httpStatus : null,
                 'provider_error_code' => $e instanceof QuizProviderException ? $e->providerErrorCode : null,
                 'rejection_reason' => $e instanceof InvalidQuizOutputException ? $e->reasonCode : null,
@@ -517,17 +523,25 @@ class StudentQuizController extends Controller
                 $upload->update(['status' => 'failed']);
             }
 
+            $message = match (true) {
+                $e instanceof QuizProviderConfigurationException => 'Quiz generation is currently unavailable. Please try again later or contact your instructor.',
+                $e instanceof QuizProviderException => $e->transient
+                    ? 'Quiz generation is temporarily unavailable. Please try again later.'
+                    : 'Quiz generation is currently unavailable. Please try again later or contact your instructor.',
+                $e instanceof InvalidQuizOutputException => 'The generated quiz could not be validated. Try a clearer PDF or fewer questions.',
+                $failureStage === 'pdf_extraction' => $extractedText === null || trim($extractedText) === ''
+                    ? 'This PDF contains little or no readable text. It may be scanned or image-only. Try a searchable PDF or use the topic quiz instead.'
+                    : 'The PDF could not be read. It may be corrupted or password-protected. Try another PDF.',
+                default => 'Quiz generation could not be completed. Check the PDF and try again later.',
+            };
+            $status = $e instanceof QuizProviderConfigurationException || $e instanceof QuizProviderException
+                ? 503
+                : 502;
+
             return response()->json([
                 'success' => false,
-                'message' => match ($failureStage) {
-                    'pdf_extraction' => $extractedText === null || trim($extractedText) === ''
-                        ? 'This PDF contains little or no readable text. It may be scanned or image-only. Try a searchable PDF or use the topic quiz instead.'
-                        : 'The PDF could not be read. It may be corrupted or password-protected. Try another PDF.',
-                    'ai_output_parsing' => 'The generated quiz could not be validated. Try a clearer PDF or fewer questions.',
-                    'quiz_generation' => 'Quiz generation is temporarily unavailable. Please try again later.',
-                    default => 'Quiz generation could not be completed. Check the PDF and try again later.',
-                },
-            ], 502);
+                'message' => $message,
+            ], $status);
         } finally {
             if ($generationId !== null) {
                 Cache::forget('student-document-generation:'.Auth::id().':'.$generationId.':cancel');
@@ -643,12 +657,38 @@ class StudentQuizController extends Controller
         } catch (QuizProviderConfigurationException $e) {
             Log::channel('stderr')->warning('Student quiz generation provider is not configured.', [
                 'provider' => $e->providerName,
+                'reason_code' => $e->reasonCode,
+                'setting_name' => $e->settingName,
                 'request_id' => $requestId,
             ]);
 
             return response()->json([
                 'success' => false,
                 'message' => 'Quiz generation is currently unavailable. Please try again later or contact your instructor.',
+            ], 503);
+        } catch (QuizProviderException $e) {
+            Log::channel('stderr')->warning('Student quiz generation provider request failed.', [
+                'provider' => $e->providerName,
+                'http_status' => $e->httpStatus,
+                'provider_error_code' => $e->providerErrorCode,
+                'transient' => $e->transient,
+                'request_id' => $requestId,
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Quiz generation is temporarily unavailable. Please try again later.',
+            ], 503);
+        } catch (InvalidQuizOutputException $e) {
+            Log::channel('stderr')->warning('Student quiz generation output could not be validated.', [
+                'provider' => $e->providerName,
+                'reason_code' => $e->reasonCode,
+                'request_id' => $requestId,
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Quiz generation could not be validated. Please try again later.',
             ], 503);
         } catch (Throwable $e) {
             Log::channel('stderr')->error('Student quiz generation failed.', [

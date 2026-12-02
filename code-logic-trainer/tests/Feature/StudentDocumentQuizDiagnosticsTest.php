@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\GroqProviderException;
+use App\Exceptions\QuizProviderConfigurationException;
 use App\Models\QuizSession;
 use App\Models\User;
 use App\Services\GeminiQuizService;
@@ -59,10 +60,44 @@ test('student document provider failures log only safe stage and text metrics', 
             'language' => 'PHP',
             'quiz_format' => 'multiple_choice',
         ])
-        ->assertStatus(502)
+        ->assertStatus(503)
         ->assertJsonPath('message', 'Quiz generation is temporarily unavailable. Please try again later.');
 
     expect(QuizSession::query()->count())->toBe(0);
+});
+
+test('student PDF generation reports missing provider configuration as a safe 503', function () {
+    Storage::fake('local');
+    $student = User::factory()->create(['is_whitelisted' => true]);
+    $logger = Mockery::mock();
+    $logger->shouldReceive('error')->once()->withArgs(function ($message, $context) {
+        expect($context['provider'])->toBe('gemini')
+            ->and($context['configuration_reason'])->toBe('provider_key_missing')
+            ->and($context['setting_name'])->toBe('GEMINI_API_KEY');
+
+        return true;
+    });
+    Log::shouldReceive('channel')->once()->with('stderr')->andReturn($logger);
+
+    $this->mock(GeminiQuizService::class, function ($mock) {
+        $mock->shouldReceive('extractPdfText')
+            ->once()
+            ->andThrow(new QuizProviderConfigurationException('gemini', 'provider_key_missing', 'GEMINI_API_KEY'));
+    });
+    $this->mock(QuizGeneratorService::class, function ($mock) {
+        $mock->shouldNotReceive('generateDocumentQuizFromText');
+    });
+
+    $this->actingAs($student)
+        ->withHeader('Accept', 'application/json')
+        ->post(route('student.quiz.generate.document'), [
+            'pdf' => UploadedFile::fake()->createWithContent('course.pdf', "%PDF-1.4\n%%EOF"),
+            'title' => 'Course notes',
+            'language' => 'PHP',
+            'quiz_format' => 'multiple_choice',
+        ])
+        ->assertStatus(503)
+        ->assertJsonPath('message', 'Quiz generation is currently unavailable. Please try again later or contact your instructor.');
 });
 
 test('empty extracted text reports the extraction stage without logging document content', function () {

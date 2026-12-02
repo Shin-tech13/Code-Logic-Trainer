@@ -2,7 +2,6 @@
 
 use App\Exceptions\GeminiProviderException;
 use App\Exceptions\GroqProviderException;
-use App\Exceptions\InvalidQuizOutputException;
 use App\Services\DocumentQuizGenerationService;
 use App\Services\QuizGeneratorService;
 use Illuminate\Http\Client\ConnectionException;
@@ -12,6 +11,8 @@ use Illuminate\Support\Facades\Log;
 
 beforeEach(function () {
     config([
+        'ai.primary_provider' => 'groq',
+        'ai.fallback_provider' => 'gemini',
         'services.gemini.api_key' => 'gemini-test-key',
         'services.gemini.model' => 'gemini-test-model',
         'services.gemini.api_url' => 'https://gemini.test/v1beta/models',
@@ -61,11 +62,9 @@ test('transient Gemini failures retry with the configured delay hint then use Gr
 
     $logger = Mockery::mock();
     $logger->shouldReceive('warning')->once()->withArgs(function ($message, $context) {
-        expect($message)->toBe('Gemini document quiz generation unavailable; attempting Groq fallback.')
+        expect($message)->toBe('AI provider failed; trying the configured fallback provider.')
             ->and($context['provider'])->toBe('gemini')
-            ->and($context['provider_http_status'])->toBe(503)
-            ->and($context['provider_error_code'])->toBe('UNAVAILABLE')
-            ->and($context['request_id'])->toBe('request-correlation-test');
+            ->and($context['fallback_provider'])->toBe('groq');
 
         return true;
     });
@@ -128,9 +127,9 @@ test('Gemini network timeouts are retried before a single Groq fallback', functi
 
     $logger = Mockery::mock();
     $logger->shouldReceive('warning')->once()->withArgs(function ($message, $context) {
-        return $message === 'Gemini document quiz generation unavailable; attempting Groq fallback.'
-            && $context['provider_http_status'] === null
-            && $context['provider_error_code'] === null;
+        return $message === 'AI provider failed; trying the configured fallback provider.'
+            && $context['provider'] === 'gemini'
+            && $context['fallback_provider'] === 'groq';
     });
     Log::shouldReceive('channel')->once()->with('stderr')->andReturn($logger);
 
@@ -145,19 +144,33 @@ test('Gemini network timeouts are retried before a single Groq fallback', functi
         ->and($geminiAttempts)->toBe(3);
 });
 
-test('malformed Gemini output is rejected without fallback', function () {
-    Http::fake([
-        '*' => Http::response(geminiQuizProviderResponse('{"questions":[{"question_text":"incomplete"}]}')),
-    ]);
+test('malformed Gemini output is retried once before falling back to Groq', function () {
+    Http::fake(function ($request) {
+        if (str_starts_with($request->url(), 'https://gemini.test/')) {
+            return Http::response(geminiQuizProviderResponse('{"questions":[{"question_text":"incomplete"}]}'));
+        }
 
-    expect(fn () => app(DocumentQuizGenerationService::class)->generate(
+        return Http::response([
+            'choices' => [[
+                'finish_reason' => 'stop',
+                'message' => ['content' => json_encode(['questions' => [documentQuizQuestion()]])],
+            ]],
+        ]);
+    });
+
+    $questions = app(DocumentQuizGenerationService::class)->generate(
         'Course text.',
         1,
         'multiple_choice',
         'request-correlation-test',
-    ))->toThrow(InvalidQuizOutputException::class);
+    );
 
-    expect(Http::recorded())->toHaveCount(1);
+    $requests = Http::recorded()->pluck(0);
+    expect($questions)->toHaveCount(1)
+        ->and($requests)->toHaveCount(3)
+        ->and($requests[0]->url())->toStartWith('https://gemini.test/')
+        ->and($requests[1]->url())->toStartWith('https://gemini.test/')
+        ->and($requests[2]->url())->toBe('https://api.groq.com/openai/v1/chat/completions');
 });
 
 test('a failed Groq fallback returns a safe provider failure without another provider loop', function () {
@@ -166,6 +179,7 @@ test('a failed Groq fallback returns a safe provider failure without another pro
             ->push(['error' => ['status' => 'UNAVAILABLE']], 503, ['Retry-After' => '0'])
             ->push(['error' => ['status' => 'UNAVAILABLE']], 503, ['Retry-After' => '0'])
             ->push(['error' => ['status' => 'UNAVAILABLE']], 503, ['Retry-After' => '0'])
+            ->push(['error' => ['code' => 'service_unavailable']], 503)
             ->push(['error' => ['code' => 'service_unavailable']], 503),
     ]);
 
@@ -187,10 +201,11 @@ test('a failed Groq fallback returns a safe provider failure without another pro
             ->and($exception->transient)->toBeTrue();
     }
 
-    expect(Http::recorded())->toHaveCount(4);
+    expect(Http::recorded())->toHaveCount(5);
 });
 
 test('Groq connection failures retain their underlying exception', function () {
+    config(['services.gemini.api_key' => null]);
     Http::fake(function (Request $request) {
         throw new ConnectionException('simulated connection failure');
     });
@@ -226,7 +241,7 @@ test('an inconclusive local exam parse logs only a reason code and falls back to
 
     $logger = Mockery::mock();
     $logger->shouldReceive('warning')->once()->withArgs(function ($message, $context) {
-        expect($message)->toBe('Local exam parsing rejected the document; using Groq generation.')
+        expect($message)->toBe('Local exam parsing rejected the document; using AI generation.')
             ->and($context['provider'])->toBe('local_exam_parser')
             ->and($context['failure_stage'])->toBe('exam_parse_fallback')
             ->and($context['rejection_reason'])->toBe('missing_answer_key')

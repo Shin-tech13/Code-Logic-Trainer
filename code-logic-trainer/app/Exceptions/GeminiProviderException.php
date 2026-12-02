@@ -14,7 +14,7 @@ class GeminiProviderException extends QuizProviderException
             'gemini',
             $httpStatus,
             $providerErrorCode,
-            $httpStatus === null || in_array($httpStatus, [429, 503], true),
+            $httpStatus === null || $httpStatus === 429 || $httpStatus >= 500,
             $retryAfterSeconds,
             $previous,
         );

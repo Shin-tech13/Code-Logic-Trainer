@@ -10,8 +10,13 @@ class QuizQuestionNormalizer
     /**
      * @return array<int, array{question_text: string, options: array<int,string>, question_type: string, correct_answer: string, accepted_answers: array<int,string>, explanation: string, needs_review: bool}>
      */
-    public function normalize(string $raw, string $format, int $limit, string $provider): array
-    {
+    public function normalize(
+        string $raw,
+        string $format,
+        int $limit,
+        string $provider,
+        bool $requireExactCount = false,
+    ): array {
         $raw = trim($raw);
         if (mb_strlen($raw) > 2_000_000) {
             throw new InvalidQuizOutputException($provider);
@@ -45,8 +50,8 @@ class QuizQuestionNormalizer
                 || trim($item['correct_answer']) === ''
                 || ! is_string($item['explanation'] ?? null)
                 || trim($item['explanation']) === ''
-                || mb_strlen(trim($item['explanation'])) > 3000
-                || ! is_bool($item['needs_review'] ?? null)) {
+                || mb_strlen(trim($item['explanation'])) > 1200
+                || (array_key_exists('needs_review', $item) && ! is_bool($item['needs_review']))) {
                 throw new InvalidQuizOutputException($provider);
             }
 
@@ -63,7 +68,7 @@ class QuizQuestionNormalizer
             if (! is_array($options) || ! array_is_list($options)) {
                 throw new InvalidQuizOutputException($provider);
             }
-            $rawVariants = $item['accepted_answers'] ?? null;
+            $rawVariants = $item['accepted_answers'] ?? [];
             if (! is_array($rawVariants) || ! array_is_list($rawVariants) || count($rawVariants) > 10) {
                 throw new InvalidQuizOutputException($provider);
             }
@@ -75,20 +80,24 @@ class QuizQuestionNormalizer
             $acceptedAnswers = [];
 
             if ($format === 'multiple_choice') {
-                if (count($options) !== 4
+                if (! in_array(count($options), [3, 4], true)
                     || $rawVariants !== []
                     || in_array('', $options, true)
                     || count(array_filter($options, static fn ($option) => mb_strlen($option) > 500)) > 0
                     || count(array_unique(array_map(
                         static fn ($option) => mb_strtolower($option, 'UTF-8'),
                         $options,
-                    ))) !== 4) {
+                    ))) !== count($options)) {
                     throw new InvalidQuizOutputException($provider);
                 }
 
                 if (! in_array($correctAnswer, $options, true)
                     && preg_match('/^([A-D])(?:[.)])?$/i', $correctAnswer, $answerLabel) === 1) {
-                    $correctAnswer = $options[ord(strtoupper($answerLabel[1])) - ord('A')];
+                    $answerIndex = ord(strtoupper($answerLabel[1])) - ord('A');
+                    if (! isset($options[$answerIndex])) {
+                        throw new InvalidQuizOutputException($provider);
+                    }
+                    $correctAnswer = $options[$answerIndex];
                 }
                 if (! in_array($correctAnswer, $options, true)) {
                     throw new InvalidQuizOutputException($provider);
@@ -121,6 +130,10 @@ class QuizQuestionNormalizer
                 'needs_review' => $item['needs_review'] ?? true,
             ];
             $seen[$normalizedQuestion] = true;
+        }
+
+        if ($requireExactCount && count($valid) !== $limit) {
+            throw new InvalidQuizOutputException($provider, 'wrong_question_count');
         }
 
         return array_slice($valid, 0, $limit);
