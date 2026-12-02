@@ -3,7 +3,8 @@
         <main class="mx-auto max-w-3xl space-y-5">
             <section
                 class="student-quiz-panel p-4 sm:p-7"
-                id="quiz-box">
+                id="quiz-box"
+                data-student-id="{{ auth()->id() }}">
                 <div
                     class="mb-5 flex flex-col gap-3 border-b border-white/10 pb-4 sm:flex-row sm:items-center sm:justify-between">
                     <div class="min-w-0">
@@ -90,12 +91,11 @@
                             class="student-question-prompt mb-5 overflow-x-auto whitespace-pre-wrap p-4 font-mono text-sm leading-6 text-ink-soft">{{ $question->question_text }}</pre>
 
                         @if (($question->question_type ?? 'multiple_choice') === 'multiple_choice')
-                            <p class="answer-selection-hint sr-only" aria-live="polite">Choose an answer, then lock it in.
-                            </p>
-                            <div class="mb-4 grid grid-cols-1 gap-2" role="group"
+                            <div class="mb-4 grid grid-cols-1 gap-2" role="radiogroup"
                                 aria-labelledby="question-prompt-{{ $question->id }}">
                                 @foreach ($question->options ?? [] as $optionIndex => $option)
-                                    <button type="button" aria-pressed="false"
+                                    <button type="button" role="radio" aria-checked="false" aria-disabled="false"
+                                        tabindex="{{ $optionIndex === 0 ? '0' : '-1' }}"
                                         class="option-btn student-answer-option min-h-12 w-full px-4 py-3 text-left text-sm font-semibold text-ink-soft"
                                         data-option="{{ $option }}" data-answer-letter="{{ chr(65 + $optionIndex) }}">
                                         <span class="student-answer-letter" aria-hidden="true">{{ chr(65 + $optionIndex) }}</span>
@@ -110,14 +110,17 @@
                                                     stroke-linecap="round" />
                                             </svg>
                                         </span>
+                                        <span class="student-answer-lock-icon hidden" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" fill="none">
+                                                <rect x="5" y="10" width="14" height="11" rx="2" stroke="currentColor" stroke-width="1.8" />
+                                                <path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                                            </svg>
+                                        </span>
                                     </button>
                                 @endforeach
                             </div>
                             <div class="answer-lock-row hidden">
-                                <button type="button" class="lock-answer student-primary-button min-h-11 w-full">
-                                    <span>Lock in</span>
-                                    <kbd>Enter</kbd>
-                                </button>
+                                <p class="answer-selection-hint" role="status" aria-live="polite">Click again to lock in</p>
                             </div>
                         @else
                             <div class="mb-4 space-y-3">
@@ -302,6 +305,16 @@
             const timeoutAnswer = @json(\App\Http\Controllers\StudentQuizController::TIMEOUT_ANSWER);
             const dartMode = @js($session->dart_mode);
             let sessionNodeBonus = @json((int) $session->node_bonus);
+            const lockHintStorageKey =
+                `code-logic-trainer:lock-hint:v1:${document.getElementById('quiz-box')?.dataset.studentId || 'student'}`;
+            const firstQuestionLockHint = slides[0]?.querySelector('.answer-lock-row');
+            let showFirstQuestionLockHint = true;
+            try {
+                showFirstQuestionLockHint = window.localStorage.getItem(lockHintStorageKey) !== 'dismissed';
+            } catch {
+                // Storage can be unavailable in private browsing; keep the hint available for this quiz.
+            }
+            if (showFirstQuestionLockHint) firstQuestionLockHint?.classList.remove('hidden');
             const multiplierPanel = document.getElementById('multiplier-round');
             let multiplierThrows = [];
             let multiplierDartsAvailable = 0;
@@ -440,6 +453,61 @@
                     clearInterval(timerInterval);
                     timerInterval = null;
                 }
+            }
+
+            function selectAnswerOption(slide, selectedButton) {
+                if (selectedButton.disabled || slide.dataset.locked === 'true') return;
+
+                slide.dataset.pendingAnswer = selectedButton.dataset.option;
+                slide.querySelectorAll('.option-btn').forEach(optionButton => {
+                    const selected = optionButton === selectedButton;
+                    optionButton.setAttribute('aria-checked', String(selected));
+                    optionButton.tabIndex = selected ? 0 : -1;
+                    optionButton.classList.toggle('is-selected', selected);
+                    optionButton.classList.remove('is-locked', 'is-dimmed');
+                    optionButton.removeAttribute('aria-description');
+                });
+            }
+
+            function handleOptionClick(slide, button) {
+                if (button.disabled || slide.dataset.locked === 'true') return;
+                if (button.getAttribute('aria-checked') === 'true') {
+                    lockSelectedAnswer(slide);
+                    return;
+                }
+
+                selectAnswerOption(slide, button);
+            }
+
+            function lockSelectedAnswer(slide) {
+                if (slide.dataset.locked === 'true') return;
+                const options = Array.from(slide.querySelectorAll('.option-btn'));
+                const selectedButton = options.find(button => button.getAttribute('aria-checked') === 'true');
+                if (!selectedButton) return;
+
+                slide.dataset.locked = 'true';
+                const answer = selectedButton.dataset.option;
+                answers[slide.dataset.questionId] = answer;
+                options.forEach(button => {
+                    const selected = button === selectedButton;
+                    button.disabled = true;
+                    button.setAttribute('aria-disabled', 'true');
+                    button.classList.toggle('is-locked', selected);
+                    button.classList.toggle('is-dimmed', !selected);
+                    if (selected) {
+                        button.setAttribute('aria-description', 'Locked in as your final answer');
+                        button.querySelector('.student-answer-lock-icon')?.classList.remove('hidden');
+                    }
+                });
+
+                firstQuestionLockHint?.classList.add('hidden');
+                try {
+                    window.localStorage.setItem(lockHintStorageKey, 'dismissed');
+                } catch {
+                    // The hint stays dismissed for this page even if storage is unavailable.
+                }
+                stopTimer();
+                checkAnswer(slide, answer, false);
             }
 
             function dartPoint(name) {
@@ -642,6 +710,8 @@
 
             function markAnswerOption(button, outcome) {
                 if (!button) return;
+                button.classList.remove('is-dimmed');
+                button.querySelector('.student-answer-lock-icon')?.classList.add('hidden');
                 button.classList.add(outcome);
                 button.querySelector('.student-answer-result-icon').classList.remove('hidden');
                 button.querySelector(outcome === 'is-correct' ? '.student-option-check' : '.student-option-cross')
@@ -659,14 +729,12 @@
                 const checking = slide.querySelector('.answer-checking');
                 const retryButton = slide.querySelector('.retry-answer');
                 const lockRow = slide.querySelector('.answer-lock-row');
-                const lockButton = slide.querySelector('.lock-answer');
 
                 slide.dataset.checking = 'true';
                 buttons.forEach(button => button.disabled = true);
                 if (fillInput) fillInput.disabled = true;
                 if (fillSubmit) fillSubmit.disabled = true;
                 if (retryButton) retryButton.disabled = true;
-                if (lockButton) lockButton.disabled = true;
                 checking.classList.remove('hidden');
                 slide.classList.add('is-checking');
                 slide.setAttribute('aria-busy', 'true');
@@ -786,11 +854,11 @@
                     slide.removeAttribute('aria-busy');
                     slide.dataset.checking = 'false';
                     feedbackError.classList.remove('hidden');
-                    buttons.forEach(button => button.disabled = false);
+                    if (slide.dataset.locked !== 'true') {
+                        buttons.forEach(button => button.disabled = false);
+                    }
                     if (fillInput) fillInput.disabled = false;
                     if (fillSubmit) fillSubmit.disabled = false;
-                    if (lockButton) lockButton.disabled = false;
-                    if (lockRow && selectedAnswer !== null) lockRow.classList.remove('hidden');
                     if (retryButton) {
                         retryButton.disabled = false;
                         retryButton.focus();
@@ -804,33 +872,8 @@
                 const fillSubmit = slide.querySelector('.submit-fill-answer');
                 const retryButton = slide.querySelector('.retry-answer');
                 const continueButton = slide.querySelector('.continue-question');
-                const lockRow = slide.querySelector('.answer-lock-row');
-                const lockButton = slide.querySelector('.lock-answer');
 
-                buttons.forEach(button => button.addEventListener('click', function() {
-                    if (this.disabled) return;
-                    slide.dataset.pendingAnswer = this.dataset.option;
-                    buttons.forEach(optionButton => {
-                        const selected = optionButton === this;
-                        optionButton.setAttribute('aria-pressed', selected ? 'true' : 'false');
-                        optionButton.classList.toggle('is-selected', selected);
-                    });
-                    lockRow.classList.remove('hidden');
-                    slide.querySelector('.answer-selection-hint').textContent =
-                        'Answer selected. Activate Lock in to submit.';
-                    lockButton.focus();
-                }));
-
-                lockButton?.addEventListener('click', () => {
-                    if (slide.dataset.pendingAnswer === undefined) return;
-                    const answer = slide.dataset.pendingAnswer;
-                    delete slide.dataset.pendingAnswer;
-                    answers[slide.dataset.questionId] = answer;
-                    stopTimer();
-                    slide.querySelector('.answer-selection-hint').textContent =
-                        'Answer locked in.';
-                    checkAnswer(slide, answer, false);
-                });
+                buttons.forEach(button => button.addEventListener('click', () => handleOptionClick(slide, button)));
 
                 fillSubmit?.addEventListener('click', () => {
                     if (!fillInput) return;
@@ -868,16 +911,16 @@
 
                 const feedback = slide.querySelector('.answer-feedback');
                 const continueButton = feedback.querySelector('.continue-question');
-                const lockButton = slide.querySelector('.lock-answer');
                 const isInteractiveTarget = activeElement?.matches('button, a');
-                if (event.key === 'Enter' && !isInteractiveTarget) {
+                if (event.key === 'Enter') {
                     if (!continueButton.classList.contains('hidden')) {
                         event.preventDefault();
                         continueButton.click();
-                    } else if (lockButton && !lockButton.classList.contains('hidden') && !lockButton.disabled) {
+                    } else if (feedback.classList.contains('hidden') &&
+                        slide.dataset.pendingAnswer !== undefined && slide.dataset.locked !== 'true') {
                         event.preventDefault();
-                        lockButton.click();
-                    } else {
+                        lockSelectedAnswer(slide);
+                    } else if (!isInteractiveTarget) {
                         const fillInput = slide.querySelector('.fill-answer');
                         const fillSubmit = slide.querySelector('.submit-fill-answer');
                         if (fillInput && fillInput.value.trim() && fillSubmit) {
@@ -889,15 +932,33 @@
                 }
 
                 if (slide.dataset.checking === 'true' || !feedback.classList.contains('hidden')) return;
+                const options = Array.from(slide.querySelectorAll('.option-btn'));
+                const arrowDirection = ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 :
+                    ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 0;
+                if (arrowDirection && options.length) {
+                    event.preventDefault();
+                    const focusedIndex = options.indexOf(activeElement);
+                    const selectedIndex = options.findIndex(option => option.getAttribute('aria-checked') === 'true');
+                    const currentOptionIndex = focusedIndex >= 0 ? focusedIndex : selectedIndex;
+                    const nextIndex = currentOptionIndex < 0 ?
+                        (arrowDirection > 0 ? 0 : options.length - 1) :
+                        (currentOptionIndex + arrowDirection + options.length) % options.length;
+                    const nextOption = options[nextIndex];
+                    nextOption.focus();
+                    selectAnswerOption(slide, nextOption);
+                    return;
+                }
+
                 const answerNumber = Number.parseInt(event.key, 10);
                 const answerLetter = /^[a-d]$/i.test(event.key) ? event.key.toUpperCase() : null;
-                const option = Array.from(slide.querySelectorAll('.option-btn')).find((button, index) =>
+                const option = options.find((button, index) =>
                     (answerLetter && button.dataset.answerLetter === answerLetter) ||
                     (answerNumber > 0 && index === answerNumber - 1)
                 );
                 if (option && !option.disabled) {
                     event.preventDefault();
-                    option.click();
+                    option.focus();
+                    selectAnswerOption(slide, option);
                 }
             });
 
