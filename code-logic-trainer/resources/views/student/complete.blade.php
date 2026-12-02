@@ -1,5 +1,16 @@
 <x-app-layout>
     <div class="student-live-complete-page min-h-[calc(100vh-4rem)] px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+        @php
+            $questionCount = $session->quiz->questions->count();
+            $score = (int) $participant->score;
+            $nodeEarned = max(0, (int) $participant->node_earned);
+            $nodeBonus = max(0, (int) $participant->node_bonus);
+            $student = auth()->user();
+            $nodeBalance = max(0, (int) $student->node_balance);
+            $quizStreak = max(0, (int) $student->quiz_streak);
+            $badges = $student->badges ?? [];
+        @endphp
+
         <div
             x-data="{ visible: true }"
             x-show="visible"
@@ -17,17 +28,6 @@
                 </svg>
             </button>
         </div>
-
-        @php
-            $questionCount = $session->quiz->questions->count();
-            $score = (int) $participant->score;
-            $nodeEarned = max(0, (int) $participant->node_earned);
-            $nodeBonus = max(0, (int) $participant->node_bonus);
-            $student = auth()->user();
-            $nodeBalance = max(0, (int) $student->node_balance);
-            $quizStreak = max(0, (int) $student->quiz_streak);
-            $badges = $student->badges ?? [];
-        @endphp
 
         <main class="mx-auto max-w-4xl space-y-6">
             <section class="student-live-complete-card" aria-labelledby="live-complete-heading">
