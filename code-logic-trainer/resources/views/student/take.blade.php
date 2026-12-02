@@ -1,10 +1,10 @@
 <x-app-layout>
-    <div class="min-h-[calc(100dvh-4rem)] bg-ink-900 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
+    <div class="student-live-take-page min-h-[calc(100dvh-4rem)] bg-ink-900 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
         <main class="mx-auto max-w-3xl space-y-5">
-            <div id="tab-switch-warning" class="hidden border-s border-amber-300/50 bg-amber-400/[0.08] px-4 py-3 text-sm leading-6 text-amber-100" role="status" aria-live="polite">
+            <div id="tab-switch-warning" class="student-live-warning hidden border-s border-amber-300/50 bg-amber-400/[0.08] px-4 py-3 text-sm leading-6 text-amber-100" role="status" aria-live="polite">
                 <span id="tab-switch-warning-message"></span>
             </div>
-            <p id="progress-sync-warning" class="hidden border-s border-amber-300/50 bg-amber-400/[0.08] px-4 py-3 text-sm leading-6 text-amber-100"
+            <p id="progress-sync-warning" class="student-live-warning hidden border-s border-amber-300/50 bg-amber-400/[0.08] px-4 py-3 text-sm leading-6 text-amber-100"
                 role="status" aria-live="polite"></p>
 
             <section class="rounded-[var(--radius-panel)] border border-white/10 bg-ink-850 p-4 sm:p-7" id="quiz-box" aria-label="Live quiz">
@@ -359,10 +359,10 @@
                         throw new Error(data.message || 'The tab-switch alert could not be recorded.');
                     }
 
-                    showTabSwitchWarning(`Tab switch recorded and reported to your professor (${data.tab_switch_count} total).`);
+                    showTabSwitchWarning(`Tab switch recorded and shared with your professor (${data.tab_switch_count} total). This is a focus signal, not a conclusion about intent.`);
                 }).catch(error => {
                     console.error('Could not record live quiz tab-switch flag:', error);
-                    showTabSwitchWarning('Your tab switch could not be recorded. Return to the quiz and notify your professor.');
+                    showTabSwitchWarning('We couldn’t record this focus change. Return to the quiz when you’re ready and let your professor know if the issue continues.');
                 });
             }
 

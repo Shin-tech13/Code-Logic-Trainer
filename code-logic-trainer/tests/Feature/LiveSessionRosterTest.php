@@ -114,10 +114,22 @@ test('saved class selection snapshots its students and optional make-up label', 
     expect(QuizSession::query()->where('quiz_id', $foreignClassQuiz->id)->exists())->toBeFalse();
 
     $this->actingAs($student)
+        ->get(route('student.live.join'))
+        ->assertOk()
+        ->assertSee('student-live-join-page', false)
+        ->assertSee('name="quiz_code"', false)
+        ->assertSee('student-live-primary-button', false);
+
+    $this->actingAs($student)
         ->post(route('student.live.join.store'), ['quiz_code' => $session->quiz_code])
         ->assertRedirect(route('student.live.lobby', $session));
 
-    $this->get(route('student.live.lobby', $session))->assertOk();
+    $this->get(route('student.live.lobby', $session))
+        ->assertOk()
+        ->assertSee('student-live-lobby-page', false)
+        ->assertSee('student-live-countdown', false)
+        ->assertSee('Quiz starts in')
+        ->assertSee('student-live-avatar', false);
 });
 
 test('manual roster combines managed selections and pasted emails with case-insensitive normalization', function () {
