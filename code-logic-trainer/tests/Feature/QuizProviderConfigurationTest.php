@@ -18,33 +18,74 @@ test('missing AI feature settings use and cache their enabled defaults', functio
     $settings = app(PlatformSettingsService::class);
 
     expect($settings->get('feature_cassie_enabled', true))->toBeTrue()
+        ->and($settings->get('feature_cassie_enabled', null))->toBeTrue()
+        ->and($settings->get('ai_groq_enabled', true))->toBeTrue()
         ->and($settings->get('ai_gemini_enabled', true))->toBeTrue()
-        ->and(Cache::get('platform-setting:v2:feature_cassie_enabled'))->toBeTrue()
-        ->and(Cache::get('platform-setting:v2:ai_gemini_enabled'))->toBeTrue()
+        ->and(Cache::get('platform-setting:v3:feature_cassie_enabled'))->toBeTrue()
+        ->and(Cache::get('platform-setting:v3:ai_groq_enabled'))->toBeTrue()
+        ->and(Cache::get('platform-setting:v3:ai_gemini_enabled'))->toBeTrue()
         ->and(PlatformSetting::query()->whereIn('key', [
             'feature_cassie_enabled',
+            'ai_groq_enabled',
             'ai_gemini_enabled',
         ])->exists())->toBeFalse();
 });
 
-test('stale cached feature flags do not disable unseeded settings', function () {
+test('stale v2 false cache values do not override enabled database settings', function () {
     Cache::flush();
-    Cache::put('platform-setting:feature_cassie_enabled', false, now()->addHour());
-    Cache::put('platform-setting:ai_groq_enabled', false, now()->addHour());
+    PlatformSetting::query()->create([
+        'key' => 'feature_cassie_enabled',
+        'value' => true,
+    ]);
+    PlatformSetting::query()->create([
+        'key' => 'ai_groq_enabled',
+        'value' => true,
+    ]);
+    Cache::put('platform-setting:v2:feature_cassie_enabled', false, now()->addHour());
+    Cache::put('platform-setting:v2:ai_groq_enabled', false, now()->addHour());
     $settings = app(PlatformSettingsService::class);
 
     expect($settings->get('feature_cassie_enabled', true))->toBeTrue()
         ->and($settings->get('ai_groq_enabled', true))->toBeTrue();
 });
 
-test('an explicitly disabled feature setting remains disabled', function () {
+test('boolean feature settings normalize stored values consistently', function () {
+    Cache::flush();
+    PlatformSetting::query()->create([
+        'key' => 'feature_cassie_enabled',
+        'value' => 'true',
+    ]);
+    PlatformSetting::query()->create([
+        'key' => 'ai_groq_enabled',
+        'value' => '1',
+    ]);
+
+    $settings = app(PlatformSettingsService::class);
+
+    expect($settings->get('feature_cassie_enabled', true))->toBeTrue()
+        ->and($settings->get('ai_groq_enabled', true))->toBeTrue();
+});
+
+test('explicit false and zero feature settings remain disabled', function () {
     Cache::flush();
     PlatformSetting::query()->create([
         'key' => 'feature_cassie_enabled',
         'value' => false,
     ]);
+    PlatformSetting::query()->create([
+        'key' => 'ai_groq_enabled',
+        'value' => '0',
+    ]);
+    PlatformSetting::query()->create([
+        'key' => 'ai_gemini_enabled',
+        'value' => 'false',
+    ]);
 
-    expect(app(PlatformSettingsService::class)->get('feature_cassie_enabled', true))->toBeFalse();
+    $settings = app(PlatformSettingsService::class);
+
+    expect($settings->get('feature_cassie_enabled', true))->toBeFalse()
+        ->and($settings->get('ai_groq_enabled', true))->toBeFalse()
+        ->and($settings->get('ai_gemini_enabled', true))->toBeFalse();
 });
 
 test('Gemini reports missing API configuration when both feature flags are enabled', function () {
@@ -65,8 +106,10 @@ test('Gemini reports missing API configuration when both feature flags are enabl
     ))->toThrow(QuizProviderConfigurationException::class);
 });
 
-test('student topic quiz calls Groq when the key is configured and settings are unseeded', function () {
+test('student topic quiz calls Groq with unseeded settings despite stale v2 disabled values', function () {
     Cache::flush();
+    Cache::put('platform-setting:v2:feature_cassie_enabled', false, now()->addHour());
+    Cache::put('platform-setting:v2:ai_groq_enabled', false, now()->addHour());
     config([
         'services.groq.api_key' => 'test-groq-key',
         'services.groq.model' => 'test-groq-model',

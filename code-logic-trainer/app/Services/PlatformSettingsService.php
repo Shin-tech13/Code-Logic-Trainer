@@ -11,7 +11,14 @@ use Throwable;
 
 class PlatformSettingsService
 {
-    private const CACHE_PREFIX = 'platform-setting:v2:';
+    private const CACHE_PREFIX = 'platform-setting:v3:';
+
+    private const BOOLEAN_SETTINGS = [
+        'registration_open',
+        'feature_cassie_enabled',
+        'ai_gemini_enabled',
+        'ai_groq_enabled',
+    ];
 
     /** @return array<string, mixed> */
     public function defaults(): array
@@ -32,15 +39,21 @@ class PlatformSettingsService
         $default ??= $defaults[$key] ?? null;
 
         if (! Schema::hasTable('platform_settings')) {
-            return $default;
+            return $this->normalizeBooleanSetting($key, $default, $default);
         }
 
         try {
-            return Cache::remember(self::CACHE_PREFIX.$key, now()->addMinutes(5), function () use ($key, $default) {
+            $value = Cache::remember(self::CACHE_PREFIX.$key, now()->addMinutes(5), function () use ($key, $default) {
                 $setting = PlatformSetting::query()->where('key', $key)->first();
 
-                return $setting?->value ?? $default;
+                return $this->normalizeBooleanSetting(
+                    $key,
+                    $setting?->value ?? $default,
+                    $default,
+                );
             });
+
+            return $this->normalizeBooleanSetting($key, $value, $default);
         } catch (Throwable $exception) {
             Log::warning('Platform settings cache unavailable; using the database value.', [
                 'setting_key' => $key,
@@ -49,8 +62,41 @@ class PlatformSettingsService
 
             $setting = PlatformSetting::query()->where('key', $key)->first();
 
-            return $setting?->value ?? $default;
+            return $this->normalizeBooleanSetting(
+                $key,
+                $setting?->value ?? $default,
+                $default,
+            );
         }
+    }
+
+    private function normalizeBooleanSetting(string $key, mixed $value, mixed $default): mixed
+    {
+        if (! in_array($key, self::BOOLEAN_SETTINGS, true)) {
+            return $value;
+        }
+
+        if (is_bool($value)) {
+            return $value;
+        }
+
+        if (is_int($value) || is_float($value)) {
+            return (float) $value !== 0.0;
+        }
+
+        if (is_string($value) && trim($value) !== '') {
+            $normalized = filter_var(
+                trim($value),
+                FILTER_VALIDATE_BOOLEAN,
+                FILTER_NULL_ON_FAILURE,
+            );
+
+            if ($normalized !== null) {
+                return $normalized;
+            }
+        }
+
+        return (bool) $default;
     }
 
     /** @return array<string, mixed> */

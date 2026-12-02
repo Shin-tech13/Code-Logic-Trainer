@@ -250,8 +250,8 @@ PROMPT;
     {
         $settings = app(PlatformSettingsService::class);
 
-        if (! $settings->get('feature_cassie_enabled', true)
-            || ! $settings->get('ai_groq_enabled', true)) {
+        if ($settings->get('feature_cassie_enabled', true) === false
+            || $settings->get('ai_groq_enabled', true) === false) {
             throw new QuizProviderConfigurationException('groq');
         }
     }
