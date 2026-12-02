@@ -174,6 +174,7 @@ it('shows only the signed-in student progress data and handles the empty state',
     $this->actingAs($student)
         ->get(route('student.progress'))
         ->assertOk()
+        ->assertSee('student-progress-page', false)
         ->assertSee('Complete a quiz or run a coding challenge')
         ->assertSee('Just getting started')
         ->assertDontSee('Needs More Improvement')

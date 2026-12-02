@@ -121,7 +121,7 @@
         display: none !important;
     }
 
-    :is(.student-play-page, .student-results-page, .student-live-complete-page) {
+    :is(.student-play-page, .student-results-page, .student-live-complete-page, .student-history-page, .student-progress-page) {
         --color-ink-950: var(--student-ink-950);
         --color-ink-900: var(--student-ink-900);
         --color-ink-850: var(--student-ink-850);
@@ -152,7 +152,7 @@
         font-family: var(--font-sans);
     }
 
-    :is(.student-play-page, .student-results-page, .student-live-complete-page) :is(h1, h2, h3, button, .student-display) {
+    :is(.student-play-page, .student-results-page, .student-live-complete-page, .student-history-page, .student-progress-page) :is(h1, h2, h3, button, .student-display) {
         font-family: var(--font-student-display);
     }
 
@@ -2112,5 +2112,133 @@ h3 {
     .student-dart-impact.is-impacting,
     .student-dart-score-pop.is-visible {
         opacity: 1;
+    }
+}
+
+:is(.student-history-page, .student-progress-page) {
+    background:
+        radial-gradient(ellipse at 92% 0%, rgb(139 92 246 / 9%), transparent 34%),
+        var(--student-ink-950);
+}
+
+:is(.student-history-page, .student-progress-page) .app-glass-panel {
+    border-color: rgb(167 139 250 / 14%);
+    background-color: rgb(29 32 57 / 88%);
+    box-shadow: 0 16px 38px rgb(3 5 18 / 20%), 0 1px 0 rgb(255 255 255 / 3%);
+}
+
+:is(.student-history-page, .student-progress-page) .auth-primary-button {
+    min-height: 2.85rem;
+    border-color: #8b5cf6;
+    border-radius: 0.9rem;
+    background-color: #8b5cf6;
+    color: #fff;
+    font-weight: 800;
+    box-shadow: 0 4px 0 #4c1d95, 0 8px 18px rgb(12 8 35 / 22%);
+    transition: transform 140ms ease-out, box-shadow 140ms ease-out, background-color 140ms ease-out;
+}
+
+:is(.student-history-page, .student-progress-page) .auth-primary-button:hover:not(:disabled) {
+    border-color: #7c3aed;
+    background-color: #7c3aed;
+    transform: translateY(-1px);
+}
+
+:is(.student-history-page, .student-progress-page) .auth-primary-button:active:not(:disabled) {
+    box-shadow: 0 1px 0 #4c1d95;
+    transform: translateY(3px);
+}
+
+:is(.student-history-page, .student-progress-page) .app-secondary-button {
+    transition: transform 140ms ease-out, background-color 140ms ease-out, border-color 140ms ease-out;
+}
+
+:is(.student-history-page, .student-progress-page) .app-secondary-button:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.student-history-page .history-timeline::before {
+    background-color: rgb(167 139 250 / 30%);
+}
+
+.student-history-page .history-day-heading h3 {
+    color: var(--student-violet);
+    font-family: var(--font-student-display);
+    font-weight: 800;
+}
+
+.student-history-page .history-timeline-entry {
+    border-color: rgb(167 139 250 / 15%);
+    border-radius: 1.15rem;
+    background:
+        linear-gradient(115deg, rgb(167 139 250 / 4%), transparent 46%),
+        rgb(29 32 57 / 90%);
+    box-shadow: 0 12px 30px rgb(3 5 18 / 17%);
+    transition: border-color 160ms ease-out, background-color 160ms ease-out, transform 160ms ease-out;
+}
+
+.student-history-page .history-timeline-entry:focus-within {
+    border-color: rgb(196 181 253 / 38%);
+}
+
+.student-history-page .history-timeline-entry > div {
+    gap: 1rem;
+}
+
+.student-history-page .history-timeline-entry summary:hover h3 {
+    color: #fff;
+}
+
+.student-history-page .history-timeline-entry .app-filter-chip {
+    border-color: rgb(125 216 232 / 18%);
+    background-color: rgb(125 216 232 / 7%);
+    color: #b6edf4;
+}
+
+.student-progress-page > main > header {
+    padding-bottom: 0.75rem;
+}
+
+.student-progress-page > main > header > div > p:first-child {
+    color: var(--student-cyan);
+    font-family: var(--font-student-display);
+    font-weight: 800;
+}
+
+.student-progress-page > main > section[aria-labelledby="growth-heading"] {
+    border-color: rgb(167 139 250 / 24%);
+    background:
+        radial-gradient(ellipse at 8% 0%, rgb(167 139 250 / 11%), transparent 40%),
+        #1d2039;
+}
+
+.student-progress-page #growth-heading {
+    font-family: var(--font-student-display);
+}
+
+.student-progress-page .student-progress-node-bar {
+    box-shadow: 0 0 12px rgb(246 207 115 / 20%);
+}
+
+.student-progress-page .student-mastery-ring-progress {
+    transition: stroke-dashoffset 300ms var(--student-ease-out);
+}
+
+.student-progress-page .student-progress-confetti span:nth-child(even) {
+    background-color: var(--student-cyan);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .student-history-page .history-timeline-entry:hover {
+        border-color: rgb(167 139 250 / 25%);
+        transform: translateY(-1px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :is(.student-history-page, .student-progress-page) .app-secondary-button,
+    .student-history-page .history-timeline-entry {
+        transition-duration: 1ms;
+        transform: none;
     }
 }

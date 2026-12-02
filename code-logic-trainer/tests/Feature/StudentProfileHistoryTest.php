@@ -221,6 +221,7 @@ test('student history summarizes attempts and safely formats fenced code in answ
     $this->actingAs($student)
         ->get(route('student.history'))
         ->assertOk()
+        ->assertSee('student-history-page', false)
         ->assertSee('Attempts')
         ->assertSee('Best score')
         ->assertSee('Average score')

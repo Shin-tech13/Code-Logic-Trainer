@@ -15,7 +15,7 @@
         $scoreRatio = $trendTarget > 0 ? min(100, ($trendCount / $trendTarget) * 100) : 0;
     @endphp
 
-    <div class="history-shell auth-shell relative isolate min-h-[calc(100vh-4rem)] px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+    <div class="student-history-page history-shell auth-shell relative isolate min-h-[calc(100vh-4rem)] px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
         <main class="relative z-10 mx-auto max-w-6xl space-y-8">
             <header class="space-y-2">
                 <h1 class="text-3xl font-semibold tracking-tight text-ink-text sm:text-4xl">Quiz history</h1>

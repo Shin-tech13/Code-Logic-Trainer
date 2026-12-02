@@ -29,7 +29,7 @@
         $quizDelta = $weekly['quiz_delta'];
     @endphp
 
-    <div class="auth-shell min-h-[calc(100vh-4rem)] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <div class="student-progress-page auth-shell min-h-[calc(100vh-4rem)] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <main
             class="mx-auto max-w-7xl space-y-6"
             x-data="{
