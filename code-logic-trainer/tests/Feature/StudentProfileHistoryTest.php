@@ -29,6 +29,7 @@ test('student can view private profile details without exposing them in the dire
     $this->actingAs($student)
         ->get(route('profile.edit'))
         ->assertOk()
+        ->assertSee('student-profile-page', false)
         ->assertSee('profile.student@codelogic.com')
         ->assertSee('profile.private@example.test')
         ->assertSee('20')

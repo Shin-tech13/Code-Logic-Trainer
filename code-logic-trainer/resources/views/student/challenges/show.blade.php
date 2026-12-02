@@ -1,23 +1,23 @@
 <x-app-layout>
-    <div class="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
-        <a href="{{ route('student.challenges.index') }}" class="app-action-button inline-flex items-center gap-2 rounded-[var(--radius-control)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300">
+    <div class="student-challenge-page mx-auto min-h-[calc(100vh-4rem)] max-w-7xl space-y-6 px-4 py-8 sm:px-6">
+        <a href="{{ route('student.challenges.index') }}" class="student-challenge-back app-action-button inline-flex items-center gap-2 rounded-[var(--radius-control)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300">
             &larr; All challenges
         </a>
 
-        <header class="app-glass-panel p-5 sm:p-6">
+        <header class="student-challenge-hero app-glass-panel p-5 sm:p-6">
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <div>
                     <h1 class="text-2xl font-bold tracking-tight text-ink-text">{{ $challenge->title }}</h1>
                     <p class="mt-2 max-w-3xl text-sm leading-6 text-ink-subtle sm:text-base">{{ $challenge->description }}</p>
                 </div>
-                <span class="app-filter-chip">
+                <span class="student-challenge-difficulty student-challenge-difficulty--{{ strtolower($challenge->difficulty) }}">
                     {{ ucfirst($challenge->difficulty) }} · PHP
                 </span>
             </div>
         </header>
 
         <section x-data="challengeRunner()" class="grid gap-5 lg:grid-cols-2">
-            <div class="app-tile overflow-hidden">
+            <div class="app-tile student-challenge-editor overflow-hidden">
                 <div class="flex items-center justify-between border-b border-white/10 px-4 py-3">
                     <h2 class="font-semibold text-ink-text">Your PHP solution</h2>
                     <span class="text-xs text-ink-subtle">PHP 8.3</span>
@@ -32,15 +32,17 @@
             </div>
 
             <div class="space-y-5">
-                <div class="app-glass-panel p-5">
+                <div class="app-glass-panel student-challenge-tests p-5">
                     <div class="flex items-center justify-between gap-3">
                         <h2 class="text-lg font-bold tracking-tight text-ink-text">Automated tests</h2>
                         <button type="button" @click="runTests()" :disabled="running"
+                            aria-describedby="challenge-runner-help"
                             class="auth-primary-button min-h-11 px-4 py-2 text-sm font-semibold disabled:cursor-wait disabled:opacity-60">
                             <span x-text="running ? 'Running…' : 'Run tests'"></span>
                         </button>
                     </div>
 
+                    <p id="challenge-runner-help" class="sr-only">Runs your PHP solution against the challenge tests.</p>
                     <div class="mt-4 space-y-2" aria-live="polite">
                         <template x-for="(test, index) in results" :key="index">
                             <div class="flex items-center justify-between rounded border px-3 py-2 text-sm"
@@ -61,14 +63,28 @@
                     <pre class="mt-3 min-h-24 whitespace-pre-wrap break-words font-mono text-sm leading-6 text-ink-soft" x-text="output || '$ Ready for your solution.'"></pre>
                 </div>
 
-                <div x-show="badge" x-cloak class="rounded-[var(--radius-control)] border border-amber-300/20 bg-amber-300/10 p-5 text-amber-100" role="status">
-                    <p class="text-lg font-bold" x-text="badgeUnlocked ? '🏅 Badge unlocked!' : 'All tests passed!'"></p>
-                    <p class="mt-1" x-text="badge"></p>
+                <div x-show="badge" x-cloak class="student-challenge-reward rounded-[var(--radius-control)] border border-amber-300/20 bg-amber-300/10 p-5 text-amber-100" role="status" aria-live="polite">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="m12 2.5 2.3 1.8 2.9-.2.6 2.8 2.2 1.9-1.3 2.7.4 2.9-2.8.9-1.5 2.4-2.8-.8-2.8.8-1.5-2.4-2.8-.9.4-2.9-1.3-2.7 2.2-1.9.6-2.8 2.9.2L12 2.5Z"
+                            stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+                        <path d="m8.8 11.6 2.1 2.1 4.5-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <div>
+                        <p class="student-challenge-reward-title" x-text="badgeUnlocked ? 'Badge unlocked!' : 'All tests passed!'"></p>
+                        <p class="mt-1" x-text="badge"></p>
+                    </div>
                 </div>
                 @if ($completed)
-                    <div class="rounded-[var(--radius-control)] border border-amber-300/20 bg-amber-300/10 p-5 text-amber-100">
+                    <div class="student-challenge-reward student-challenge-reward--earned rounded-[var(--radius-control)] border border-amber-300/20 bg-amber-300/10 p-5 text-amber-100">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="m12 2.5 2.3 1.8 2.9-.2.6 2.8 2.2 1.9-1.3 2.7.4 2.9-2.8.9-1.5 2.4-2.8-.8-2.8.8-1.5-2.4-2.8-.9.4-2.9-1.3-2.7 2.2-1.9.6-2.8 2.9.2L12 2.5Z"
+                                stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+                            <path d="m8.8 11.6 2.1 2.1 4.5-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <div>
                         <p class="font-bold">Previously unlocked badge</p>
                         <p>{{ $challenge->badge_name }}</p>
+                        </div>
                     </div>
                 @endif
             </div>
@@ -125,8 +141,8 @@
                 },
                 celebrate() {
                     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-                    const colors = ['#4f46e5', '#16a34a', '#eab308', '#db2777'];
-                    for (let index = 0; index < 70; index++) {
+                    const colors = ['#a78bfa', '#a7f3d0', '#f6cf73', '#7dd8e8'];
+                    for (let index = 0; index < 28; index++) {
                         const piece = document.createElement('span');
                         piece.className = 'challenge-confetti';
                         piece.style.left = `${Math.random() * 100}vw`;
@@ -139,22 +155,4 @@
             };
         }
     </script>
-    <style>
-        .challenge-confetti {
-            position: fixed;
-            top: -1rem;
-            z-index: 1000;
-            width: 0.55rem;
-            height: 0.8rem;
-            pointer-events: none;
-            animation: challenge-fall 1.8s ease-in forwards;
-        }
-
-        @keyframes challenge-fall {
-            to {
-                transform: translate3d(2rem, 105vh, 0) rotate(720deg);
-                opacity: 0;
-            }
-        }
-    </style>
 </x-app-layout>

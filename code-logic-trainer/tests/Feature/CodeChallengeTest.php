@@ -40,8 +40,24 @@ test('student can browse active challenges', function () {
     $this->actingAs($student)
         ->get(route('student.challenges.index'))
         ->assertOk()
+        ->assertSee('student-challenges-page', false)
+        ->assertSee('student-challenge-difficulty--beginner', false)
         ->assertSee($challenge->title)
         ->assertSee($challenge->badge_name);
+});
+
+test('student challenge runner keeps the code editor and styles its reward state', function () {
+    $student = User::factory()->create(['is_whitelisted' => true]);
+    $challenge = makeCodeChallenge();
+
+    $this->actingAs($student)
+        ->get(route('student.challenges.show', $challenge))
+        ->assertOk()
+        ->assertSee('student-challenge-page', false)
+        ->assertSee('id="challenge-code"', false)
+        ->assertSee('id="challenge-runner-help"', false)
+        ->assertSee('student-challenge-reward', false)
+        ->assertDontSee('🏅');
 });
 
 test('professors cannot access the student code runner', function () {

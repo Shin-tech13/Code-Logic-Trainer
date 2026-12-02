@@ -9,7 +9,7 @@
 
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=inter:400,500,600&display=swap" rel="stylesheet" />
-        @if (request()->routeIs('student.play', 'student.dashboard', 'student.results', 'student.history', 'student.progress', 'student.live.complete'))
+        @if (request()->routeIs('student.play', 'student.dashboard', 'student.results', 'student.history', 'student.progress', 'student.challenges.*', 'profile.edit', 'student.live.complete'))
             <link href="https://fonts.bunny.net/css?family=nunito:600,700,800&display=swap" rel="stylesheet" />
         @endif
 

@@ -121,7 +121,7 @@
         display: none !important;
     }
 
-    :is(.student-play-page, .student-results-page, .student-live-complete-page, .student-history-page, .student-progress-page) {
+    :is(.student-play-page, .student-results-page, .student-live-complete-page, .student-history-page, .student-progress-page, .student-profile-page, .student-challenges-page, .student-challenge-page) {
         --color-ink-950: var(--student-ink-950);
         --color-ink-900: var(--student-ink-900);
         --color-ink-850: var(--student-ink-850);
@@ -152,7 +152,7 @@
         font-family: var(--font-sans);
     }
 
-    :is(.student-play-page, .student-results-page, .student-live-complete-page, .student-history-page, .student-progress-page) :is(h1, h2, h3, button, .student-display) {
+    :is(.student-play-page, .student-results-page, .student-live-complete-page, .student-history-page, .student-progress-page, .student-profile-page, .student-challenges-page, .student-challenge-page) :is(h1, h2, h3, button, .student-display) {
         font-family: var(--font-student-display);
     }
 
@@ -2239,6 +2239,309 @@ h3 {
     :is(.student-history-page, .student-progress-page) .app-secondary-button,
     .student-history-page .history-timeline-entry {
         transition-duration: 1ms;
+        transform: none;
+    }
+}
+
+.student-profile-page {
+    background:
+        radial-gradient(ellipse at 92% 0%, rgb(139 92 246 / 9%), transparent 34%),
+        var(--student-ink-950);
+}
+
+.student-profile-page > main {
+    max-width: 70rem;
+}
+
+.student-profile-header {
+    max-width: 46rem;
+}
+
+.student-profile-header > p:first-child {
+    color: var(--student-cyan);
+    font-family: var(--font-student-display);
+    font-weight: 800;
+}
+
+.student-profile-grid {
+    display: grid;
+    gap: 1rem;
+}
+
+.student-profile-panel {
+    border-color: rgb(167 139 250 / 14%);
+    background-color: rgb(29 32 57 / 88%);
+    box-shadow: 0 16px 38px rgb(3 5 18 / 20%), 0 1px 0 rgb(255 255 255 / 3%);
+}
+
+.student-profile-danger-panel {
+    border-color: rgb(251 113 133 / 20%);
+    background-color: rgb(51 29 47 / 58%);
+}
+
+.student-profile-page .auth-input {
+    border-color: rgb(196 181 253 / 18%);
+    background-color: rgb(17 19 36 / 78%);
+    transition: border-color 140ms ease-out, box-shadow 140ms ease-out, background-color 140ms ease-out;
+}
+
+.student-profile-page .auth-input:focus {
+    border-color: var(--student-violet);
+    background-color: #111324;
+    box-shadow: 0 0 0 3px rgb(167 139 250 / 15%);
+}
+
+.student-profile-page .auth-label {
+    color: var(--student-text-soft);
+    font-weight: 700;
+}
+
+.student-profile-page .auth-primary-button {
+    min-height: 2.85rem;
+    border-color: #8b5cf6;
+    border-radius: 0.9rem;
+    background-color: #8b5cf6;
+    color: #fff;
+    font-weight: 800;
+    box-shadow: 0 4px 0 #4c1d95, 0 8px 18px rgb(12 8 35 / 22%);
+    transition: transform 140ms ease-out, box-shadow 140ms ease-out, background-color 140ms ease-out;
+}
+
+.student-profile-page .auth-primary-button:hover:not(:disabled) {
+    border-color: #7c3aed;
+    background-color: #7c3aed;
+    transform: translateY(-1px);
+}
+
+.student-profile-page .auth-primary-button:active:not(:disabled) {
+    box-shadow: 0 1px 0 #4c1d95;
+    transform: translateY(3px);
+}
+
+.student-challenges-page,
+.student-challenge-page {
+    isolation: isolate;
+    color: var(--student-text);
+}
+
+.student-challenges-page {
+    max-width: 74rem;
+}
+
+.student-challenges-kicker {
+    color: var(--student-cyan);
+    font-family: var(--font-student-display);
+    font-size: 0.9rem;
+    font-weight: 800;
+}
+
+.student-challenge-card {
+    border-color: rgb(167 139 250 / 14%);
+    background:
+        radial-gradient(ellipse at 100% 0%, rgb(167 139 250 / 7%), transparent 48%),
+        #1d2039;
+    box-shadow: 0 14px 32px rgb(3 5 18 / 19%);
+}
+
+.student-challenge-card h2 {
+    font-family: var(--font-student-display);
+}
+
+.student-challenge-difficulty {
+    display: inline-flex;
+    min-height: 1.9rem;
+    align-items: center;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    padding: 0.25rem 0.7rem;
+    font-size: 0.75rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.student-challenge-difficulty--beginner {
+    border-color: rgb(167 243 208 / 22%);
+    background: rgb(167 243 208 / 8%);
+    color: #b8f5da;
+}
+
+.student-challenge-difficulty--intermediate {
+    border-color: rgb(246 207 115 / 23%);
+    background: rgb(246 207 115 / 8%);
+    color: #ffe4a0;
+}
+
+.student-challenge-difficulty--advanced {
+    border-color: rgb(255 180 169 / 24%);
+    background: rgb(255 180 169 / 8%);
+    color: #ffd1c9;
+}
+
+.student-challenge-difficulty--default {
+    border-color: rgb(196 181 253 / 20%);
+    background: rgb(196 181 253 / 7%);
+    color: #ddd6fe;
+}
+
+.student-challenge-badge {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.student-challenge-badge svg {
+    width: 1.2rem;
+    height: 1.2rem;
+    flex: 0 0 auto;
+    color: var(--student-amber);
+}
+
+.student-challenges-empty {
+    display: flex;
+    max-width: 42rem;
+    align-items: flex-start;
+    gap: 1rem;
+    border-color: rgb(167 139 250 / 15%);
+    background: #1d2039;
+}
+
+.student-challenges-empty svg {
+    width: 2.5rem;
+    height: 2.5rem;
+    flex: 0 0 auto;
+    color: var(--student-violet);
+}
+
+.student-challenge-page .student-challenge-back {
+    color: var(--student-violet);
+}
+
+.student-challenge-hero {
+    border-color: rgb(167 139 250 / 18%);
+    background:
+        radial-gradient(ellipse at 95% 0%, rgb(139 92 246 / 11%), transparent 45%),
+        #1d2039;
+    box-shadow: 0 16px 38px rgb(3 5 18 / 20%);
+}
+
+.student-challenge-hero h1 {
+    font-family: var(--font-student-display);
+}
+
+.student-challenge-editor,
+.student-challenge-tests,
+.student-challenge-page .app-tile {
+    border-color: rgb(167 139 250 / 14%);
+    border-radius: 1rem;
+    background-color: #1a1d35;
+}
+
+.student-challenge-editor textarea {
+    min-height: 28rem;
+    color: #b8f5da;
+    caret-color: var(--student-violet);
+    tab-size: 4;
+}
+
+.student-challenge-page .auth-primary-button {
+    min-height: 2.85rem;
+    border-color: #8b5cf6;
+    border-radius: 0.8rem;
+    background-color: #8b5cf6;
+    color: #fff;
+    font-weight: 800;
+    box-shadow: 0 4px 0 #4c1d95;
+    transition: transform 140ms ease-out, box-shadow 140ms ease-out, background-color 140ms ease-out;
+}
+
+.student-challenge-page .auth-primary-button:hover:not(:disabled) {
+    border-color: #7c3aed;
+    background-color: #7c3aed;
+    transform: translateY(-1px);
+}
+
+.student-challenge-page .auth-primary-button:active:not(:disabled) {
+    box-shadow: 0 1px 0 #4c1d95;
+    transform: translateY(3px);
+}
+
+.student-challenge-reward {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    overflow: hidden;
+    border-color: rgb(246 207 115 / 28%);
+    background-color: rgb(246 207 115 / 9%);
+}
+
+.student-challenge-reward > svg {
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: 0 0 auto;
+    color: var(--student-amber);
+}
+
+.student-challenge-reward-title {
+    font-family: var(--font-student-display);
+    font-size: 1.1rem;
+    font-weight: 900;
+}
+
+.student-challenge-reward--earned {
+    animation: student-challenge-reward-in 380ms var(--student-ease-out) both;
+}
+
+.challenge-confetti {
+    position: fixed;
+    top: -1rem;
+    z-index: 1000;
+    width: 0.45rem;
+    height: 0.7rem;
+    border-radius: 2px;
+    pointer-events: none;
+    animation: student-challenge-confetti-fall 1.8s ease-in forwards;
+}
+
+@keyframes student-challenge-confetti-fall {
+    to {
+        transform: translate3d(1.5rem, 105vh, 0) rotate(540deg);
+        opacity: 0;
+    }
+}
+
+@keyframes student-challenge-reward-in {
+    from { opacity: 0; transform: translateY(0.35rem) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (min-width: 64rem) {
+    .student-profile-grid {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: start;
+    }
+
+    .student-profile-danger-panel {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .student-challenge-card:hover {
+        border-color: rgb(196 181 253 / 30%);
+        box-shadow: 0 18px 36px rgb(3 5 18 / 25%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .student-profile-page .auth-input,
+    .student-profile-page .auth-primary-button,
+    .student-challenge-page .auth-primary-button,
+    .student-challenge-card,
+    .student-challenge-reward--earned,
+    .challenge-confetti {
+        transition-duration: 1ms;
+        animation: none;
         transform: none;
     }
 }
