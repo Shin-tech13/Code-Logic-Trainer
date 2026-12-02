@@ -171,6 +171,254 @@
             transition-duration: 0.01ms !important;
         }
     }
+
+    .student-generation-state {
+        border: 1px solid rgb(167 139 250 / 22%);
+        border-radius: var(--student-radius-card);
+        background-color: #17192e;
+        padding: 1.125rem;
+        box-shadow: var(--student-shadow-panel);
+    }
+
+    .student-generation-main {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+
+    .student-cassie {
+        display: inline-flex;
+        width: 5rem;
+        height: 5rem;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .student-cassie svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+    }
+
+    .student-cassie-smile {
+        display: block;
+    }
+
+    .student-cassie-frown,
+    .student-cassie-oops-mark {
+        display: none;
+    }
+
+    .student-cassie--oops .student-cassie-smile,
+    .student-cassie--oops .student-cassie-thought {
+        display: none;
+    }
+
+    .student-cassie--oops .student-cassie-frown,
+    .student-cassie--oops .student-cassie-oops-mark {
+        display: block;
+    }
+
+    .student-cassie--thinking .student-cassie-thought {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: student-cassie-thought 850ms ease-in-out infinite alternate;
+    }
+
+    .student-cassie--thinking .student-cassie-thought--far {
+        animation-delay: 180ms;
+    }
+
+    .student-generation-eyebrow {
+        color: #c4b5fd;
+        font-family: var(--font-student-display);
+        font-size: 0.75rem;
+        font-weight: 800;
+    }
+
+    .student-generation-message {
+        margin-top: 0.25rem;
+        color: var(--student-text);
+        font-family: var(--font-student-display);
+        font-size: 1.125rem;
+        font-weight: 800;
+        line-height: 1.35;
+        text-wrap: balance;
+    }
+
+    .student-generation-progress {
+        height: 0.7rem;
+        margin-top: 1rem;
+        overflow: hidden;
+        border-radius: 9999px;
+        background-color: #303652;
+    }
+
+    .student-generation-progress-fill {
+        position: relative;
+        height: 100%;
+        min-width: 0.5rem;
+        overflow: hidden;
+        border-radius: inherit;
+        background-color: var(--student-violet-strong);
+        transition: width 320ms var(--student-ease-out);
+    }
+
+    .student-generation-progress-fill::after {
+        position: absolute;
+        inset-block: 0;
+        left: -45%;
+        width: 45%;
+        background: linear-gradient(90deg, transparent, rgb(255 255 255 / 27%), transparent);
+        content: '';
+        animation: student-generation-shimmer 1250ms ease-in-out infinite;
+    }
+
+    .student-generation-tip {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.625rem;
+        margin-top: 1rem;
+        border-top: 1px solid rgb(255 255 255 / 8%);
+        padding-top: 0.875rem;
+        color: var(--student-text-muted);
+        font-size: 0.8rem;
+        line-height: 1.45;
+    }
+
+    .student-generation-tip svg {
+        width: 1.125rem;
+        height: 1.125rem;
+        flex: 0 0 auto;
+        color: var(--student-cyan);
+    }
+
+    .student-generation-tip p {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 0.5rem;
+    }
+
+    .student-generation-tip p > span:first-child {
+        color: var(--student-cyan);
+        font-weight: 700;
+    }
+
+    .student-generation-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-top: 1rem;
+        color: var(--student-text-subtle);
+        font-size: 0.8rem;
+        line-height: 1.4;
+    }
+
+    .student-generation-cancel,
+    .student-generation-retry {
+        display: inline-flex;
+        min-height: 2.75rem;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #525875;
+        border-radius: 0.75rem;
+        background-color: #252a43;
+        padding-inline: 1rem;
+        color: var(--student-text);
+        font-family: var(--font-student-display);
+        font-size: 0.875rem;
+        font-weight: 800;
+        touch-action: manipulation;
+        transition-property: background-color, border-color, color;
+        transition-duration: var(--student-motion-fast);
+    }
+
+    .student-generation-cancel:hover,
+    .student-generation-retry:hover {
+        border-color: #b6a2ff;
+        background-color: #34304c;
+    }
+
+    .student-generation-cancel:focus-visible,
+    .student-generation-retry:focus-visible {
+        outline: 3px solid #d5c9ff;
+        outline-offset: 3px;
+    }
+
+    .student-generation-error {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.875rem;
+        border: 1px solid rgb(255 180 169 / 32%);
+        border-radius: var(--student-radius-control);
+        background-color: #302530;
+        padding: 1rem;
+        color: #ffe1dc;
+    }
+
+    .student-generation-error .student-cassie {
+        width: 3.75rem;
+        height: 3.75rem;
+    }
+
+    .student-generation-error-title {
+        color: var(--student-coral);
+        font-family: var(--font-student-display);
+        font-size: 1rem;
+        font-weight: 800;
+    }
+
+    @keyframes student-cassie-thought {
+        to { opacity: 0.45; transform: translateY(-0.15rem) scale(0.9); }
+    }
+
+    @keyframes student-generation-shimmer {
+        to { left: 110%; }
+    }
+
+    @media (max-width: 40rem) {
+        .student-generation-state {
+            padding: 1rem;
+        }
+
+        .student-generation-main {
+            align-items: flex-start;
+            gap: 0.75rem;
+        }
+
+        .student-cassie {
+            width: 4.25rem;
+            height: 4.25rem;
+        }
+
+        .student-generation-message {
+            font-size: 1rem;
+        }
+
+        .student-generation-footer {
+            align-items: stretch;
+            flex-direction: column;
+        }
+
+        .student-generation-cancel {
+            width: 100%;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .student-cassie--thinking .student-cassie-thought,
+        .student-generation-progress-fill::after {
+            animation: none;
+        }
+
+        .student-generation-progress-fill::after {
+            left: 30%;
+            opacity: 0.35;
+        }
+    }
 }
 
 @layer components {

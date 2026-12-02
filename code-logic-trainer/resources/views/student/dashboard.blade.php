@@ -327,20 +327,40 @@
                         progress: 0,
                         statusMessage: '',
                         errorMessage: '',
+                        loadingMessages: [
+                            'Cassie is mapping the idea...',
+                            'Cassie is tracing a few code paths...',
+                            'Cassie is building questions to test your understanding...',
+                            'Cassie is checking your practice set...',
+                        ],
+                        loadingTips: [
+                            'Try tracing one value at a time through the code.',
+                            'Ask what changes after each loop iteration.',
+                            'Work a tiny example by hand before you run the code.',
+                        ],
+                        messageIndex: 0,
+                        tipIndex: 0,
                         _timer: null,
+                        _copyTimer: null,
                         startProgress() {
                             this.progress = 3;
-                            this.statusMessage = 'Preparing your practice quiz...';
+                            this.messageIndex = 0;
+                            this.tipIndex = 0;
+                            this.statusMessage = this.loadingMessages[this.messageIndex];
                             this._timer = setInterval(() => {
                                 if (this.progress < 98) {
                                     this.progress = Math.min(98, this.progress + Math.max(0.2, (98 - this.progress) * 0.05));
                                 }
-                                if (this.progress >= 75) this.statusMessage = 'Finalizing your questions...';
-                                else if (this.progress >= 25) this.statusMessage = 'Building code-tracing challenges...';
                             }, 400);
+                            this._copyTimer = setInterval(() => {
+                                this.messageIndex = (this.messageIndex + 1) % this.loadingMessages.length;
+                                this.tipIndex = (this.tipIndex + 1) % this.loadingTips.length;
+                                this.statusMessage = this.loadingMessages[this.messageIndex];
+                            }, 3200);
                         },
                         stopProgress() {
                             if (this._timer) { clearInterval(this._timer); this._timer = null; }
+                            if (this._copyTimer) { clearInterval(this._copyTimer); this._copyTimer = null; }
                         },
                         async generateQuiz() {
                             if (!this.topic.trim()) {
@@ -477,13 +497,37 @@
                         <button type="submit" :disabled="isGenerating" class="auth-primary-button inline-flex min-h-12 w-full items-center justify-center px-5 text-sm font-semibold disabled:cursor-wait disabled:opacity-70">
                             Start topic quiz
                         </button>
-                        <p x-show="errorMessage" x-text="errorMessage" x-cloak class="rounded-[var(--radius-control)] border border-rose-300/25 bg-rose-400/10 px-4 py-3 text-sm leading-5 text-rose-100" role="alert"></p>
+                        <div x-show="errorMessage" x-cloak class="student-generation-error" role="alert">
+                            <x-student-cassie state="oops" />
+                            <div class="min-w-0 flex-1">
+                                <p class="student-generation-error-title">Cassie hit a snag</p>
+                                <p x-text="errorMessage" class="mt-1 text-sm leading-5"></p>
+                                <button type="button" @click="generateQuiz()" class="student-generation-retry mt-3 min-h-11 px-4">
+                                    Try again
+                                </button>
+                            </div>
+                        </div>
                     </form>
 
-                    <div x-show="isGenerating" x-cloak class="mt-6 space-y-4" role="status" aria-live="polite">
-                        <p class="font-medium text-ink-soft" x-text="statusMessage"></p>
-                        <div class="h-2 overflow-hidden rounded-full bg-ink-700" role="progressbar" aria-label="Quiz generation progress" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(progress)">
-                            <div class="h-full rounded-full bg-accent-300 transition-[width] duration-300" :style="'width: ' + Math.round(progress) + '%'"></div>
+                    <div x-show="isGenerating" x-cloak class="student-generation-state mt-6" role="status" aria-live="polite" aria-busy="true">
+                        <div class="student-generation-main">
+                            <x-student-cassie />
+                            <div class="min-w-0">
+                                <p class="student-generation-eyebrow">Building your quiz</p>
+                                <p class="student-generation-message" x-text="statusMessage"></p>
+                            </div>
+                        </div>
+                        <div class="student-generation-progress" role="progressbar" aria-label="Estimated quiz generation progress"
+                            aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(progress)"
+                            :aria-valuetext="'Estimated ' + Math.round(progress) + '% while your quiz is prepared'">
+                            <div class="student-generation-progress-fill" :style="'width: ' + Math.round(progress) + '%'"></div>
+                        </div>
+                        <div class="student-generation-tip">
+                            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M9 18h6m-5 3h4m-2-19a7 7 0 0 0-4 12.7c.8.6 1.2 1.3 1.2 2.3h5.6c0-1 .4-1.7 1.2-2.3A7 7 0 0 0 12 2Z" stroke="currentColor"
+                                    stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                            <p><span>Practice tip</span><span x-text="loadingTips[tipIndex]"></span></p>
                         </div>
                     </div>
                 </section>
@@ -564,19 +608,42 @@
                     progress: 0,
                     errorMessage: '',
                     statusMessage: '',
+                    loadingMessages: [
+                        'Cassie is reading your course material...',
+                        'Cassie is finding the main ideas...',
+                        'Cassie is building questions from your source...',
+                        'Cassie is checking each question before you begin...',
+                    ],
+                    loadingTips: [
+                        'Your quiz is based on the content in this PDF.',
+                        'A short example can make a tricky concept easier to remember.',
+                        'You can review each answer after you finish.',
+                    ],
+                    messageIndex: 0,
+                    tipIndex: 0,
                     _timer: null,
+                    _copyTimer: null,
                     controller: null,
                     generationId: @js($documentGenerationId),
                     selectPdf(event) { this.fileName = event.target.files[0]?.name || ''; this.errorMessage = ''; },
                     startProgress() {
                         this.progress = 3;
-                        this.statusMessage = 'Uploading PDF and extracting text...';
+                        this.messageIndex = 0;
+                        this.tipIndex = 0;
+                        this.statusMessage = this.loadingMessages[this.messageIndex];
                         this._timer = setInterval(() => {
                             if (this.progress < 98) this.progress = Math.min(98, this.progress + Math.max(0.2, (98 - this.progress) * 0.05));
-                            this.statusMessage = this.progress >= 65 ? 'Generating and checking questions...' : 'Analyzing your course material...';
                         }, 500);
+                        this._copyTimer = setInterval(() => {
+                            this.messageIndex = (this.messageIndex + 1) % this.loadingMessages.length;
+                            this.tipIndex = (this.tipIndex + 1) % this.loadingTips.length;
+                            this.statusMessage = this.loadingMessages[this.messageIndex];
+                        }, 3200);
                     },
-                    stopProgress() { if (this._timer) { clearInterval(this._timer); this._timer = null; } },
+                    stopProgress() {
+                        if (this._timer) { clearInterval(this._timer); this._timer = null; }
+                        if (this._copyTimer) { clearInterval(this._copyTimer); this._copyTimer = null; }
+                    },
                     async cancelGeneration() {
                         if (!this.isGenerating) return;
                         this.controller?.abort();
@@ -731,7 +798,13 @@
                                 Generate quiz from PDF
                             </button>
                             <div x-show="errorMessage" x-cloak class="space-y-3">
-                                <p x-text="errorMessage" class="rounded-[var(--radius-control)] border border-rose-300/25 bg-rose-400/10 px-4 py-3 text-sm leading-5 text-rose-100" role="alert"></p>
+                                <div class="student-generation-error" role="alert">
+                                    <x-student-cassie state="oops" />
+                                    <div class="min-w-0 flex-1">
+                                        <p class="student-generation-error-title">Cassie hit a snag</p>
+                                        <p x-text="errorMessage" class="mt-1 text-sm leading-5"></p>
+                                    </div>
+                                </div>
                                 <div class="flex flex-wrap gap-3">
                                     <button type="button" @click="generateFromPdf()" class="app-secondary-button min-h-11 px-4 text-sm font-semibold">Retry</button>
                                     <a href="#topic" class="auth-link inline-flex min-h-11 items-center text-sm font-semibold">Switch to topic quiz</a>
@@ -739,13 +812,32 @@
                             </div>
                         </form>
 
-                        <div x-show="isGenerating" x-cloak class="space-y-4" role="status" aria-live="polite">
-                            <p class="font-medium text-ink-soft" x-text="statusMessage"></p>
-                            <div class="h-2 overflow-hidden rounded-full bg-ink-700" role="progressbar" aria-label="Document quiz generation progress" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(progress)">
-                                <div class="h-full rounded-full bg-accent-300 transition-[width] duration-300" :style="'width: ' + Math.round(progress) + '%'"></div>
+                        <div x-show="isGenerating" x-cloak class="student-generation-state" role="status" aria-live="polite" aria-busy="true">
+                            <div class="student-generation-main">
+                                <x-student-cassie />
+                                <div class="min-w-0">
+                                    <p class="student-generation-eyebrow">Making a quiz from your PDF</p>
+                                    <p class="student-generation-message" x-text="statusMessage"></p>
+                                </div>
                             </div>
-                            <p class="text-xs leading-5 text-ink-subtle">Keep this page open while the document is processed.</p>
-                            <button type="button" @click="cancelGeneration()" class="app-secondary-button min-h-11 px-5 text-sm font-semibold">Cancel upload / stop generation</button>
+                            <div class="student-generation-progress" role="progressbar" aria-label="Estimated document quiz generation progress"
+                                aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(progress)"
+                                :aria-valuetext="'Estimated ' + Math.round(progress) + '% while your document quiz is prepared'">
+                                <div class="student-generation-progress-fill" :style="'width: ' + Math.round(progress) + '%'"></div>
+                            </div>
+                            <div class="student-generation-tip">
+                                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                    <path d="M9 18h6m-5 3h4m-2-19a7 7 0 0 0-4 12.7c.8.6 1.2 1.3 1.2 2.3h5.6c0-1 .4-1.7 1.2-2.3A7 7 0 0 0 12 2Z" stroke="currentColor"
+                                        stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                                <p><span>While you wait</span><span x-text="loadingTips[tipIndex]"></span></p>
+                            </div>
+                            <div class="student-generation-footer">
+                                <p>Keep this page open while your document is processed.</p>
+                                <button type="button" @click="cancelGeneration()" class="student-generation-cancel min-h-11 px-4">
+                                    Cancel generation
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </details>

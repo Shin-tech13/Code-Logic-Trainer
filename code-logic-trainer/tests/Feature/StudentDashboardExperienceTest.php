@@ -144,6 +144,10 @@ test('new students see a low-pressure action-first dashboard instead of zero cou
         ->assertDontSee('Scheduled start times and countdowns are not published here yet')
         ->assertSee('Answer 10 PHP questions')
         ->assertSee('Build a quiz from a PDF')
+        ->assertSee('Cassie is thinking')
+        ->assertSee('Cassie hit a snag')
+        ->assertSee('student-generation-progress-fill', false)
+        ->assertSee('Cancel generation')
         ->assertSee('Start a quiz')
         ->assertDontSee('Choose your next practice')
         ->assertSee('<details>', false);
