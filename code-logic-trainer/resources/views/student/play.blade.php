@@ -830,7 +830,7 @@
                     slide.querySelector('.answer-selection-hint').textContent =
                         'Answer locked in.';
                     checkAnswer(slide, answer, false);
-                }));
+                });
 
                 fillSubmit?.addEventListener('click', () => {
                     if (!fillInput) return;

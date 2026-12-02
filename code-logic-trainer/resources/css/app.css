@@ -1073,6 +1073,7 @@ h3 {
     background-color: #232741;
     padding: 0.75rem 1rem;
     color: var(--student-text-soft);
+    cursor: pointer;
     touch-action: manipulation;
     transition-property: transform, background-color, border-color, box-shadow;
     transition-duration: var(--student-motion-fast);
