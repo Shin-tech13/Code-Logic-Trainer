@@ -41,8 +41,11 @@
                         <path d="M17 15 8 24l9 9M31 15l9 9-9 9M27 10l-6 28" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
                     </svg>
                     <div>
-                        <h2 class="font-bold text-ink-text">Your next coding challenge is on its way</h2>
-                        <p class="mt-1 text-sm leading-6 text-ink-subtle">There are no active challenges right now. Check back soon to practice PHP and earn badges.</p>
+                        <h2 class="font-bold text-ink-text">No active challenges right now</h2>
+                        <p class="mt-1 text-sm leading-6 text-ink-subtle">You can keep building your skills with a topic quiz.</p>
+                        <a href="{{ route('student.dashboard') }}#topic" class="auth-primary-button mt-4 inline-flex min-h-11 items-center justify-center px-4 text-sm font-semibold">
+                            Start a topic quiz
+                        </a>
                     </div>
                 </div>
             @endforelse

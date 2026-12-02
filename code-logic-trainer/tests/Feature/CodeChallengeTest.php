@@ -46,6 +46,16 @@ test('student can browse active challenges', function () {
         ->assertSee($challenge->badge_name);
 });
 
+test('empty challenge list offers a topic practice route', function () {
+    $student = User::factory()->create(['is_whitelisted' => true]);
+
+    $this->actingAs($student)
+        ->get(route('student.challenges.index'))
+        ->assertOk()
+        ->assertSee('No active challenges right now')
+        ->assertSee(route('student.dashboard').'#topic');
+});
+
 test('student challenge runner keeps the code editor and styles its reward state', function () {
     $student = User::factory()->create(['is_whitelisted' => true]);
     $challenge = makeCodeChallenge();
