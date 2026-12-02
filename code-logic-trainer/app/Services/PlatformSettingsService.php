@@ -3,15 +3,15 @@
 namespace App\Services;
 
 use App\Models\PlatformSetting;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 class PlatformSettingsService
 {
-    private const CACHE_PREFIX = 'platform-setting:';
+    private const CACHE_PREFIX = 'platform-setting:v2:';
 
     /** @return array<string, mixed> */
     public function defaults(): array
