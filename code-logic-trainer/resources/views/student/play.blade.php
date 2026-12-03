@@ -11,8 +11,8 @@
                         <p class="text-sm text-ink-subtle">{{ $session->language }} practice</p>
                         <h1 class="mt-1 break-words text-xl font-semibold tracking-normal text-ink-text">
                             {{ $session->topic }}</h1>
-                        <span class="app-filter-chip mt-2 inline-flex">
-                            {{ ucfirst($session->difficulty ?? 'intermediate') }} difficulty
+                        <span class="mt-2 inline-flex">
+                            <x-student-difficulty-badge :level="$session->difficulty ?? 'intermediate'" />
                         </span>
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:justify-end">

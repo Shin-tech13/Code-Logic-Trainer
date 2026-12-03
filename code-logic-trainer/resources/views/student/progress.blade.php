@@ -270,7 +270,23 @@
                                 : ($averageScore >= 80 ? 'bg-emerald-300' : ($averageScore >= 60 ? 'bg-amber-300' : 'bg-rose-300'));
                         @endphp
                         <article class="rounded-[var(--radius-control)] border border-white/10 bg-ink-900/45 p-4">
-                            <h3 class="text-sm font-semibold text-ink-text">{{ ucfirst($level) }}</h3>
+                            <h3 class="flex items-center gap-2 text-sm font-semibold text-ink-text">
+                                <span class="student-difficulty-bars" aria-hidden="true">
+                                    @for ($bar = 1; $bar <= 4; $bar++)
+                                        @php
+                                            $difficultyStep = match ($level) {
+                                                'beginner' => 1,
+                                                'intermediate' => 2,
+                                                'advanced' => 3,
+                                                'expert' => 4,
+                                                default => 1,
+                                            };
+                                        @endphp
+                                        <span class="{{ $bar <= $difficultyStep ? 'is-filled' : '' }}"></span>
+                                    @endfor
+                                </span>
+                                {{ ucfirst($level) }}
+                            </h3>
                             @if ($difficultySummary)
                                 <p class="mt-3 font-mono text-xl tabular-nums {{ $averageColor }}">{{ number_format($averageScore, 1) }}%</p>
                                 <p class="mt-1 text-xs text-ink-subtle">Average · {{ $difficultySummary['attempts'] }} {{ \Illuminate\Support\Str::plural('attempt', $difficultySummary['attempts']) }}</p>

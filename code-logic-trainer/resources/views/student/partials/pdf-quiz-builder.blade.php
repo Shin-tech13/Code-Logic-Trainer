@@ -210,24 +210,30 @@
                 </div>
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
-                        <label for="document-format" class="student-dashboard-field-label">Question format</label>
-                        <x-searchable-select
-                            id="document-format"
-                            name="quiz_format"
-                            :options="[
-                                ['value' => 'multiple_choice', 'label' => 'Multiple choice'],
-                                ['value' => 'fill_in_the_blank', 'label' => 'Fill in the blank'],
-                            ]"
-                            value="multiple_choice"
-                            placeholder="Choose a question format"
-                            search-placeholder="Search formats"
-                            x-model="quizFormat"
-                        />
-                        <p class="mt-1 text-sm leading-5 text-ink-subtle" x-text="quizFormat === 'multiple_choice' ? 'Four answer choices.' : 'Type a short answer.'"></p>
-                    </div>
-                    <div>
                         @include('student.partials.quiz-difficulty-picker', ['model' => 'difficulty', 'idPrefix' => 'document'])
                     </div>
+                    <fieldset id="document-format">
+                        <legend class="student-dashboard-field-label">Question format</legend>
+                        <div class="mt-2 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Question format">
+                            <label for="document-format-multiple-choice" class="block cursor-pointer">
+                                <input id="document-format-multiple-choice" type="radio" name="quiz_format"
+                                    value="multiple_choice" x-model="quizFormat" @change="rememberFormat"
+                                    @checked(true) class="peer sr-only">
+                                <span class="flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-white/10 bg-ink-900/60 px-3 text-center text-sm font-medium text-ink-muted peer-checked:border-accent-300/70 peer-checked:bg-accent-500/12 peer-checked:font-semibold peer-checked:text-accent-100 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-300">
+                                    Multiple choice
+                                </span>
+                            </label>
+                            <label for="document-format-fill-blank" class="block cursor-pointer">
+                                <input id="document-format-fill-blank" type="radio" name="quiz_format"
+                                    value="fill_in_the_blank" x-model="quizFormat" @change="rememberFormat"
+                                    class="peer sr-only">
+                                <span class="flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-white/10 bg-ink-900/60 px-3 text-center text-sm font-medium text-ink-muted peer-checked:border-accent-300/70 peer-checked:bg-accent-500/12 peer-checked:font-semibold peer-checked:text-accent-100 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-300">
+                                    Fill in the blank
+                                </span>
+                            </label>
+                        </div>
+                        <p class="mt-1 text-sm leading-5 text-ink-subtle" x-text="quizFormat === 'multiple_choice' ? 'Four answer choices.' : 'Type a short answer.'"></p>
+                    </fieldset>
                 </div>
                 <div>
                     <label for="document-dart-mode" class="student-dashboard-field-label">Dart mode <span class="font-normal text-ink-subtle">(optional)</span></label>

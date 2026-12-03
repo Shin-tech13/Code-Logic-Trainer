@@ -192,53 +192,53 @@
             <input type="text" id="topic-input" x-ref="topic" x-model="topic" @input="errorMessage = ''" :aria-invalid="errorMessage ? 'true' : null" aria-required="true" maxlength="255" placeholder="Arrays, loops, functions" class="auth-input student-dashboard-topic-input">
         </div>
 
-        @include('student.partials.quiz-difficulty-picker', ['model' => 'difficulty', 'idPrefix' => 'topic'])
+        <div class="student-dashboard-choice-row">
+            @include('student.partials.quiz-difficulty-picker', ['model' => 'difficulty', 'idPrefix' => 'topic'])
 
-        <fieldset>
-            <legend class="student-dashboard-field-label">Question format</legend>
-            <div class="mt-2 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Question format">
-                <label for="topic-format-multiple-choice" class="block cursor-pointer">
-                    <input id="topic-format-multiple-choice" type="radio" name="quiz_format"
-                        value="multiple_choice" x-model="quizFormat" @change="rememberFormat"
-                        @checked(true) class="peer sr-only">
-                    <span class="flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-white/10 bg-ink-900/60 px-3 text-center text-sm font-medium text-ink-muted transition-colors peer-checked:border-accent-300/40 peer-checked:bg-accent-300/10 peer-checked:text-accent-100 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-300">
-                        Multiple choice
-                    </span>
-                </label>
-                <label for="topic-format-fill-blank" class="block cursor-pointer">
-                    <input id="topic-format-fill-blank" type="radio" name="quiz_format"
-                        value="fill_in_the_blank" x-model="quizFormat" @change="rememberFormat"
-                        class="peer sr-only">
-                    <span class="flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-white/10 bg-ink-900/60 px-3 text-center text-sm font-medium text-ink-muted transition-colors peer-checked:border-emerald-300/40 peer-checked:bg-emerald-300/10 peer-checked:text-emerald-100 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-300">
-                        Fill in the blank
-                    </span>
-                </label>
-            </div>
-        </fieldset>
+            <fieldset>
+                <legend class="student-dashboard-field-label">Question format</legend>
+                <div class="mt-2 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Question format">
+                    <label for="topic-format-multiple-choice" class="block cursor-pointer">
+                        <input id="topic-format-multiple-choice" type="radio" name="quiz_format"
+                            value="multiple_choice" x-model="quizFormat" @change="rememberFormat"
+                            @checked(true) class="peer sr-only">
+                        <span class="flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-white/10 bg-ink-900/60 px-3 text-center text-sm font-medium text-ink-muted peer-checked:border-accent-300/70 peer-checked:bg-accent-500/12 peer-checked:font-semibold peer-checked:text-accent-100 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-300">
+                            Multiple choice
+                        </span>
+                    </label>
+                    <label for="topic-format-fill-blank" class="block cursor-pointer">
+                        <input id="topic-format-fill-blank" type="radio" name="quiz_format"
+                            value="fill_in_the_blank" x-model="quizFormat" @change="rememberFormat"
+                            class="peer sr-only">
+                        <span class="flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-white/10 bg-ink-900/60 px-3 text-center text-sm font-medium text-ink-muted peer-checked:border-accent-300/70 peer-checked:bg-accent-500/12 peer-checked:font-semibold peer-checked:text-accent-100 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-300">
+                            Fill in the blank
+                        </span>
+                    </label>
+                </div>
+            </fieldset>
+        </div>
 
-        @if ($recentTopics->isNotEmpty())
+        @php
+            $topicSuggestions = collect($recentTopics ?? [])
+                ->merge($suggestedTopics ?? [])
+                ->filter(fn ($topicSuggestion) => is_string($topicSuggestion) && trim($topicSuggestion) !== '')
+                ->map(fn ($topicSuggestion) => trim($topicSuggestion))
+                ->unique()
+                ->take(8)
+                ->values();
+        @endphp
+        @if ($topicSuggestions->isNotEmpty())
             <div>
-                <p class="student-dashboard-field-label">Recent topics</p>
-                <div class="student-dashboard-topic-chips" aria-label="Choose a recent topic">
-                    @foreach ($recentTopics as $recentTopic)
-                        <button type="button" @click="topic = @js($recentTopic)" class="student-dashboard-topic-chip min-h-11">
-                            {{ $recentTopic }}
+                <p class="student-dashboard-field-label">Topics</p>
+                <div class="student-dashboard-topic-chips" aria-label="Choose a recent or suggested topic">
+                    @foreach ($topicSuggestions as $topicSuggestion)
+                        <button type="button" @click="topic = @js($topicSuggestion)" class="student-dashboard-topic-chip min-h-11">
+                            {{ $topicSuggestion }}
                         </button>
                     @endforeach
                 </div>
             </div>
         @endif
-
-        <div>
-            <p class="student-dashboard-field-label">Suggestions</p>
-            <div class="student-dashboard-topic-chips" aria-label="Suggested programming topics">
-                @foreach ($suggestedTopics as $suggestedTopic)
-                    <button type="button" @click="topic = @js($suggestedTopic)" class="student-dashboard-topic-chip min-h-11">
-                        {{ $suggestedTopic }}
-                    </button>
-                @endforeach
-            </div>
-        </div>
 
         <details class="student-dashboard-options">
             <summary>

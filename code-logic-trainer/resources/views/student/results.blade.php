@@ -55,8 +55,8 @@
                                 Quiz complete
                             </h1>
                             <p class="mt-2 text-sm leading-6 text-ink-muted">{{ $session->language }} · {{ $session->topic }}</p>
-                            <span class="app-filter-chip mt-2 inline-flex">
-                                {{ ucfirst($session->difficulty ?? 'intermediate') }} difficulty
+                            <span class="mt-2 inline-flex">
+                                <x-student-difficulty-badge :level="$session->difficulty ?? 'intermediate'" />
                             </span>
                         </div>
                         <span class="student-results-level">Level {{ $currentLevel }}</span>

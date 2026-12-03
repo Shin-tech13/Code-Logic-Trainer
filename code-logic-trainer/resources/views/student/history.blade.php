@@ -235,7 +235,7 @@
                                                                     <h3 class="text-base font-medium text-ink-text">{{ $attempt['title'] }}</h3>
                                                                     <span class="app-filter-chip">{{ $attempt['type'] === 'live' ? 'Live class' : 'Self-study' }}</span>
                                                                     @if ($attempt['difficulty'])
-                                                                        <span class="app-filter-chip">{{ ucfirst($attempt['difficulty']) }} difficulty</span>
+                                                                        <x-student-difficulty-badge :level="$attempt['difficulty']" />
                                                                     @endif
                                                                     @if ($attempt['is_personal_best'])
                                                                         <span class="text-xs text-ink-muted">Personal best</span>
