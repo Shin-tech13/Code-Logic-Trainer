@@ -51,11 +51,10 @@ RUN sed -i 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available
 RUN sed -i 's!/var/www/!/var/www/html/public!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
 
 # Enable Apache rewrite, compression, cache, and header modules.
-RUN apt-get update && apt-get install -y libapache2-mod-brotli && apt-get clean && rm -rf /var/lib/apt/lists/* \
-    && a2enmod rewrite headers expires deflate filter \
-    && a2enmod brotli
+RUN a2enmod rewrite headers expires deflate filter brotli
 COPY docker/apache-performance.conf /etc/apache2/conf-available/apache-performance.conf
 RUN a2enconf apache-performance
+RUN apachectl -t
 
 # Install PHP dependencies
 RUN composer install --no-dev --optimize-autoloader
