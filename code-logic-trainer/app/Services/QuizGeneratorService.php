@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Exceptions\InvalidQuizOutputException;
+use App\Exceptions\QuizProviderConfigurationException;
+use App\Exceptions\QuizProviderException;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
@@ -16,7 +18,7 @@ class QuizGeneratorService
     ) {}
 
     /**
-     * @return array<int, array{question_text: string, options: array<int,string>, question_type: string, correct_answer: string, accepted_answers: array<int,string>, explanation: string, needs_review: bool}>
+     * @return array<int, array{question_text: string, options: array<int,string>, question_type: string, correct_answer: string, accepted_answers: array<int,string>, case_sensitive: bool, explanation: string, needs_review: bool}>
      */
     public function generateDocumentQuizFromText(
         string $sourceText,
@@ -30,7 +32,7 @@ class QuizGeneratorService
 
         $questionLimit = $count !== null && $count > 0 ? min($count, 150) : 150;
         try {
-            $parsedExam = $difficulty === 'intermediate'
+            $parsedExam = $format === 'multiple_choice' && $difficulty === 'intermediate'
                 ? app(ExamQuestionParser::class)->parse($sourceText, $count, $format)
                 : null;
         } catch (InvalidQuizOutputException $exception) {
@@ -61,6 +63,7 @@ class QuizGeneratorService
         $questions = [];
         $seenQuestions = [];
         $chunkCount = count($chunks);
+        $lastGenerationFailure = null;
 
         foreach ($chunks as $index => $chunk) {
             $remaining = $questionLimit - count($questions);
@@ -74,7 +77,7 @@ class QuizGeneratorService
                 : min(50, (int) ceil($remaining / $chunksLeft));
             $chunkQuestionLimit = max(1, $chunkQuestionLimit);
             $prompt = $this->documentPromptBuilder->build($chunk, $chunkQuestionLimit, $format, $difficulty);
-            $chunkQuestions = $this->providerResolver->generateQuiz([
+            $params = [
                 'prompt' => $prompt,
                 'format' => $format,
                 'count' => $chunkQuestionLimit,
@@ -82,7 +85,39 @@ class QuizGeneratorService
                 'exact_count' => false,
                 'prefer_gemini' => $preferGemini,
                 'cache_for_user' => false,
-            ]);
+            ];
+            $topUpPromptBuilder = $format === 'fill_in_the_blank'
+                ? fn (int $missingCount, array $generatedQuestions): array => [
+                    'prompt' => $this->documentPromptBuilder->build(
+                        $chunk,
+                        $missingCount,
+                        $format,
+                        $difficulty,
+                        array_column($generatedQuestions, 'question_text'),
+                    ),
+                ]
+                : null;
+
+            try {
+                $chunkQuestions = $this->providerResolver->generateQuiz($params, $topUpPromptBuilder);
+            } catch (InvalidQuizOutputException|QuizProviderException|QuizProviderConfigurationException $exception) {
+                if ($format !== 'fill_in_the_blank') {
+                    throw $exception;
+                }
+
+                $lastGenerationFailure = $exception;
+                Log::channel('stderr')->warning('A document chunk did not produce usable fill-in-the-blank questions; continuing with the remaining source.', [
+                    'provider' => $exception->providerName,
+                    'reason_code' => $exception instanceof InvalidQuizOutputException
+                        ? $exception->reasonCode
+                        : ($exception instanceof QuizProviderException ? $exception->providerErrorCode : $exception->reasonCode),
+                    'chunk_index' => $index + 1,
+                    'chunk_count' => $chunkCount,
+                    'request_id' => $requestId,
+                ]);
+
+                continue;
+            }
 
             foreach ($chunkQuestions as $question) {
                 $identity = mb_strtolower(
@@ -101,29 +136,47 @@ class QuizGeneratorService
             }
         }
 
+        if ($format === 'fill_in_the_blank' && $questions === []) {
+            throw $lastGenerationFailure ?? new InvalidQuizOutputException('none', 'no_valid_questions');
+        }
+
         return array_slice($questions, 0, $questionLimit);
     }
 
     /**
-     * @return array<int, array{question_text: string, options: array<int,string>, question_type: string, correct_answer: string, accepted_answers: array<int,string>, explanation: string, needs_review: bool}>
+     * @return array<int, array{question_text: string, options: array<int,string>, question_type: string, correct_answer: string, accepted_answers: array<int,string>, case_sensitive: bool, explanation: string, needs_review: bool}>
      */
     public function generateStudentQuiz(
         string $language,
         string $topic,
         int $count = 10,
         string $difficulty = 'intermediate',
+        string $format = 'multiple_choice',
     ): array {
         $count = max(5, min(20, $count));
-
-        return $this->providerResolver->generateQuiz([
-            'prompt' => $this->topicPromptBuilder->build($language, $topic, $count, $difficulty),
-            'format' => 'multiple_choice',
+        $params = [
+            'prompt' => $this->topicPromptBuilder->build($language, $topic, $count, $difficulty, $format),
+            'format' => $format,
             'count' => $count,
             'difficulty' => $difficulty,
-            'exact_count' => true,
+            'exact_count' => $format === 'multiple_choice',
             'prefer_gemini' => false,
             'cache_for_user' => true,
-        ]);
+        ];
+        $topUpPromptBuilder = $format === 'fill_in_the_blank'
+            ? fn (int $missingCount, array $generatedQuestions): array => [
+                'prompt' => $this->topicPromptBuilder->build(
+                    $language,
+                    $topic,
+                    $missingCount,
+                    $difficulty,
+                    $format,
+                    array_column($generatedQuestions, 'question_text'),
+                ),
+            ]
+            : null;
+
+        return $this->providerResolver->generateQuiz($params, $topUpPromptBuilder);
     }
 
     private function ensureAiEnabled(): void

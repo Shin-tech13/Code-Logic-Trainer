@@ -4,6 +4,7 @@
         topic: @js(request('practice_topic', '')),
         dartMode: '',
         difficulty: 'intermediate',
+        quizFormat: 'multiple_choice',
         isGenerating: false,
         timerEnabled: false,
         showMoreLanguages: false,
@@ -29,6 +30,8 @@
             try {
                 const saved = window.localStorage.getItem('student-quiz-difficulty');
                 if (['beginner', 'intermediate', 'advanced', 'expert'].includes(saved)) this.difficulty = saved;
+                const savedFormat = window.localStorage.getItem('student-quiz-format');
+                if (['multiple_choice', 'fill_in_the_blank'].includes(savedFormat)) this.quizFormat = savedFormat;
             } catch (error) {
                 if (typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'SecurityError') {
                     console.warn('Quiz preferences are unavailable because local storage is disabled.', error);
@@ -43,6 +46,17 @@
             } catch (error) {
                 if (typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'SecurityError') {
                     console.warn('Quiz preferences could not be saved because local storage is disabled.', error);
+                    return;
+                }
+                throw error;
+            }
+        },
+        rememberFormat() {
+            try {
+                window.localStorage.setItem('student-quiz-format', this.quizFormat);
+            } catch (error) {
+                if (typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'SecurityError') {
+                    console.warn('Quiz format could not be saved because local storage is disabled.', error);
                     return;
                 }
                 throw error;
@@ -95,6 +109,7 @@
                         language: this.language,
                         topic: this.topic.trim(),
                         difficulty: this.difficulty,
+                        quiz_format: this.quizFormat,
                         seconds_per_question: secondsPerQuestion,
                         timer_enabled: this.timerEnabled,
                         dart_mode: this.dartMode,
@@ -119,6 +134,7 @@
             }
         }
     }"
+    x-effect="if (quizFormat === 'fill_in_the_blank' && dartMode === 'answer_selector') dartMode = ''"
     x-init="initializeDifficulty()">
     <div class="student-dashboard-topic-heading">
         <div>
@@ -178,6 +194,28 @@
 
         @include('student.partials.quiz-difficulty-picker', ['model' => 'difficulty', 'idPrefix' => 'topic'])
 
+        <fieldset>
+            <legend class="student-dashboard-field-label">Question format</legend>
+            <div class="mt-2 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Question format">
+                <label for="topic-format-multiple-choice" class="block cursor-pointer">
+                    <input id="topic-format-multiple-choice" type="radio" name="quiz_format"
+                        value="multiple_choice" x-model="quizFormat" @change="rememberFormat"
+                        @checked(true) class="peer sr-only">
+                    <span class="flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-white/10 bg-ink-900/60 px-3 text-center text-sm font-medium text-ink-muted transition-colors peer-checked:border-accent-300/40 peer-checked:bg-accent-300/10 peer-checked:text-accent-100 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-300">
+                        Multiple choice
+                    </span>
+                </label>
+                <label for="topic-format-fill-blank" class="block cursor-pointer">
+                    <input id="topic-format-fill-blank" type="radio" name="quiz_format"
+                        value="fill_in_the_blank" x-model="quizFormat" @change="rememberFormat"
+                        class="peer sr-only">
+                    <span class="flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-white/10 bg-ink-900/60 px-3 text-center text-sm font-medium text-ink-muted transition-colors peer-checked:border-emerald-300/40 peer-checked:bg-emerald-300/10 peer-checked:text-emerald-100 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-300">
+                        Fill in the blank
+                    </span>
+                </label>
+            </div>
+        </fieldset>
+
         @if ($recentTopics->isNotEmpty())
             <div>
                 <p class="student-dashboard-field-label">Recent topics</p>
@@ -207,6 +245,7 @@
                 <span>Options</span>
                 <span class="student-dashboard-options-summary">
                     10 questions · <span x-text="difficulty.charAt(0).toUpperCase() + difficulty.slice(1)">Intermediate</span>
+                    · <span x-text="quizFormat === 'multiple_choice' ? 'Multiple choice' : 'Fill in the blank'"></span>
                     · <span x-text="timerEnabled ? 'Timer on' : 'Timer off'"></span>
                     · <span x-text="dartMode ? 'Dart mode on' : 'Dart mode off'"></span>
                 </span>
@@ -227,17 +266,20 @@
                 </div>
                 <div>
                     <label for="topic-dart-mode" class="student-dashboard-field-label">Dart mode <span class="font-normal text-ink-subtle">(optional)</span></label>
-                    <x-searchable-select
-                        id="topic-dart-mode"
-                        name="dart_mode"
-                        :options="$dartModeOptions"
-                        value=""
-                        placeholder="Off"
-                        search-placeholder="Search dart modes"
-                        x-model="dartMode"
-                        class="mt-2"
-                    />
-                    <p class="mt-1 text-sm text-ink-subtle">NODE is calculated on the server and does not change quiz accuracy.</p>
+                    <select id="topic-dart-mode" name="dart_mode" x-model="dartMode" class="auth-input mt-2 min-h-11">
+                        @foreach ($dartModeOptions as $dartModeOption)
+                            <option value="{{ $dartModeOption['value'] }}"
+                                :disabled="quizFormat === 'fill_in_the_blank' && @js($dartModeOption['value'] === 'answer_selector')">
+                                {{ $dartModeOption['label'] }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <p x-show="quizFormat === 'fill_in_the_blank'" x-cloak class="mt-1 text-sm text-amber-100">
+                        Answer selector is unavailable for fill-in-the-blank questions.
+                    </p>
+                    <p x-show="quizFormat === 'multiple_choice'" x-cloak class="mt-1 text-sm text-ink-subtle">
+                        NODE is calculated on the server and does not change quiz accuracy.
+                    </p>
                 </div>
                 <p class="text-sm text-ink-subtle">Question count is fixed at 10 for topic quizzes.</p>
             </div>

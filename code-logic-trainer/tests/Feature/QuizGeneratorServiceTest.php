@@ -83,6 +83,46 @@ test('topic quiz prompts include the selected difficulty rubric', function () {
     ) && str_contains($request['messages'][1]['content'], 'about 20 lines'));
 });
 
+test('topic fill-in-the-blank format reaches the provider prompt', function () {
+    config([
+        'services.groq.api_key' => 'test-key',
+        'services.groq.model' => 'openai/gpt-oss-120b',
+    ]);
+
+    $questions = [];
+    for ($index = 1; $index <= 5; $index++) {
+        $questions[] = [
+            'question_text' => "Which keyword declares a constant? _____ ({$index})",
+            'options' => [],
+            'correct_answer' => 'const',
+            'accepted_answers' => ['CONST'],
+            'case_sensitive' => false,
+            'explanation' => 'The const keyword declares a constant.',
+        ];
+    }
+
+    Http::fake([
+        'api.groq.com/openai/v1/chat/completions' => Http::response([
+            'choices' => [[
+                'message' => ['content' => json_encode(['questions' => $questions])],
+            ]],
+        ]),
+    ]);
+
+    expect(app(QuizGeneratorService::class)->generateStudentQuiz(
+        'PHP',
+        'constants',
+        5,
+        'intermediate',
+        'fill_in_the_blank',
+    ))->toHaveCount(5);
+
+    Http::assertSent(fn ($request) => str_contains(
+        $request['messages'][1]['content'],
+        'Requested format: fill_in_the_blank',
+    ) && str_contains($request['messages'][1]['content'], 'exactly one blank'));
+});
+
 test('document quiz prompts apply difficulty while grounding questions in source material', function () {
     config([
         'services.groq.api_key' => 'test-key',

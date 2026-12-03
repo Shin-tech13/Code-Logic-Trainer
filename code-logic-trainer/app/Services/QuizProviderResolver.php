@@ -8,6 +8,7 @@ use App\Exceptions\QuizProviderConfigurationException;
 use App\Exceptions\QuizProviderException;
 use App\Services\QuizProviders\GeminiQuizProvider;
 use App\Services\QuizProviders\GroqQuizProvider;
+use Closure;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -43,9 +44,9 @@ class QuizProviderResolver
 
     /**
      * @param  array{prompt: string, format: string, count: int, difficulty?: string, exact_count?: bool, prefer_gemini?: bool, cache_for_user?: bool}  $params
-     * @return array<int, array{question_text: string, options: array<int,string>, question_type: string, correct_answer: string, accepted_answers: array<int,string>, explanation: string, needs_review: bool}>
+     * @return array<int, array{question_text: string, options: array<int,string>, question_type: string, correct_answer: string, accepted_answers: array<int,string>, case_sensitive: bool, explanation: string, needs_review: bool}>
      */
-    public function generateQuiz(array $params): array
+    public function generateQuiz(array $params, ?Closure $topUpPromptBuilder = null): array
     {
         $this->assertFeatureEnabled();
 
@@ -72,7 +73,48 @@ class QuizProviderResolver
             }
         }
 
-        $questions = $this->generateWithFallback($params, $providers);
+        $initialFailure = null;
+        try {
+            $questions = $this->generateWithFallback($params, $providers);
+        } catch (InvalidQuizOutputException $exception) {
+            if ($topUpPromptBuilder === null) {
+                throw $exception;
+            }
+
+            $initialFailure = $exception;
+            $questions = [];
+        }
+
+        if ($topUpPromptBuilder !== null && count($questions) < $params['count']) {
+            $missingCount = $params['count'] - count($questions);
+            $topUpParams = array_merge(
+                $params,
+                $topUpPromptBuilder($missingCount, $questions),
+                ['count' => $missingCount, 'exact_count' => false, 'cache_for_user' => false],
+            );
+
+            try {
+                $topUpQuestions = $this->generateWithFallback($topUpParams, $providers);
+                $questions = $this->mergeUniqueQuestions($questions, $topUpQuestions);
+            } catch (InvalidQuizOutputException|QuizProviderException|QuizProviderConfigurationException $exception) {
+                if ($questions === []) {
+                    throw $exception;
+                }
+
+                Log::channel('stderr')->warning('AI fill-in-the-blank top-up failed; returning the valid partial quiz.', [
+                    'provider' => $exception->providerName,
+                    'reason_code' => $exception instanceof InvalidQuizOutputException
+                        ? $exception->reasonCode
+                        : ($exception instanceof QuizProviderException ? $exception->providerErrorCode : $exception->reasonCode),
+                    'valid_question_count' => count($questions),
+                    'requested_question_count' => $params['count'],
+                ]);
+            }
+        }
+
+        if ($topUpPromptBuilder !== null && $questions === []) {
+            throw $initialFailure ?? new InvalidQuizOutputException($providers[0]->name(), 'no_valid_questions');
+        }
 
         if ($cacheKey !== null) {
             try {
@@ -94,7 +136,7 @@ class QuizProviderResolver
     /**
      * @param  array{prompt: string, format: string, count: int, difficulty?: string, exact_count?: bool, prefer_gemini?: bool, cache_for_user?: bool}  $params
      * @param  array<int, QuizProvider>  $providers
-     * @return array<int, array{question_text: string, options: array<int,string>, question_type: string, correct_answer: string, accepted_answers: array<int,string>, explanation: string, needs_review: bool}>
+     * @return array<int, array{question_text: string, options: array<int,string>, question_type: string, correct_answer: string, accepted_answers: array<int,string>, case_sensitive: bool, explanation: string, needs_review: bool}>
      */
     private function generateWithFallback(array $params, array $providers): array
     {
@@ -245,7 +287,7 @@ class QuizProviderResolver
         }
 
         $identity = [
-            'version' => 1,
+            'version' => 2,
             'user_id' => $userId,
             'prompt' => $params['prompt'],
             'format' => $params['format'],
@@ -256,6 +298,38 @@ class QuizProviderResolver
             'gemini_model' => config('services.gemini.model'),
         ];
 
-        return 'ai-quiz-result:v1:'.hash('sha256', json_encode($identity, JSON_THROW_ON_ERROR));
+        return 'ai-quiz-result:v2:'.hash('sha256', json_encode($identity, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $questions
+     * @param  array<int, array<string, mixed>>  $additionalQuestions
+     * @return array<int, array<string, mixed>>
+     */
+    private function mergeUniqueQuestions(array $questions, array $additionalQuestions): array
+    {
+        $seen = [];
+        foreach ($questions as $question) {
+            $identity = mb_strtolower(
+                preg_replace('/\s+/u', ' ', trim((string) $question['question_text'])) ?? trim((string) $question['question_text']),
+                'UTF-8',
+            );
+            $seen[$identity] = true;
+        }
+
+        foreach ($additionalQuestions as $question) {
+            $identity = mb_strtolower(
+                preg_replace('/\s+/u', ' ', trim((string) $question['question_text'])) ?? trim((string) $question['question_text']),
+                'UTF-8',
+            );
+            if (isset($seen[$identity])) {
+                continue;
+            }
+
+            $questions[] = $question;
+            $seen[$identity] = true;
+        }
+
+        return $questions;
     }
 }

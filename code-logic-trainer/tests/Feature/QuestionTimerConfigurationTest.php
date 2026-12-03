@@ -57,7 +57,7 @@ test('student topic quiz saves the normalized timer and renders that countdown',
     $this->mock(QuizGeneratorService::class, function ($mock) use ($generatedQuestion) {
         $mock->shouldReceive('generateStudentQuiz')
             ->once()
-            ->with('PHP', 'Arrays', 10, 'intermediate')
+            ->with('PHP', 'Arrays', 10, 'intermediate', 'multiple_choice')
             ->andReturn([$generatedQuestion]);
     });
 
@@ -93,7 +93,7 @@ test('student topic quiz has no time limit by default', function () {
     $this->mock(QuizGeneratorService::class, function ($mock) use ($generatedQuestion) {
         $mock->shouldReceive('generateStudentQuiz')
             ->once()
-            ->with('PHP', 'Arrays', 10, 'intermediate')
+            ->with('PHP', 'Arrays', 10, 'intermediate', 'multiple_choice')
             ->andReturn([$generatedQuestion]);
     });
 

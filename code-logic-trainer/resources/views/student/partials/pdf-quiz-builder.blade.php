@@ -35,6 +35,8 @@
             try {
                 const saved = window.localStorage.getItem('student-quiz-difficulty');
                 if (['beginner', 'intermediate', 'advanced', 'expert'].includes(saved)) this.difficulty = saved;
+                const savedFormat = window.localStorage.getItem('student-quiz-format');
+                if (['multiple_choice', 'fill_in_the_blank'].includes(savedFormat)) this.quizFormat = savedFormat;
             } catch (error) {
                 if (typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'SecurityError') {
                     console.warn('Quiz preferences are unavailable because local storage is disabled.', error);
@@ -49,6 +51,17 @@
             } catch (error) {
                 if (typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'SecurityError') {
                     console.warn('Quiz preferences could not be saved because local storage is disabled.', error);
+                    return;
+                }
+                throw error;
+            }
+        },
+        rememberFormat() {
+            try {
+                window.localStorage.setItem('student-quiz-format', this.quizFormat);
+            } catch (error) {
+                if (typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'SecurityError') {
+                    console.warn('Quiz format could not be saved because local storage is disabled.', error);
                     return;
                 }
                 throw error;
@@ -143,6 +156,8 @@
             }
         }
     }"
+    x-effect="if (quizFormat === 'fill_in_the_blank' && dartMode === 'answer_selector') dartMode = ''"
+    x-on:searchable-select-change="if ($event.detail.name === 'quiz_format') rememberFormat()"
     x-init="initializeDifficulty()">
     <details>
         <summary class="student-dashboard-pdf-summary">
@@ -216,16 +231,20 @@
                 </div>
                 <div>
                     <label for="document-dart-mode" class="student-dashboard-field-label">Dart mode <span class="font-normal text-ink-subtle">(optional)</span></label>
-                    <x-searchable-select
-                        id="document-dart-mode"
-                        name="dart_mode"
-                        :options="$dartModeOptions"
-                        value=""
-                        placeholder="Off"
-                        search-placeholder="Search dart modes"
-                        x-model="dartMode"
-                    />
-                    <p class="mt-1 text-sm text-ink-subtle">Answer selector requires multiple-choice questions.</p>
+                    <select id="document-dart-mode" name="dart_mode" x-model="dartMode" class="auth-input mt-2 min-h-11">
+                        @foreach ($dartModeOptions as $dartModeOption)
+                            <option value="{{ $dartModeOption['value'] }}"
+                                :disabled="quizFormat === 'fill_in_the_blank' && @js($dartModeOption['value'] === 'answer_selector')">
+                                {{ $dartModeOption['label'] }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <p x-show="quizFormat === 'fill_in_the_blank'" x-cloak class="mt-1 text-sm text-amber-100">
+                        Answer selector is unavailable for fill-in-the-blank questions.
+                    </p>
+                    <p x-show="quizFormat === 'multiple_choice'" x-cloak class="mt-1 text-sm text-ink-subtle">
+                        NODE is calculated on the server and does not change quiz accuracy.
+                    </p>
                 </div>
                 <div>
                     <label for="document-pdf" class="student-dashboard-field-label">PDF file</label>

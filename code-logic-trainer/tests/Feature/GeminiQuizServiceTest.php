@@ -36,6 +36,7 @@ test('document quiz generation supports fill-in-the-blank and limits positive co
             'options' => [],
             'correct_answer' => 'foreach',
             'accepted_answers' => ['FOREACH'],
+            'case_sensitive' => false,
             'explanation' => 'foreach iterates over arrays and objects.',
             'needs_review' => false,
         ],
@@ -44,6 +45,7 @@ test('document quiz generation supports fill-in-the-blank and limits positive co
             'options' => [],
             'correct_answer' => 'while',
             'accepted_answers' => [],
+            'case_sensitive' => false,
             'explanation' => 'while repeats while a condition is true.',
             'needs_review' => true,
         ],
@@ -52,6 +54,7 @@ test('document quiz generation supports fill-in-the-blank and limits positive co
             'options' => [],
             'correct_answer' => 'do while',
             'accepted_answers' => [],
+            'case_sensitive' => false,
             'explanation' => 'It is beyond the requested question count.',
             'needs_review' => false,
         ],
@@ -67,10 +70,11 @@ test('document quiz generation supports fill-in-the-blank and limits positive co
     expect($questions)->toHaveCount(2)
         ->and($questions[0]['question_type'])->toBe('fill_in_the_blank')
         ->and($questions[0]['options'])->toBe([])
-        ->and($questions[0]['accepted_answers'])->toBe(['foreach', 'FOREACH']);
+        ->and($questions[0]['accepted_answers'])->toBe(['foreach', 'FOREACH'])
+        ->and($questions[0]['case_sensitive'])->toBeFalse();
 
     Http::assertSent(fn ($request) => str_contains($request['contents'][0]['parts'][0]['text'], '"options": []')
-        && str_contains($request['contents'][0]['parts'][0]['text'], 'answer key')
+        && str_contains($request['contents'][0]['parts'][0]['text'], 'exactly one')
         && $request['generationConfig']['maxOutputTokens'] === 8192);
 });
 

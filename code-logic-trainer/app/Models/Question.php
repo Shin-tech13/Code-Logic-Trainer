@@ -17,6 +17,7 @@ class Question extends Model
         'question_type',
         'correct_answer',
         'accepted_answers',
+        'case_sensitive',
         'explanation',
         'needs_review',
     ];
@@ -24,6 +25,7 @@ class Question extends Model
     protected $casts = [
         'options' => 'array',
         'accepted_answers' => 'array',
+        'case_sensitive' => 'boolean',
         'needs_review' => 'boolean',
     ];
 
@@ -41,10 +43,11 @@ class Question extends Model
             [(string) $this->correct_answer],
             $this->accepted_answers ?? [],
         );
-        $normalizedAnswer = self::normalizeBlankAnswer($answer);
+        $caseSensitive = (bool) $this->case_sensitive;
+        $normalizedAnswer = self::normalizeBlankAnswer($answer, $caseSensitive);
 
         foreach ($acceptedAnswers as $acceptedAnswer) {
-            if (self::normalizeBlankAnswer((string) $acceptedAnswer) === $normalizedAnswer) {
+            if (self::normalizeBlankAnswer((string) $acceptedAnswer, $caseSensitive) === $normalizedAnswer) {
                 return true;
             }
         }
@@ -52,11 +55,13 @@ class Question extends Model
         return false;
     }
 
-    private static function normalizeBlankAnswer(string $answer): string
+    private static function normalizeBlankAnswer(string $answer, bool $caseSensitive): string
     {
         $collapsedWhitespace = preg_replace('/\s+/u', ' ', trim($answer)) ?? trim($answer);
+        $withoutTrailingPunctuation = preg_replace('/[.,!?;]+$/u', '', $collapsedWhitespace) ?? $collapsedWhitespace;
+        $normalized = $withoutTrailingPunctuation === '' ? $collapsedWhitespace : $withoutTrailingPunctuation;
 
-        return mb_strtolower($collapsedWhitespace, 'UTF-8');
+        return $caseSensitive ? $normalized : mb_strtolower($normalized, 'UTF-8');
     }
 
     public function quizSession()

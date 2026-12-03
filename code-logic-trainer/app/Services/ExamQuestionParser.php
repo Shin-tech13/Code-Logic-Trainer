@@ -8,7 +8,7 @@ class ExamQuestionParser
 {
     // Use local parsing only when the PDF includes an explicit answer key.
     /**
-     * @return array<int, array{question_text: string, options: array<int,string>, question_type: string, correct_answer: string, accepted_answers: array<int,string>, explanation: string, needs_review: bool}>|null
+     * @return array<int, array{question_text: string, options: array<int,string>, question_type: string, correct_answer: string, accepted_answers: array<int,string>, case_sensitive: bool, explanation: string, needs_review: bool}>|null
      */
     public function parse(string $sourceText, ?int $count, string $format): ?array
     {
@@ -97,6 +97,7 @@ class ExamQuestionParser
                 'question_type' => 'multiple_choice',
                 'correct_answer' => $correctAnswer,
                 'accepted_answers' => [],
+                'case_sensitive' => false,
                 'explanation' => 'No explanation provided.',
                 'needs_review' => false,
             ];

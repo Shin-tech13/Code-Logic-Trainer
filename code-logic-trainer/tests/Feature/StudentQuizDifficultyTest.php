@@ -33,7 +33,7 @@ test('topic quiz difficulty defaults to intermediate and appears on play results
     $this->mock(QuizGeneratorService::class, function ($mock) use ($generatedQuestion) {
         $mock->shouldReceive('generateStudentQuiz')
             ->once()
-            ->with('PHP', 'Arrays', 10, 'intermediate')
+            ->with('PHP', 'Arrays', 10, 'intermediate', 'multiple_choice')
             ->andReturn([$generatedQuestion]);
     });
 
@@ -105,6 +105,56 @@ test('document quiz generation rejects difficulty values outside the supported e
         ->assertJsonValidationErrors('difficulty');
 
     expect(QuizSession::query()->count())->toBe(0);
+});
+
+test('document quiz generation passes the selected difficulty and persists blank-answer metadata', function () {
+    Storage::fake('local');
+    $student = User::factory()->create(['role' => 'student', 'is_whitelisted' => true]);
+    $question = [
+        'question_text' => 'Which keyword declares a constant? _____',
+        'options' => [],
+        'question_type' => 'fill_in_the_blank',
+        'correct_answer' => 'const',
+        'accepted_answers' => ['CONST'],
+        'case_sensitive' => false,
+        'explanation' => 'The const keyword declares a constant.',
+        'needs_review' => false,
+    ];
+
+    $this->mock(GeminiQuizService::class, function ($mock) {
+        $mock->shouldReceive('extractPdfText')->once()->andReturn('Lesson notes about constants.');
+    });
+    $this->mock(QuizGeneratorService::class, function ($mock) use ($question) {
+        $mock->shouldReceive('generateDocumentQuizFromText')
+            ->once()
+            ->with(
+                'Lesson notes about constants.',
+                1,
+                'fill_in_the_blank',
+                Mockery::type('string'),
+                false,
+                'expert',
+            )
+            ->andReturn([$question]);
+    });
+
+    $this->actingAs($student)
+        ->postJson(route('student.quiz.generate.document'), [
+            'pdf' => UploadedFile::fake()->createWithContent('course.pdf', "%PDF-1.4\n%%EOF"),
+            'title' => 'Constants',
+            'language' => 'PHP',
+            'count' => 1,
+            'quiz_format' => 'fill_in_the_blank',
+            'difficulty' => 'expert',
+        ])
+        ->assertOk();
+
+    $session = QuizSession::query()->firstOrFail();
+    $savedQuestion = $session->questions()->firstOrFail();
+    expect($session->difficulty)->toBe('expert')
+        ->and($session->quiz_format)->toBe('fill_in_the_blank')
+        ->and($savedQuestion->case_sensitive)->toBeFalse()
+        ->and($savedQuestion->accepted_answers)->toBe(['CONST']);
 });
 
 test('history difficulty filters only return matching self-study attempts', function () {

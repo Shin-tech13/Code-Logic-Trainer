@@ -472,6 +472,7 @@ class StudentQuizController extends Controller
                         'question_type' => $question['question_type'],
                         'correct_answer' => $question['correct_answer'],
                         'accepted_answers' => $question['accepted_answers'],
+                        'case_sensitive' => $question['case_sensitive'] ?? false,
                         'explanation' => $question['explanation'],
                         'needs_review' => $question['needs_review'],
                     ]);
@@ -610,6 +611,7 @@ class StudentQuizController extends Controller
                 'seconds_per_question' => QuestionTimer::normalize($request->input('seconds_per_question')),
                 'timer_enabled' => $request->boolean('timer_enabled', false),
                 'difficulty' => $request->input('difficulty', 'intermediate'),
+                'quiz_format' => $request->input('quiz_format', 'multiple_choice'),
             ]);
 
             $validated = $request->validate([
@@ -619,12 +621,20 @@ class StudentQuizController extends Controller
                 'timer_enabled' => ['required', 'boolean'],
                 'dart_mode' => ['nullable', Rule::in(['bonus_throw', 'answer_selector', 'multiplier_round'])],
                 'difficulty' => ['required', Rule::in(array_keys(config('ai.quiz_difficulties', [])))],
+                'quiz_format' => ['required', Rule::in(['multiple_choice', 'fill_in_the_blank'])],
             ]);
+            if (($validated['dart_mode'] ?? null) === 'answer_selector'
+                && $validated['quiz_format'] !== 'multiple_choice') {
+                throw ValidationException::withMessages([
+                    'dart_mode' => 'Answer selector mode requires multiple-choice questions.',
+                ]);
+            }
             $questionsData = $this->aiService->generateStudentQuiz(
                 $validated['language'],
                 $validated['topic'],
                 10,
                 $validated['difficulty'],
+                $validated['quiz_format'],
             );
 
             if (empty($questionsData) || ! is_array($questionsData)) {
@@ -644,6 +654,7 @@ class StudentQuizController extends Controller
                     'timer_enabled' => $validated['timer_enabled'],
                     'dart_mode' => $validated['dart_mode'] ?? null,
                     'difficulty' => $validated['difficulty'],
+                    'quiz_format' => $validated['quiz_format'],
                 ]);
 
                 foreach ($questionsData as $q) {
@@ -655,9 +666,10 @@ class StudentQuizController extends Controller
                     $session->questions()->create([
                         'question_text' => $q['question_text'] ?? '',
                         'options' => $q['options'] ?? [],
-                        'question_type' => 'multiple_choice',
+                        'question_type' => $q['question_type'] ?? $validated['quiz_format'],
                         'correct_answer' => $q['correct_answer'] ?? '',
-                        'accepted_answers' => [],
+                        'accepted_answers' => $q['accepted_answers'] ?? [],
+                        'case_sensitive' => $q['case_sensitive'] ?? false,
                         'explanation' => $q['explanation'] ?? '',
                     ]);
                 }
