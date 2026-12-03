@@ -167,7 +167,7 @@ test('student topic quiz returns a friendly service-unavailable response for pro
     $this->mock(QuizGeneratorService::class, function ($mock) {
         $mock->shouldReceive('generateStudentQuiz')
             ->once()
-            ->with('PHP', 'Arrays', 10)
+            ->with('PHP', 'Arrays', 10, 'intermediate')
             ->andThrow(new QuizProviderConfigurationException('groq'));
     });
 

@@ -252,6 +252,42 @@
                 </div>
             </section>
 
+            <section class="app-glass-panel p-5 sm:p-6" aria-labelledby="difficulty-scores-heading">
+                <div>
+                    <h2 id="difficulty-scores-heading" class="text-lg font-semibold text-ink-text">Scores by quiz difficulty</h2>
+                    <p class="mt-1 text-sm text-ink-subtle">Average score and the share of attempts reaching 80% or higher.</p>
+                </div>
+                <div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    @foreach (config('ai.quiz_difficulties') as $level => $settings)
+                        @php
+                            $difficultySummary = $progress['quiz_difficulty_scores']->firstWhere('key', $level);
+                            $averageScore = $difficultySummary['average_score'] ?? null;
+                            $averageColor = $averageScore === null
+                                ? 'text-ink-muted'
+                                : ($averageScore >= 80 ? 'text-emerald-200' : ($averageScore >= 60 ? 'text-amber-200' : 'text-rose-200'));
+                            $barColor = $averageScore === null
+                                ? 'bg-ink-600'
+                                : ($averageScore >= 80 ? 'bg-emerald-300' : ($averageScore >= 60 ? 'bg-amber-300' : 'bg-rose-300'));
+                        @endphp
+                        <article class="rounded-[var(--radius-control)] border border-white/10 bg-ink-900/45 p-4">
+                            <h3 class="text-sm font-semibold text-ink-text">{{ ucfirst($level) }}</h3>
+                            @if ($difficultySummary)
+                                <p class="mt-3 font-mono text-xl tabular-nums {{ $averageColor }}">{{ number_format($averageScore, 1) }}%</p>
+                                <p class="mt-1 text-xs text-ink-subtle">Average · {{ $difficultySummary['attempts'] }} {{ \Illuminate\Support\Str::plural('attempt', $difficultySummary['attempts']) }}</p>
+                                <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-ink-700" role="progressbar"
+                                    aria-label="{{ ucfirst($level) }} average score"
+                                    aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $averageScore }}">
+                                    <div class="h-full rounded-full {{ $barColor }}" style="width: {{ min(100, max(0, $averageScore)) }}%"></div>
+                                </div>
+                                <p class="mt-2 text-xs text-ink-muted">{{ number_format($difficultySummary['strong_score_rate'], 1) }}% of attempts scored 80%+</p>
+                            @else
+                                <p class="mt-3 text-sm text-ink-subtle">No completed quiz yet</p>
+                            @endif
+                        </article>
+                    @endforeach
+                </div>
+            </section>
+
             <div class="grid gap-6 xl:grid-cols-[1.35fr_0.65fr]">
                 <section class="app-glass-panel p-5 sm:p-6" aria-labelledby="mastery-heading">
                     <div class="flex flex-wrap items-start justify-between gap-3">

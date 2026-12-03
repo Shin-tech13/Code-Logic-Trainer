@@ -6,6 +6,7 @@
         count: '',
         quizFormat: 'multiple_choice',
         dartMode: '',
+        difficulty: 'intermediate',
         fileName: '',
         isGenerating: false,
         timerEnabled: false,
@@ -13,6 +14,7 @@
         errorMessage: '',
         statusMessage: '',
         loadingMessages: [
+            'Cassie is writing :difficulty-level questions from your PDF...',
             'Cassie is reading your course material...',
             'Cassie is finding the main ideas...',
             'Cassie is building questions from your source...',
@@ -29,19 +31,45 @@
         _copyTimer: null,
         controller: null,
         generationId: @js($documentGenerationId),
+        initializeDifficulty() {
+            try {
+                const saved = window.localStorage.getItem('student-quiz-difficulty');
+                if (['beginner', 'intermediate', 'advanced', 'expert'].includes(saved)) this.difficulty = saved;
+            } catch (error) {
+                if (typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'SecurityError') {
+                    console.warn('Quiz preferences are unavailable because local storage is disabled.', error);
+                    return;
+                }
+                throw error;
+            }
+        },
+        rememberDifficulty() {
+            try {
+                window.localStorage.setItem('student-quiz-difficulty', this.difficulty);
+            } catch (error) {
+                if (typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'SecurityError') {
+                    console.warn('Quiz preferences could not be saved because local storage is disabled.', error);
+                    return;
+                }
+                throw error;
+            }
+        },
+        updateStatusMessage() {
+            this.statusMessage = this.loadingMessages[this.messageIndex].replace(':difficulty', this.difficulty);
+        },
         selectPdf(event) { this.fileName = event.target.files[0]?.name || ''; this.errorMessage = ''; },
         startProgress() {
             this.progress = 3;
             this.messageIndex = 0;
             this.tipIndex = 0;
-            this.statusMessage = this.loadingMessages[this.messageIndex];
+            this.updateStatusMessage();
             this._timer = setInterval(() => {
                 if (this.progress < 98) this.progress = Math.min(98, this.progress + Math.max(0.2, (98 - this.progress) * 0.05));
             }, 500);
             this._copyTimer = setInterval(() => {
                 this.messageIndex = (this.messageIndex + 1) % this.loadingMessages.length;
                 this.tipIndex = (this.tipIndex + 1) % this.loadingTips.length;
-                this.statusMessage = this.loadingMessages[this.messageIndex];
+                this.updateStatusMessage();
             }, 3200);
         },
         stopProgress() {
@@ -87,6 +115,7 @@
                 formData.append('timer_enabled', this.timerEnabled ? '1' : '0');
                 formData.append('generation_id', this.generationId);
                 formData.append('quiz_format', this.quizFormat);
+                formData.append('difficulty', this.difficulty);
                 formData.append('dart_mode', this.dartMode);
                 formData.append('_token', '{{ csrf_token() }}');
                 const response = await fetch('{{ route('student.quiz.generate.document') }}', {
@@ -113,7 +142,8 @@
                 this.controller = null;
             }
         }
-    }">
+    }"
+    x-init="initializeDifficulty()">
     <details>
         <summary class="student-dashboard-pdf-summary">
             <span>
@@ -143,7 +173,7 @@
                         />
                     </div>
                 </div>
-                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div class="grid gap-4 sm:grid-cols-2">
                     <div>
                         <label for="document-count" class="student-dashboard-field-label">Question count <span class="font-normal text-ink-subtle">(optional)</span></label>
                         <input id="document-count" type="number" x-model="count" min="0" max="150" class="auth-input mt-2" placeholder="Automatic">
@@ -162,6 +192,8 @@
                             <p class="mt-1 text-sm text-ink-subtle">Off by default. Choose 1–100 seconds when enabled.</p>
                         </div>
                     </div>
+                </div>
+                <div class="grid gap-4 sm:grid-cols-2">
                     <div>
                         <label for="document-format" class="student-dashboard-field-label">Question format</label>
                         <x-searchable-select
@@ -179,18 +211,21 @@
                         <p class="mt-1 text-sm leading-5 text-ink-subtle" x-text="quizFormat === 'multiple_choice' ? 'Four answer choices.' : 'Type a short answer.'"></p>
                     </div>
                     <div>
-                        <label for="document-dart-mode" class="student-dashboard-field-label">Dart mode <span class="font-normal text-ink-subtle">(optional)</span></label>
-                        <x-searchable-select
-                            id="document-dart-mode"
-                            name="dart_mode"
-                            :options="$dartModeOptions"
-                            value=""
-                            placeholder="Off"
-                            search-placeholder="Search dart modes"
-                            x-model="dartMode"
-                        />
-                        <p class="mt-1 text-sm text-ink-subtle">Answer selector requires multiple-choice questions.</p>
+                        @include('student.partials.quiz-difficulty-picker', ['model' => 'difficulty', 'idPrefix' => 'document'])
                     </div>
+                </div>
+                <div>
+                    <label for="document-dart-mode" class="student-dashboard-field-label">Dart mode <span class="font-normal text-ink-subtle">(optional)</span></label>
+                    <x-searchable-select
+                        id="document-dart-mode"
+                        name="dart_mode"
+                        :options="$dartModeOptions"
+                        value=""
+                        placeholder="Off"
+                        search-placeholder="Search dart modes"
+                        x-model="dartMode"
+                    />
+                    <p class="mt-1 text-sm text-ink-subtle">Answer selector requires multiple-choice questions.</p>
                 </div>
                 <div>
                     <label for="document-pdf" class="student-dashboard-field-label">PDF file</label>

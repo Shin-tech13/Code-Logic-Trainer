@@ -191,6 +191,7 @@ it('shows only the signed-in student progress data and handles the empty state',
         'student_id' => $student->id,
         'language' => 'PHP',
         'topic' => 'Loops',
+        'difficulty' => 'expert',
         'score' => 1,
         'status' => 'completed',
         'type' => 'self_study',
@@ -221,6 +222,8 @@ it('shows only the signed-in student progress data and handles the empty state',
         ->assertOk()
         ->assertSee('Loops')
         ->assertSee('Practice weakest topic')
+        ->assertSee('Scores by quiz difficulty')
+        ->assertSee('100.0% of attempts scored 80%+')
         ->assertSee('Edge case assertion failure');
 
     $this->get(route('student.history', ['attempt_id' => $attempt->id, 'type' => 'self_study']))

@@ -437,7 +437,7 @@ test('student document generation stores its PDF and creates only its own format
     $this->mock(QuizGeneratorService::class, function ($mock) use ($generatedQuestion) {
         $mock->shouldReceive('generateDocumentQuizFromText')
             ->once()
-            ->with('Extracted course text.', null, 'fill_in_the_blank', Mockery::type('string'))
+            ->with('Extracted course text.', null, 'fill_in_the_blank', Mockery::type('string'), false, 'expert')
             ->andReturn([$generatedQuestion]);
     });
 
@@ -449,6 +449,7 @@ test('student document generation stores its PDF and creates only its own format
             'language' => 'PHP',
             'count' => '0',
             'quiz_format' => 'fill_in_the_blank',
+            'difficulty' => 'expert',
             'seconds_per_question' => '105',
         ]);
 
@@ -463,6 +464,7 @@ test('student document generation stores its PDF and creates only its own format
         ->and($session->source_file_id)->toBe($upload->id)
         ->and($session->seconds_per_question)->toBe(100)
         ->and($session->quiz_format)->toBe('fill_in_the_blank')
+        ->and($session->difficulty)->toBe('expert')
         ->and($upload->student_id)->toBe($student->id)
         ->and($upload->professor_id)->toBeNull();
 
@@ -488,7 +490,7 @@ test('student document generation accepts a 150 question request without padding
     $this->mock(QuizGeneratorService::class, function ($mock) use ($generatedQuestion) {
         $mock->shouldReceive('generateDocumentQuizFromText')
             ->once()
-            ->with('Extracted course text.', 150, 'fill_in_the_blank', Mockery::type('string'))
+            ->with('Extracted course text.', 150, 'fill_in_the_blank', Mockery::type('string'), false, 'intermediate')
             ->andReturn([$generatedQuestion]);
     });
 
@@ -504,5 +506,7 @@ test('student document generation accepts a 150 question request without padding
         ->assertOk()
         ->assertJsonPath('question_count', 1);
 
-    expect(QuizSession::query()->firstOrFail()->questions()->count())->toBe(1);
+    $session = QuizSession::query()->firstOrFail();
+    expect($session->questions()->count())->toBe(1)
+        ->and($session->difficulty)->toBe('intermediate');
 });

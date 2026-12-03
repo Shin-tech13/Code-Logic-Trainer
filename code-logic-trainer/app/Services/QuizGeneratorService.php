@@ -24,12 +24,15 @@ class QuizGeneratorService
         string $format = 'multiple_choice',
         ?string $requestId = null,
         bool $preferGemini = false,
+        string $difficulty = 'intermediate',
     ): array {
         $this->ensureAiEnabled();
 
         $questionLimit = $count !== null && $count > 0 ? min($count, 150) : 150;
         try {
-            $parsedExam = app(ExamQuestionParser::class)->parse($sourceText, $count, $format);
+            $parsedExam = $difficulty === 'intermediate'
+                ? app(ExamQuestionParser::class)->parse($sourceText, $count, $format)
+                : null;
         } catch (InvalidQuizOutputException $exception) {
             Log::channel('stderr')->warning('Local exam parsing rejected the document; using AI generation.', [
                 'provider' => 'local_exam_parser',
@@ -70,11 +73,12 @@ class QuizGeneratorService
                 ? (int) ceil($remaining / $chunksLeft)
                 : min(50, (int) ceil($remaining / $chunksLeft));
             $chunkQuestionLimit = max(1, $chunkQuestionLimit);
-            $prompt = $this->documentPromptBuilder->build($chunk, $chunkQuestionLimit, $format);
+            $prompt = $this->documentPromptBuilder->build($chunk, $chunkQuestionLimit, $format, $difficulty);
             $chunkQuestions = $this->providerResolver->generateQuiz([
                 'prompt' => $prompt,
                 'format' => $format,
                 'count' => $chunkQuestionLimit,
+                'difficulty' => $difficulty,
                 'exact_count' => false,
                 'prefer_gemini' => $preferGemini,
                 'cache_for_user' => false,
@@ -103,14 +107,19 @@ class QuizGeneratorService
     /**
      * @return array<int, array{question_text: string, options: array<int,string>, question_type: string, correct_answer: string, accepted_answers: array<int,string>, explanation: string, needs_review: bool}>
      */
-    public function generateStudentQuiz(string $language, string $topic, int $count = 10): array
-    {
+    public function generateStudentQuiz(
+        string $language,
+        string $topic,
+        int $count = 10,
+        string $difficulty = 'intermediate',
+    ): array {
         $count = max(5, min(20, $count));
 
         return $this->providerResolver->generateQuiz([
-            'prompt' => $this->topicPromptBuilder->build($language, $topic, $count),
+            'prompt' => $this->topicPromptBuilder->build($language, $topic, $count, $difficulty),
             'format' => 'multiple_choice',
             'count' => $count,
+            'difficulty' => $difficulty,
             'exact_count' => true,
             'prefer_gemini' => false,
             'cache_for_user' => true,

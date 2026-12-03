@@ -50,6 +50,74 @@ test('student quiz generation sends the configured Groq model', function () {
     Http::assertSent(fn ($request) => $request['response_format'] === ['type' => 'json_object']);
 });
 
+test('topic quiz prompts include the selected difficulty rubric', function () {
+    config([
+        'services.groq.api_key' => 'test-key',
+        'services.groq.model' => 'openai/gpt-oss-120b',
+    ]);
+
+    $questions = [];
+    for ($index = 1; $index <= 5; $index++) {
+        $questions[] = [
+            'question_text' => "Question {$index}",
+            'options' => ['A. One', 'B. Two', 'C. Three', 'D. Four'],
+            'correct_answer' => 'A. One',
+            'explanation' => 'One is correct.',
+        ];
+    }
+
+    Http::fake([
+        'api.groq.com/openai/v1/chat/completions' => Http::response([
+            'choices' => [[
+                'message' => ['content' => json_encode(['questions' => $questions])],
+            ]],
+        ]),
+    ]);
+
+    expect(app(QuizGeneratorService::class)->generateStudentQuiz('PHP', 'arrays', 5, 'expert'))
+        ->toHaveCount(5);
+
+    Http::assertSent(fn ($request) => str_contains(
+        $request['messages'][1]['content'],
+        'Chosen difficulty: expert',
+    ) && str_contains($request['messages'][1]['content'], 'about 20 lines'));
+});
+
+test('document quiz prompts apply difficulty while grounding questions in source material', function () {
+    config([
+        'services.groq.api_key' => 'test-key',
+        'services.groq.model' => 'openai/gpt-oss-120b',
+    ]);
+
+    Http::fake([
+        'api.groq.com/openai/v1/chat/completions' => Http::response([
+            'choices' => [[
+                'message' => ['content' => json_encode(['questions' => [[
+                    'question_text' => 'Which concept is explained?',
+                    'options' => ['A. One', 'B. Two', 'C. Three', 'D. Four'],
+                    'correct_answer' => 'A. One',
+                    'explanation' => 'The source explains this concept.',
+                ]]])],
+            ]],
+        ]),
+    ]);
+
+    expect(app(QuizGeneratorService::class)->generateDocumentQuizFromText(
+        'Source material about arrays.',
+        1,
+        'multiple_choice',
+        null,
+        false,
+        'advanced',
+    ))->toHaveCount(1);
+
+    Http::assertSent(fn ($request) => str_contains(
+        $request['messages'][1]['content'],
+        'Chosen difficulty: advanced',
+    ) && str_contains($request['messages'][1]['content'], 'answerable from the supplied source material')
+        && str_contains($request['messages'][1]['content'], '<source_material>'));
+});
+
 test('student quiz generation accepts a fenced JSON object and validates the question schema', function () {
     config([
         'services.groq.api_key' => 'test-key',

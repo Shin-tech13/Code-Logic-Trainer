@@ -42,7 +42,7 @@ class QuizProviderResolver
     }
 
     /**
-     * @param  array{prompt: string, format: string, count: int, exact_count?: bool, prefer_gemini?: bool, cache_for_user?: bool}  $params
+     * @param  array{prompt: string, format: string, count: int, difficulty?: string, exact_count?: bool, prefer_gemini?: bool, cache_for_user?: bool}  $params
      * @return array<int, array{question_text: string, options: array<int,string>, question_type: string, correct_answer: string, accepted_answers: array<int,string>, explanation: string, needs_review: bool}>
      */
     public function generateQuiz(array $params): array
@@ -92,7 +92,7 @@ class QuizProviderResolver
     }
 
     /**
-     * @param  array{prompt: string, format: string, count: int, exact_count?: bool, prefer_gemini?: bool, cache_for_user?: bool}  $params
+     * @param  array{prompt: string, format: string, count: int, difficulty?: string, exact_count?: bool, prefer_gemini?: bool, cache_for_user?: bool}  $params
      * @param  array<int, QuizProvider>  $providers
      * @return array<int, array{question_text: string, options: array<int,string>, question_type: string, correct_answer: string, accepted_answers: array<int,string>, explanation: string, needs_review: bool}>
      */
@@ -250,6 +250,7 @@ class QuizProviderResolver
             'prompt' => $params['prompt'],
             'format' => $params['format'],
             'count' => $params['count'],
+            'difficulty' => $params['difficulty'] ?? 'intermediate',
             'providers' => array_map(static fn (QuizProvider $provider) => $provider->name(), $providers),
             'groq_model' => config('services.groq.model'),
             'gemini_model' => config('services.gemini.model'),

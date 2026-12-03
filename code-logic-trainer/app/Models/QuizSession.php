@@ -32,6 +32,7 @@ class QuizSession extends Model
         'roster_mode',
         'classroom_id',
         'quiz_format',
+        'difficulty',
         'source_file_id',
         'started_at',
         'answers',

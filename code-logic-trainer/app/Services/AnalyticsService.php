@@ -313,6 +313,21 @@ class AnalyticsService
             'pass_rate' => round(($group->filter(fn (AnalyticsEvent $event) => data_get($event->payload, 'passed') === true)->count() / max(1, $group->count())) * 100, 1),
             'runs' => $group->count(),
         ])->values();
+        $quizDifficultyScores = $selfStudy
+            ->groupBy(fn (QuizSession $session) => $session->difficulty ?? 'intermediate')
+            ->map(function (Collection $sessions, string $difficulty): array {
+                $scores = $sessions->map(
+                    fn (QuizSession $session) => $this->scorePercent($session, $session->questions_count),
+                );
+
+                return [
+                    'key' => $difficulty,
+                    'difficulty' => ucfirst($difficulty),
+                    'attempts' => $scores->count(),
+                    'average_score' => round($scores->avg(), 1),
+                    'strong_score_rate' => round(($scores->filter(fn (float $score) => $score >= 80)->count() / $scores->count()) * 100, 1),
+                ];
+            })->values();
         $challengeConcepts = $challengeEvents->groupBy(fn (AnalyticsEvent $event) => $event->topic ?? 'Other')
             ->map(fn (Collection $group, string $concept) => [
                 'concept' => $concept,
@@ -490,6 +505,7 @@ class AnalyticsService
                 ? null
                 : round(($challengeEvents->filter(fn (AnalyticsEvent $event) => data_get($event->payload, 'passed') === true)->count() / $challengeEvents->count()) * 100, 1),
             'challenge_difficulty' => $challengeDifficulty,
+            'quiz_difficulty_scores' => $quizDifficultyScores,
             'challenge_concepts' => $challengeConcepts,
             'challenge_failures' => $failures,
             'weakest_topic' => $weakestTopic,

@@ -3,6 +3,7 @@
         language: @js($selectedLanguage),
         topic: @js(request('practice_topic', '')),
         dartMode: '',
+        difficulty: 'intermediate',
         isGenerating: false,
         timerEnabled: false,
         showMoreLanguages: false,
@@ -10,7 +11,7 @@
         statusMessage: '',
         errorMessage: '',
         loadingMessages: [
-            'Cassie is mapping the idea...',
+            'Cassie is writing :difficulty-level questions...',
             'Cassie is tracing a few code paths...',
             'Cassie is building questions to test your understanding...',
             'Cassie is checking your practice set...',
@@ -24,11 +25,37 @@
         tipIndex: 0,
         _timer: null,
         _copyTimer: null,
+        initializeDifficulty() {
+            try {
+                const saved = window.localStorage.getItem('student-quiz-difficulty');
+                if (['beginner', 'intermediate', 'advanced', 'expert'].includes(saved)) this.difficulty = saved;
+            } catch (error) {
+                if (typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'SecurityError') {
+                    console.warn('Quiz preferences are unavailable because local storage is disabled.', error);
+                    return;
+                }
+                throw error;
+            }
+        },
+        rememberDifficulty() {
+            try {
+                window.localStorage.setItem('student-quiz-difficulty', this.difficulty);
+            } catch (error) {
+                if (typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'SecurityError') {
+                    console.warn('Quiz preferences could not be saved because local storage is disabled.', error);
+                    return;
+                }
+                throw error;
+            }
+        },
+        updateStatusMessage() {
+            this.statusMessage = this.loadingMessages[this.messageIndex].replace(':difficulty', this.difficulty);
+        },
         startProgress() {
             this.progress = 3;
             this.messageIndex = 0;
             this.tipIndex = 0;
-            this.statusMessage = this.loadingMessages[this.messageIndex];
+            this.updateStatusMessage();
             this._timer = setInterval(() => {
                 if (this.progress < 98) {
                     this.progress = Math.min(98, this.progress + Math.max(0.2, (98 - this.progress) * 0.05));
@@ -37,7 +64,7 @@
             this._copyTimer = setInterval(() => {
                 this.messageIndex = (this.messageIndex + 1) % this.loadingMessages.length;
                 this.tipIndex = (this.tipIndex + 1) % this.loadingTips.length;
-                this.statusMessage = this.loadingMessages[this.messageIndex];
+                this.updateStatusMessage();
             }, 3200);
         },
         stopProgress() {
@@ -67,6 +94,7 @@
                     body: JSON.stringify({
                         language: this.language,
                         topic: this.topic.trim(),
+                        difficulty: this.difficulty,
                         seconds_per_question: secondsPerQuestion,
                         timer_enabled: this.timerEnabled,
                         dart_mode: this.dartMode,
@@ -90,7 +118,8 @@
                 this.progress = 0;
             }
         }
-    }">
+    }"
+    x-init="initializeDifficulty()">
     <div class="student-dashboard-topic-heading">
         <div>
             <p class="student-dashboard-kicker">Self-study</p>
@@ -147,6 +176,8 @@
             <input type="text" id="topic-input" x-ref="topic" x-model="topic" @input="errorMessage = ''" :aria-invalid="errorMessage ? 'true' : null" aria-required="true" maxlength="255" placeholder="Arrays, loops, functions" class="auth-input student-dashboard-topic-input">
         </div>
 
+        @include('student.partials.quiz-difficulty-picker', ['model' => 'difficulty', 'idPrefix' => 'topic'])
+
         @if ($recentTopics->isNotEmpty())
             <div>
                 <p class="student-dashboard-field-label">Recent topics</p>
@@ -175,7 +206,8 @@
             <summary>
                 <span>Options</span>
                 <span class="student-dashboard-options-summary">
-                    10 questions · <span x-text="timerEnabled ? 'Timer on' : 'Timer off'"></span>
+                    10 questions · <span x-text="difficulty.charAt(0).toUpperCase() + difficulty.slice(1)">Intermediate</span>
+                    · <span x-text="timerEnabled ? 'Timer on' : 'Timer off'"></span>
                     · <span x-text="dartMode ? 'Dart mode on' : 'Dart mode off'"></span>
                 </span>
             </summary>

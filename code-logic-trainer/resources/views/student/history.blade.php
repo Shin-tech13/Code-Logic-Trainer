@@ -1,7 +1,7 @@
 <x-app-layout>
     @php
         $hasDateFilter = ! empty($filters['date_from']) || ! empty($filters['date_to']);
-        $hasActiveFilters = $hasDateFilter || ! empty($filters['type']);
+        $hasActiveFilters = $hasDateFilter || ! empty($filters['type']) || ! empty($filters['difficulty']);
         $lastSevenStart = now()->subDays(6)->toDateString();
         $today = now()->toDateString();
         $isLastSevenDays = ($filters['date_from'] ?? '') === $lastSevenStart
@@ -91,22 +91,22 @@
             <section class="space-y-3" aria-label="History filters" x-data="{ customDates: @js($hasDateFilter) }">
                 <div class="flex flex-wrap items-center gap-2">
                     <a
-                        href="{{ route('student.history', array_filter(['date_from' => $filters['date_from'] ?? null, 'date_to' => $filters['date_to'] ?? null])) }}"
+                        href="{{ route('student.history', array_filter(['date_from' => $filters['date_from'] ?? null, 'date_to' => $filters['date_to'] ?? null, 'difficulty' => $filters['difficulty'] ?? null])) }}"
                         @if (empty($filters['type'])) aria-current="page" @endif
                         class="inline-flex min-h-9 items-center rounded-[var(--radius-control)] border px-3 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300 {{ empty($filters['type']) ? 'border-ink-650 bg-ink-700 text-ink-text' : 'border-white/10 bg-ink-850 text-ink-muted hover:bg-ink-800 hover:text-ink-text' }}"
                     >All</a>
                     <a
-                        href="{{ route('student.history', array_filter(['type' => 'self_study', 'date_from' => $filters['date_from'] ?? null, 'date_to' => $filters['date_to'] ?? null])) }}"
+                        href="{{ route('student.history', array_filter(['type' => 'self_study', 'date_from' => $filters['date_from'] ?? null, 'date_to' => $filters['date_to'] ?? null, 'difficulty' => $filters['difficulty'] ?? null])) }}"
                         @if (($filters['type'] ?? '') === 'self_study') aria-current="page" @endif
                         class="inline-flex min-h-9 items-center rounded-[var(--radius-control)] border px-3 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300 {{ ($filters['type'] ?? '') === 'self_study' ? 'border-ink-650 bg-ink-700 text-ink-text' : 'border-white/10 bg-ink-850 text-ink-muted hover:bg-ink-800 hover:text-ink-text' }}"
                     >Self-study</a>
                     <a
-                        href="{{ route('student.history', array_filter(['type' => 'live', 'date_from' => $filters['date_from'] ?? null, 'date_to' => $filters['date_to'] ?? null])) }}"
+                        href="{{ route('student.history', array_filter(['type' => 'live', 'date_from' => $filters['date_from'] ?? null, 'date_to' => $filters['date_to'] ?? null, 'difficulty' => $filters['difficulty'] ?? null])) }}"
                         @if (($filters['type'] ?? '') === 'live') aria-current="page" @endif
                         class="inline-flex min-h-9 items-center rounded-[var(--radius-control)] border px-3 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300 {{ ($filters['type'] ?? '') === 'live' ? 'border-ink-650 bg-ink-700 text-ink-text' : 'border-white/10 bg-ink-850 text-ink-muted hover:bg-ink-800 hover:text-ink-text' }}"
                     >Live</a>
                     <a
-                        href="{{ route('student.history', array_filter(['type' => $filters['type'] ?? null, 'date_from' => $lastSevenStart, 'date_to' => $today])) }}"
+                        href="{{ route('student.history', array_filter(['type' => $filters['type'] ?? null, 'date_from' => $lastSevenStart, 'date_to' => $today, 'difficulty' => $filters['difficulty'] ?? null])) }}"
                         @if ($isLastSevenDays) aria-current="page" @endif
                         class="inline-flex min-h-9 items-center rounded-[var(--radius-control)] border px-3 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300 {{ $isLastSevenDays ? 'border-ink-650 bg-ink-700 text-ink-text' : 'border-white/10 bg-ink-850 text-ink-muted hover:bg-ink-800 hover:text-ink-text' }}"
                     >Last 7 days</a>
@@ -123,6 +123,26 @@
                     @endif
                 </div>
 
+                <div class="flex flex-wrap items-center gap-2" aria-label="Filter by quiz difficulty">
+                    @foreach (['all' => 'All difficulties', 'beginner' => 'Beginner', 'intermediate' => 'Intermediate', 'advanced' => 'Advanced', 'expert' => 'Expert'] as $difficultyValue => $difficultyLabel)
+                        @php
+                            $selectedDifficulty = $difficultyValue === 'all' ? null : $difficultyValue;
+                            $difficultyFilters = array_filter([
+                                'type' => $filters['type'] ?? null,
+                                'date_from' => $filters['date_from'] ?? null,
+                                'date_to' => $filters['date_to'] ?? null,
+                                'difficulty' => $selectedDifficulty,
+                            ]);
+                            $isDifficultySelected = ($filters['difficulty'] ?? null) === $selectedDifficulty;
+                        @endphp
+                        <a
+                            href="{{ route('student.history', $difficultyFilters) }}"
+                            @if ($isDifficultySelected) aria-current="page" @endif
+                            class="inline-flex min-h-11 items-center rounded-[var(--radius-control)] border px-3 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300 {{ $isDifficultySelected ? 'border-ink-650 bg-ink-700 text-ink-text' : 'border-white/10 bg-ink-850 text-ink-muted hover:bg-ink-800 hover:text-ink-text' }}"
+                        >{{ $difficultyLabel }}</a>
+                    @endforeach
+                </div>
+
                 <form
                     id="history-custom-dates"
                     method="GET"
@@ -133,6 +153,9 @@
                 >
                     @if (! empty($filters['type']))
                         <input type="hidden" name="type" value="{{ $filters['type'] }}">
+                    @endif
+                    @if (! empty($filters['difficulty']))
+                        <input type="hidden" name="difficulty" value="{{ $filters['difficulty'] }}">
                     @endif
                     <div>
                         <label for="history-date-from" class="auth-label">From date</label>
@@ -211,6 +234,9 @@
                                                                 <div class="flex flex-wrap items-center gap-2">
                                                                     <h3 class="text-base font-medium text-ink-text">{{ $attempt['title'] }}</h3>
                                                                     <span class="app-filter-chip">{{ $attempt['type'] === 'live' ? 'Live class' : 'Self-study' }}</span>
+                                                                    @if ($attempt['difficulty'])
+                                                                        <span class="app-filter-chip">{{ ucfirst($attempt['difficulty']) }} difficulty</span>
+                                                                    @endif
                                                                     @if ($attempt['is_personal_best'])
                                                                         <span class="text-xs text-ink-muted">Personal best</span>
                                                                     @endif

@@ -106,6 +106,7 @@ class StudentQuizController extends Controller
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
             'type' => ['nullable', Rule::in(['self_study', 'live'])],
+            'difficulty' => ['nullable', Rule::in(array_keys(config('ai.quiz_difficulties', [])))],
             'attempt_id' => ['nullable', 'integer'],
         ]);
 
@@ -113,7 +114,7 @@ class StudentQuizController extends Controller
             ->selectRaw("'self_study' as history_type")
             ->addSelect('id as attempt_id', 'updated_at as taken_at', 'score', 'node_earned')
             ->selectRaw('(SELECT COUNT(*) FROM questions WHERE questions.quiz_session_id = quiz_sessions.id) as total')
-            ->addSelect('language', 'topic')
+            ->addSelect('language', 'topic', 'difficulty')
             ->selectRaw('NULL as quiz_title')
             ->where('student_id', $studentId)
             ->where('type', 'self_study')
@@ -130,7 +131,7 @@ class StudentQuizController extends Controller
                 'participants.node_earned',
             )
             ->selectRaw('(SELECT COUNT(*) FROM questions WHERE questions.quiz_id = quizzes.id) as total')
-            ->selectRaw('NULL as language, NULL as topic, quizzes.title as quiz_title')
+            ->selectRaw('NULL as language, NULL as topic, NULL as difficulty, quizzes.title as quiz_title')
             ->where('participants.student_id', $studentId)
             ->where('participants.status', 'completed')
             ->where('sessions.type', 'live');
@@ -141,6 +142,10 @@ class StudentQuizController extends Controller
         $applyFilters = static function ($query) use ($filters): void {
             if (! empty($filters['type'])) {
                 $query->where('history_type', $filters['type']);
+            }
+            if (! empty($filters['difficulty'])) {
+                $query->where('history_type', 'self_study')
+                    ->where('difficulty', $filters['difficulty']);
             }
             if (! empty($filters['attempt_id'])) {
                 $query->where('attempt_id', $filters['attempt_id']);
@@ -164,6 +169,7 @@ class StudentQuizController extends Controller
         $hasHistoryFilters = ! empty($filters['date_from'])
             || ! empty($filters['date_to'])
             || ! empty($filters['type'])
+            || ! empty($filters['difficulty'])
             || ! empty($filters['attempt_id']);
         $summary = $overallSummary;
         if ($hasHistoryFilters) {
@@ -185,6 +191,10 @@ class StudentQuizController extends Controller
             $weeklyQuery = $makeAttemptsQuery()->where('taken_at', '>=', $previousStart);
             if (! empty($filters['type'])) {
                 $weeklyQuery->where('history_type', $filters['type']);
+            }
+            if (! empty($filters['difficulty'])) {
+                $weeklyQuery->where('history_type', 'self_study')
+                    ->where('difficulty', $filters['difficulty']);
             }
             $weekly = $weeklyQuery
                 ->selectRaw(
@@ -244,6 +254,7 @@ class StudentQuizController extends Controller
                     nodeEarned: $attempt->node_earned === null ? null : (int) $attempt->node_earned,
                     language: $session->language,
                     topic: $session->topic,
+                    difficulty: $session->difficulty,
                 );
             }
 
@@ -261,6 +272,7 @@ class StudentQuizController extends Controller
                 nodeEarned: $attempt->node_earned === null ? null : (int) $attempt->node_earned,
                 language: null,
                 topic: null,
+                difficulty: null,
             );
         });
 
@@ -312,6 +324,7 @@ class StudentQuizController extends Controller
         ?int $nodeEarned,
         ?string $language,
         ?string $topic,
+        ?string $difficulty = null,
     ): array {
         $reviewAnswers = $questions->values()->map(function ($question, $index) use ($answers) {
             $answer = $answers[$question->id] ?? null;
@@ -347,6 +360,7 @@ class StudentQuizController extends Controller
             'node_earned' => $nodeEarned,
             'language' => $language,
             'topic' => $topic,
+            'difficulty' => $difficulty,
         ];
     }
 
@@ -367,6 +381,7 @@ class StudentQuizController extends Controller
                 'timer_enabled' => $request->boolean('timer_enabled', false),
                 'dart_mode' => $request->input('dart_mode'),
                 'generation_id' => $request->input('generation_id', (string) Str::uuid()),
+                'difficulty' => $request->input('difficulty', 'intermediate'),
             ]);
 
             $validated = $request->validate([
@@ -375,6 +390,7 @@ class StudentQuizController extends Controller
                 'language' => ['required', 'string', Rule::in(array_column(config('languages.options'), 'value'))],
                 'count' => ['nullable', 'integer', 'min:0', 'max:150'],
                 'quiz_format' => ['required', 'in:multiple_choice,fill_in_the_blank'],
+                'difficulty' => ['required', Rule::in(array_keys(config('ai.quiz_difficulties', [])))],
                 'seconds_per_question' => ['required', 'integer', 'between:1,100'],
                 'timer_enabled' => ['required', 'boolean'],
                 'dart_mode' => ['nullable', Rule::in(['bonus_throw', 'answer_selector', 'multiplier_round'])],
@@ -430,6 +446,8 @@ class StudentQuizController extends Controller
                     : null,
                 $validated['quiz_format'],
                 $requestId,
+                false,
+                $validated['difficulty'],
             );
             $this->ensureDocumentGenerationActive($cancelKey);
 
@@ -444,6 +462,7 @@ class StudentQuizController extends Controller
                     'dart_mode' => $validated['dart_mode'] ?? null,
                     'source_file_id' => $upload->id,
                     'quiz_format' => $validated['quiz_format'],
+                    'difficulty' => $validated['difficulty'],
                 ]);
 
                 foreach ($questionsData as $question) {
@@ -590,6 +609,7 @@ class StudentQuizController extends Controller
             $request->merge([
                 'seconds_per_question' => QuestionTimer::normalize($request->input('seconds_per_question')),
                 'timer_enabled' => $request->boolean('timer_enabled', false),
+                'difficulty' => $request->input('difficulty', 'intermediate'),
             ]);
 
             $validated = $request->validate([
@@ -598,11 +618,13 @@ class StudentQuizController extends Controller
                 'seconds_per_question' => ['required', 'integer', 'between:1,100'],
                 'timer_enabled' => ['required', 'boolean'],
                 'dart_mode' => ['nullable', Rule::in(['bonus_throw', 'answer_selector', 'multiplier_round'])],
+                'difficulty' => ['required', Rule::in(array_keys(config('ai.quiz_difficulties', [])))],
             ]);
             $questionsData = $this->aiService->generateStudentQuiz(
                 $validated['language'],
                 $validated['topic'],
-                10
+                10,
+                $validated['difficulty'],
             );
 
             if (empty($questionsData) || ! is_array($questionsData)) {
@@ -621,6 +643,7 @@ class StudentQuizController extends Controller
                     'seconds_per_question' => $validated['seconds_per_question'],
                     'timer_enabled' => $validated['timer_enabled'],
                     'dart_mode' => $validated['dart_mode'] ?? null,
+                    'difficulty' => $validated['difficulty'],
                 ]);
 
                 foreach ($questionsData as $q) {
