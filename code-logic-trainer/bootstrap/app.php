@@ -1,5 +1,13 @@
 <?php
 
+use App\Http\Middleware\EnsureAccountApproved;
+use App\Http\Middleware\EnsureAdmin;
+use App\Http\Middleware\EnsureProfessor;
+use App\Http\Middleware\EnsureStudent;
+use App\Http\Middleware\EnsureStudentIsWhitelisted;
+use App\Http\Middleware\EnsureSuperAdmin;
+use App\Http\Middleware\EnsureUserDirectoryAccess;
+use App\Http\Middleware\TemporaryStudentPageProfiler;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -8,24 +16,27 @@ use Illuminate\Session\TokenMismatchException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
-        web: __DIR__ . '/../routes/web.php',
-        commands: __DIR__ . '/../routes/console.php',
+        web: __DIR__.'/../routes/web.php',
+        commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
     ->withCommands([
-        __DIR__ . '/../app/Console/Commands',
+        __DIR__.'/../app/Console/Commands',
     ])
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->trustProxies(at: '*');
+        $middleware->prependToGroup('web', [
+            TemporaryStudentPageProfiler::class,
+        ]);
 
         $middleware->alias([
-            'account-approved' => \App\Http\Middleware\EnsureAccountApproved::class,
-            'professor' => \App\Http\Middleware\EnsureProfessor::class,
-            'student' => \App\Http\Middleware\EnsureStudent::class,
-            'whitelisted' => \App\Http\Middleware\EnsureStudentIsWhitelisted::class,
-            'admin' => \App\Http\Middleware\EnsureAdmin::class,
-            'super-admin' => \App\Http\Middleware\EnsureSuperAdmin::class,
-            'user-directory' => \App\Http\Middleware\EnsureUserDirectoryAccess::class,
+            'account-approved' => EnsureAccountApproved::class,
+            'professor' => EnsureProfessor::class,
+            'student' => EnsureStudent::class,
+            'whitelisted' => EnsureStudentIsWhitelisted::class,
+            'admin' => EnsureAdmin::class,
+            'super-admin' => EnsureSuperAdmin::class,
+            'user-directory' => EnsureUserDirectoryAccess::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

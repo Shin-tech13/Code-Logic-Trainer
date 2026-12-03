@@ -22,7 +22,19 @@ RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
 RUN apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Install PHP extensions for the configured external MySQL and PostgreSQL databases.
-RUN docker-php-ext-install pdo_mysql pdo_pgsql pgsql mbstring exif pcntl bcmath gd
+RUN docker-php-ext-install pdo_mysql pdo_pgsql pgsql mbstring exif pcntl bcmath gd opcache
+
+# Production OPcache: timestamp validation is disabled for immutable container builds.
+RUN printf '%s\n' \
+    'opcache.enable=1' \
+    'opcache.enable_cli=0' \
+    'opcache.memory_consumption=128' \
+    'opcache.interned_strings_buffer=16' \
+    'opcache.max_accelerated_files=10000' \
+    'opcache.validate_timestamps=0' \
+    'opcache.revalidate_freq=0' \
+    'opcache.jit=off' \
+    > /usr/local/etc/php/conf.d/opcache.ini
 
 # Get latest Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
@@ -38,8 +50,12 @@ ENV APACHE_DOCUMENT_ROOT /var/www/html/public
 RUN sed -i 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/000-default.conf
 RUN sed -i 's!/var/www/!/var/www/html/public!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
 
-# Enable Apache Rewrite & Headers Modules (Headers needed to forward HTTPS proxy headers)
-RUN a2enmod rewrite headers
+# Enable Apache rewrite, compression, cache, and header modules.
+RUN apt-get update && apt-get install -y libapache2-mod-brotli && apt-get clean && rm -rf /var/lib/apt/lists/* \
+    && a2enmod rewrite headers expires deflate filter \
+    && a2enmod brotli
+COPY docker/apache-performance.conf /etc/apache2/conf-available/apache-performance.conf
+RUN a2enconf apache-performance
 
 # Install PHP dependencies
 RUN composer install --no-dev --optimize-autoloader

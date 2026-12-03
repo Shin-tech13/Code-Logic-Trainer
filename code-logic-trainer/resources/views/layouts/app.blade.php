@@ -7,10 +7,9 @@
 
         <title>{{ config('app.name', 'Laravel') }}</title>
 
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=inter:400,500,600&display=swap" rel="stylesheet" />
+        <link rel="preload" href="{{ asset('fonts/inter-latin-variable.woff2') }}" as="font" type="font/woff2" crossorigin>
         @if (request()->routeIs('student.play', 'student.dashboard', 'student.results', 'student.history', 'student.progress', 'student.challenges.*', 'profile.edit', 'student.live.*'))
-            <link href="https://fonts.bunny.net/css?family=nunito:600,700,800&display=swap" rel="stylesheet" />
+            <link rel="preload" href="{{ asset('fonts/nunito-latin-variable.woff2') }}" as="font" type="font/woff2" crossorigin>
         @endif
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
