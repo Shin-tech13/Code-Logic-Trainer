@@ -179,7 +179,7 @@ it('shows only the signed-in student progress data and handles the empty state',
         ->assertSee('Just getting started')
         ->assertDontSee('Needs More Improvement')
         ->assertDontSee('0-day streak')
-        ->assertSee('Each 200 NODE marks a new practice level')
+        ->assertSee('Level 1 to Level 2')
         ->assertDontSee('Level unlocks are not configured yet')
         ->assertDontSee('Practice milestones only; no access is locked');
 
