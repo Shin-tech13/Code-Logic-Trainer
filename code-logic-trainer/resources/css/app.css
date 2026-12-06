@@ -4612,3 +4612,83 @@ body:has(:is(.student-play-page, .student-results-page, .student-live-complete-p
 .student-dashboard .student-dashboard-skill-tile.is-focus .student-dashboard-skill-meter span {
     background-color: var(--student-gradient-end);
 }
+
+.student-results-page .student-result-reward-toast {
+    position: relative;
+    z-index: 1;
+    top: auto;
+    left: auto;
+    width: min(24rem, 100%);
+    margin: 0 auto 1.25rem;
+    border-color: var(--student-border-muted);
+    background: var(--student-surface);
+    color: var(--student-text);
+    box-shadow: none;
+    transform: none;
+}
+
+.student-results-page .student-result-reward-toast > svg {
+    color: var(--student-gradient-end);
+}
+
+.student-results-page .student-result-reward-toast button {
+    width: 2.75rem;
+    height: 2.75rem;
+    color: var(--student-text-muted);
+}
+
+.student-results-page .student-result-reward-toast button:hover {
+    background: var(--student-accent-wash);
+    color: var(--student-text);
+}
+
+.student-results-page .student-results-confetti,
+.student-level-dialog .student-level-dialog-mark::after {
+    display: none;
+}
+
+.student-results-page .student-results-node {
+    width: fit-content;
+    max-width: 100%;
+    border: 1px solid transparent;
+    border-radius: 0.9rem;
+    background: linear-gradient(var(--student-surface), var(--student-surface)) padding-box, var(--student-brand-gradient) border-box;
+    padding: 0.65rem 0.85rem;
+    color: var(--student-gradient-end);
+    box-shadow: 0 5px 16px rgb(0 0 0 / 18%);
+}
+
+.student-results-page .student-results-node strong {
+    color: var(--student-gradient-end);
+}
+
+.student-results-page .student-results-node > svg {
+    color: var(--student-gradient-end);
+}
+
+.student-results-page:not(:has(+ .student-level-dialog)) .student-results-node {
+    animation: student-node-reward-pop 360ms var(--student-ease-out) both;
+}
+
+@keyframes student-node-reward-pop {
+    0% {
+        box-shadow: 0 2px 6px rgb(0 0 0 / 16%);
+        transform: translateY(0.2rem) scale(0.98);
+    }
+
+    60% {
+        box-shadow: 0 10px 24px color-mix(in srgb, var(--student-gradient-end) 18%, transparent);
+        transform: translateY(-0.1rem) scale(1.015);
+    }
+
+    100% {
+        box-shadow: 0 5px 16px rgb(0 0 0 / 18%);
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .student-results-page .student-results-node {
+        animation: none;
+    }
+}
