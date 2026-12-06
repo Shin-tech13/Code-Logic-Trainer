@@ -105,70 +105,81 @@
                         @if (($filters['type'] ?? '') === 'live') aria-current="page" @endif
                         class="inline-flex min-h-9 items-center rounded-[var(--radius-control)] border px-3 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300 {{ ($filters['type'] ?? '') === 'live' ? 'border-ink-650 bg-ink-700 text-ink-text' : 'border-white/10 bg-ink-850 text-ink-muted hover:bg-ink-800 hover:text-ink-text' }}"
                     >Live</a>
-                    <a
-                        href="{{ route('student.history', array_filter(['type' => $filters['type'] ?? null, 'date_from' => $lastSevenStart, 'date_to' => $today, 'difficulty' => $filters['difficulty'] ?? null])) }}"
-                        @if ($isLastSevenDays) aria-current="page" @endif
-                        class="inline-flex min-h-9 items-center rounded-[var(--radius-control)] border px-3 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300 {{ $isLastSevenDays ? 'border-ink-650 bg-ink-700 text-ink-text' : 'border-white/10 bg-ink-850 text-ink-muted hover:bg-ink-800 hover:text-ink-text' }}"
-                    >Last 7 days</a>
-                    <button
-                        type="button"
-                        @click="customDates = !customDates"
-                        :aria-expanded="customDates.toString()"
-                        aria-controls="history-custom-dates"
-                        class="inline-flex min-h-9 items-center rounded-[var(--radius-control)] border px-3 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300"
-                        :class="customDates ? 'border-ink-650 bg-ink-700 text-ink-text' : 'border-white/10 bg-ink-850 text-ink-muted hover:bg-ink-800 hover:text-ink-text'"
-                    >Custom dates</button>
-                    @if ($hasActiveFilters)
-                        <a href="{{ route('student.history') }}" class="ms-auto inline-flex min-h-9 items-center px-2 text-sm text-ink-subtle underline decoration-white/20 underline-offset-4 hover:text-ink-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300">Clear filters</a>
-                    @endif
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2" aria-label="Filter by quiz difficulty">
-                    @foreach (['all' => 'All difficulties', 'beginner' => 'Beginner', 'intermediate' => 'Intermediate', 'advanced' => 'Advanced', 'expert' => 'Expert'] as $difficultyValue => $difficultyLabel)
-                        @php
-                            $selectedDifficulty = $difficultyValue === 'all' ? null : $difficultyValue;
-                            $difficultyFilters = array_filter([
-                                'type' => $filters['type'] ?? null,
-                                'date_from' => $filters['date_from'] ?? null,
-                                'date_to' => $filters['date_to'] ?? null,
-                                'difficulty' => $selectedDifficulty,
-                            ]);
-                            $isDifficultySelected = ($filters['difficulty'] ?? null) === $selectedDifficulty;
-                        @endphp
-                        <a
-                            href="{{ route('student.history', $difficultyFilters) }}"
-                            @if ($isDifficultySelected) aria-current="page" @endif
-                            class="inline-flex min-h-11 items-center rounded-[var(--radius-control)] border px-3 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300 {{ $isDifficultySelected ? 'border-ink-650 bg-ink-700 text-ink-text' : 'border-white/10 bg-ink-850 text-ink-muted hover:bg-ink-800 hover:text-ink-text' }}"
-                        >{{ $difficultyLabel }}</a>
-                    @endforeach
-                </div>
+                <details class="rounded-[var(--radius-control)] border border-white/10 bg-ink-850/50" @if ($hasDateFilter || ! empty($filters['difficulty'])) open @endif>
+                    <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300">
+                        <span class="font-medium text-ink-text">Refine attempts</span>
+                        <span class="text-ink-subtle">Date and difficulty</span>
+                    </summary>
+                    <div class="space-y-3 border-t border-white/10 p-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <a
+                                href="{{ route('student.history', array_filter(['type' => $filters['type'] ?? null, 'date_from' => $lastSevenStart, 'date_to' => $today, 'difficulty' => $filters['difficulty'] ?? null])) }}"
+                                @if ($isLastSevenDays) aria-current="page" @endif
+                                class="inline-flex min-h-9 items-center rounded-[var(--radius-control)] border px-3 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300 {{ $isLastSevenDays ? 'border-ink-650 bg-ink-700 text-ink-text' : 'border-white/10 bg-ink-850 text-ink-muted hover:bg-ink-800 hover:text-ink-text' }}"
+                            >Last 7 days</a>
+                            <button
+                                type="button"
+                                @click="customDates = !customDates"
+                                :aria-expanded="customDates.toString()"
+                                aria-controls="history-custom-dates"
+                                class="inline-flex min-h-11 items-center rounded-[var(--radius-control)] border px-3 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300"
+                                :class="customDates ? 'border-ink-650 bg-ink-700 text-ink-text' : 'border-white/10 bg-ink-850 text-ink-muted hover:bg-ink-800 hover:text-ink-text'"
+                            >Custom dates</button>
+                            @if ($hasActiveFilters)
+                                <a href="{{ route('student.history') }}" class="inline-flex min-h-11 items-center px-2 text-sm text-ink-subtle underline decoration-white/20 underline-offset-4 hover:text-ink-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300">Clear filters</a>
+                            @endif
+                        </div>
 
-                <form
-                    id="history-custom-dates"
-                    method="GET"
-                    action="{{ route('student.history') }}"
-                    x-show="customDates"
-                    x-cloak
-                    class="grid gap-3 rounded-[var(--radius-panel)] border border-white/10 bg-ink-850 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
-                >
-                    @if (! empty($filters['type']))
-                        <input type="hidden" name="type" value="{{ $filters['type'] }}">
-                    @endif
-                    @if (! empty($filters['difficulty']))
-                        <input type="hidden" name="difficulty" value="{{ $filters['difficulty'] }}">
-                    @endif
-                    <div>
-                        <label for="history-date-from" class="auth-label">From date</label>
-                        <input id="history-date-from" name="date_from" type="date" value="{{ $filters['date_from'] ?? '' }}" class="auth-input mt-2">
-                        <x-input-error :messages="$errors->get('date_from')" class="mt-2" />
+                        <div class="flex flex-wrap items-center gap-2" aria-label="Filter by quiz difficulty">
+                            @foreach (['all' => 'All difficulties', 'beginner' => 'Beginner', 'intermediate' => 'Intermediate', 'advanced' => 'Advanced', 'expert' => 'Expert'] as $difficultyValue => $difficultyLabel)
+                                @php
+                                    $selectedDifficulty = $difficultyValue === 'all' ? null : $difficultyValue;
+                                    $difficultyFilters = array_filter([
+                                        'type' => $filters['type'] ?? null,
+                                        'date_from' => $filters['date_from'] ?? null,
+                                        'date_to' => $filters['date_to'] ?? null,
+                                        'difficulty' => $selectedDifficulty,
+                                    ]);
+                                    $isDifficultySelected = ($filters['difficulty'] ?? null) === $selectedDifficulty;
+                                @endphp
+                                <a
+                                    href="{{ route('student.history', $difficultyFilters) }}"
+                                    @if ($isDifficultySelected) aria-current="page" @endif
+                                    class="inline-flex min-h-11 items-center rounded-[var(--radius-control)] border px-3 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300 {{ $isDifficultySelected ? 'border-ink-650 bg-ink-700 text-ink-text' : 'border-white/10 bg-ink-850 text-ink-muted hover:bg-ink-800 hover:text-ink-text' }}"
+                                >{{ $difficultyLabel }}</a>
+                            @endforeach
+                        </div>
+
+                        <form
+                            id="history-custom-dates"
+                            method="GET"
+                            action="{{ route('student.history') }}"
+                            x-show="customDates"
+                            x-cloak
+                            class="grid gap-3 rounded-[var(--radius-panel)] border border-white/10 bg-ink-850 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+                        >
+                            @if (! empty($filters['type']))
+                                <input type="hidden" name="type" value="{{ $filters['type'] }}">
+                            @endif
+                            @if (! empty($filters['difficulty']))
+                                <input type="hidden" name="difficulty" value="{{ $filters['difficulty'] }}">
+                            @endif
+                            <div>
+                                <label for="history-date-from" class="auth-label">From date</label>
+                                <input id="history-date-from" name="date_from" type="date" value="{{ $filters['date_from'] ?? '' }}" class="auth-input mt-2">
+                                <x-input-error :messages="$errors->get('date_from')" class="mt-2" />
+                            </div>
+                            <div>
+                                <label for="history-date-to" class="auth-label">To date</label>
+                                <input id="history-date-to" name="date_to" type="date" value="{{ $filters['date_to'] ?? '' }}" class="auth-input mt-2">
+                                <x-input-error :messages="$errors->get('date_to')" class="mt-2" />
+                            </div>
+                            <button type="submit" class="app-secondary-button inline-flex min-h-11 items-center justify-center px-4 text-sm font-medium">Apply dates</button>
+                        </form>
                     </div>
-                    <div>
-                        <label for="history-date-to" class="auth-label">To date</label>
-                        <input id="history-date-to" name="date_to" type="date" value="{{ $filters['date_to'] ?? '' }}" class="auth-input mt-2">
-                        <x-input-error :messages="$errors->get('date_to')" class="mt-2" />
-                    </div>
-                    <button type="submit" class="app-secondary-button inline-flex min-h-11 items-center justify-center px-4 text-sm font-medium">Apply dates</button>
-                </form>
+                </details>
             </section>
 
             @if ($history->isNotEmpty())
