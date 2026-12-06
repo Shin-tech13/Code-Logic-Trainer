@@ -117,22 +117,19 @@
                             <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                                 <p class="flex items-center gap-2 text-sm font-medium text-ink-soft">
                                     <x-node-icon class="size-4 text-reward-gold" />
-                                    NODE progress
+                                    Level {{ $node['level'] }} to Level {{ $node['level'] + 1 }}
                                 </p>
                                 <p class="font-mono text-sm tabular-nums text-ink-muted">
-                                    <span x-text="displayedNode.toLocaleString()">{{ number_format($node['balance']) }}</span>
-                                    <span aria-hidden="true"> / </span>{{ $node['target'] }} NODE
-                                    <span class="sr-only">to the next practice level</span>
+                                    <span class="sr-only">NODE balance: </span>
+                                    <span x-text="displayedNode.toLocaleString()">{{ number_format($node['balance']) }}</span> NODE
                                 </p>
                             </div>
-                            <div class="mt-2 h-2 overflow-hidden rounded-full bg-ink-700" role="progressbar" aria-label="NODE progress to next practice level" aria-valuemin="0" aria-valuemax="{{ $node['target'] }}" aria-valuenow="{{ $node['current'] }}">
+                            <div class="mt-2 h-2 overflow-hidden rounded-full bg-ink-700" role="progressbar" aria-label="Progress toward Level {{ $node['level'] + 1 }}" aria-valuemin="0" aria-valuemax="{{ $node['target'] }}" aria-valuenow="{{ $node['current'] }}">
                                 <div class="student-progress-node-bar h-full rounded-full bg-reward-gold" style="width: {{ ($node['current'] / $node['target']) * 100 }}%"></div>
                             </div>
                             <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-subtle">
-                                <span>
-                                    {{ $node['base_quizzes_to_next'] }} {{ \Illuminate\Support\Str::plural('quiz', $node['base_quizzes_to_next']) }} at the base reward to Level {{ $node['level'] + 1 }}
-                                </span>
-                                <span>Each 200 NODE marks a new practice level</span>
+                                <span>{{ $node['current'] }} / {{ $node['target'] }} NODE toward Level {{ $node['level'] + 1 }}</span>
+                                <span>{{ $node['base_quizzes_to_next'] }} {{ \Illuminate\Support\Str::plural('quiz', $node['base_quizzes_to_next']) }} at base reward to Level {{ $node['level'] + 1 }}</span>
                             </div>
                         </div>
 
