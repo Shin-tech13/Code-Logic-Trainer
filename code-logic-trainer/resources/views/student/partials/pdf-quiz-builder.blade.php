@@ -9,26 +9,10 @@
         difficulty: 'intermediate',
         fileName: '',
         isGenerating: false,
+        isUploading: false,
+        uploadComplete: false,
         timerEnabled: false,
-        progress: 0,
         errorMessage: '',
-        statusMessage: '',
-        loadingMessages: [
-            'Cassie is writing :difficulty-level questions from your PDF...',
-            'Cassie is reading your course material...',
-            'Cassie is finding the main ideas...',
-            'Cassie is building questions from your source...',
-            'Cassie is checking each question before you begin...',
-        ],
-        loadingTips: [
-            'Your quiz is based on the content in this PDF.',
-            'A short example can make a tricky concept easier to remember.',
-            'You can review each answer after you finish.',
-        ],
-        messageIndex: 0,
-        tipIndex: 0,
-        _timer: null,
-        _copyTimer: null,
         controller: null,
         generationId: @js($documentGenerationId),
         initializeDifficulty() {
@@ -67,37 +51,30 @@
                 throw error;
             }
         },
-        updateStatusMessage() {
-            this.statusMessage = this.loadingMessages[this.messageIndex].replace(':difficulty', this.difficulty);
+        fileInput() {
+            return this.$el.querySelector('#document-pdf');
         },
-        selectPdf(event) { this.fileName = event.target.files[0]?.name || ''; this.errorMessage = ''; },
-        startProgress() {
-            this.progress = 3;
-            this.messageIndex = 0;
-            this.tipIndex = 0;
-            this.updateStatusMessage();
-            this._timer = setInterval(() => {
-                if (this.progress < 98) this.progress = Math.min(98, this.progress + Math.max(0.2, (98 - this.progress) * 0.05));
-            }, 500);
-            this._copyTimer = setInterval(() => {
-                this.messageIndex = (this.messageIndex + 1) % this.loadingMessages.length;
-                this.tipIndex = (this.tipIndex + 1) % this.loadingTips.length;
-                this.updateStatusMessage();
-            }, 3200);
+        setFileDropState(state, detail = {}) {
+            const input = this.fileInput();
+            input?.dispatchEvent(new CustomEvent('file-drop-state', {
+                bubbles: true,
+                detail: { state, ...detail },
+            }));
         },
-        stopProgress() {
-            if (this._timer) { clearInterval(this._timer); this._timer = null; }
-            if (this._copyTimer) { clearInterval(this._copyTimer); this._copyTimer = null; }
+        selectPdf(event) {
+            const file = event.detail.file;
+            this.fileName = file?.name || '';
+            this.errorMessage = '';
         },
         async cancelGeneration() {
             if (!this.isGenerating) return;
             this.controller?.abort();
-            this.stopProgress();
             this.isGenerating = false;
-            this.progress = 0;
-            this.statusMessage = 'Generation stopped.';
-            this.$refs.pdf.value = '';
+            this.isUploading = false;
+            this.uploadComplete = false;
+            this.fileInput().value = '';
             this.fileName = '';
+            this.setFileDropState('reset');
             try {
                 const response = await fetch(@js(route('student.quiz.generate.document.cancel')), {
                     method: 'POST',
@@ -112,11 +89,13 @@
         },
         async generateFromPdf() {
             if (this.isGenerating) return;
-            const file = this.$refs.pdf.files[0];
+            const file = this.fileInput().files[0];
             if (!file) { this.errorMessage = 'Select a PDF file to continue.'; return; }
             this.isGenerating = true;
+            this.isUploading = true;
+            this.uploadComplete = false;
             this.errorMessage = '';
-            this.startProgress();
+            this.setFileDropState('uploading');
             this.controller = new AbortController();
             try {
                 const formData = new FormData();
@@ -131,26 +110,28 @@
                 formData.append('difficulty', this.difficulty);
                 formData.append('dart_mode', this.dartMode);
                 formData.append('_token', '{{ csrf_token() }}');
-                const response = await fetch('{{ route('student.quiz.generate.document') }}', {
-                    method: 'POST',
-                    headers: { 'Accept': 'application/json' },
-                    body: formData,
+                const response = await window.uploadFormDataWithProgress('{{ route('student.quiz.generate.document') }}', formData, {
                     signal: this.controller.signal,
+                    csrfToken: @js(csrf_token()),
+                    onProgress: (loaded, total) => this.setFileDropState('progress', { loaded, total }),
+                    onUploadComplete: () => {
+                        this.isUploading = false;
+                        this.uploadComplete = true;
+                        this.setFileDropState('uploaded');
+                    },
                 });
-                const data = await response.json();
+                const data = response.data;
                 if (!response.ok || !data.success) throw new Error(data.message || `Request failed (${response.status})`);
                 const redirectUrl = new URL(data.redirect_url, window.location.origin);
                 if (redirectUrl.origin !== window.location.origin) throw new Error('Invalid quiz destination.');
-                this.stopProgress();
-                this.progress = 100;
-                this.statusMessage = `${data.question_count} questions generated. Loading your quiz...`;
                 window.location.href = redirectUrl.pathname + redirectUrl.search + redirectUrl.hash;
             } catch (error) {
-                this.stopProgress();
                 if (error.name === 'AbortError') return;
                 this.errorMessage = error.message || 'Quiz generation failed. Please try again later.';
                 this.isGenerating = false;
-                this.progress = 0;
+                this.isUploading = false;
+                this.uploadComplete = false;
+                this.setFileDropState('error', { message: this.errorMessage });
             } finally {
                 this.controller = null;
             }
@@ -169,7 +150,13 @@
         </summary>
 
         <div class="student-dashboard-pdf-body">
-            <form @submit.prevent="generateFromPdf" class="space-y-5" x-show="!isGenerating">
+            <form
+                @submit.prevent="generateFromPdf"
+                @file-drop-change="selectPdf($event)"
+                class="space-y-5"
+                x-show="!isGenerating || isUploading || uploadComplete"
+                :aria-busy="isGenerating"
+            >
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
                         <label for="document-title" class="student-dashboard-field-label">Quiz title</label>
@@ -254,9 +241,20 @@
                 </div>
                 <div>
                     <label for="document-pdf" class="student-dashboard-field-label">PDF file</label>
-                    <input id="document-pdf" type="file" x-ref="pdf" accept="application/pdf" required @change="selectPdf($event)" class="professor-file-input mt-2 block min-h-11 w-full" aria-describedby="student-pdf-guidance">
+                    <x-file-drop
+                        id="document-pdf"
+                        x-ref="pdf"
+                        accept="application/pdf"
+                        file-types="PDF"
+                        :max-size-mb="20"
+                        :allowed-mime-types="['application/pdf']"
+                        :allowed-extensions="['pdf']"
+                        required
+                        x-bind:disabled="isGenerating"
+                        aria-describedby="student-pdf-guidance"
+                        class="mt-2"
+                    />
                     <p id="student-pdf-guidance" class="mt-2 text-sm leading-6 text-ink-subtle">PDF only · maximum 20 MB. Text is extracted locally when possible; if extraction requires a provider, Gemini may receive the PDF. Extracted text is sent to Groq for quiz generation. Review provider data-handling terms before uploading sensitive material.</p>
-                    <p x-show="fileName" x-cloak class="mt-2 break-all text-sm text-accent-200" aria-live="polite"><span class="font-semibold">Selected:</span> <span x-text="fileName"></span></p>
                 </div>
                 <button type="submit" :disabled="isGenerating" class="student-dashboard-pdf-submit min-h-11 px-5">
                     Generate quiz from PDF
@@ -276,25 +274,13 @@
                 </div>
             </form>
 
-            <div x-show="isGenerating" x-cloak class="student-generation-state" role="status" aria-live="polite" aria-busy="true">
+            <div x-show="isGenerating && uploadComplete" x-cloak class="student-generation-state" role="status" aria-live="polite" aria-busy="true">
                 <div class="student-generation-main">
                     <x-student-cassie />
                     <div class="min-w-0">
                         <p class="student-generation-eyebrow">Making a quiz from your PDF</p>
-                        <p class="student-generation-message" x-text="statusMessage"></p>
+                        <p class="student-generation-message">Generating your quiz...</p>
                     </div>
-                </div>
-                <div class="student-generation-progress" role="progressbar" aria-label="Estimated document quiz generation progress"
-                    aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(progress)"
-                    :aria-valuetext="'Estimated ' + Math.round(progress) + '% while your document quiz is prepared'">
-                    <div class="student-generation-progress-fill" :style="'width: ' + Math.round(progress) + '%'"></div>
-                </div>
-                <div class="student-generation-tip">
-                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <path d="M9 18h6m-5 3h4m-2-19a7 7 0 0 0-4 12.7c.8.6 1.2 1.3 1.2 2.3h5.6c0-1 .4-1.7 1.2-2.3A7 7 0 0 0 12 2Z" stroke="currentColor"
-                            stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                    <p><span>While you wait</span><span x-text="loadingTips[tipIndex]"></span></p>
                 </div>
                 <div class="student-generation-footer">
                     <p>Keep this page open while your document is processed.</p>
