@@ -5,6 +5,7 @@
     <header class="auth-arcade-heading mb-6 text-center">
         <h1 class="text-2xl font-semibold leading-tight tracking-tight text-ink-text sm:text-[1.75rem]">Sign in</h1>
         <p class="mt-2 text-sm leading-6 text-ink-subtle">Students and instructors use their Code Logic login address.</p>
+        <p class="mt-2 text-sm leading-6 text-ink-muted">Quizzes, coding practice and live class sessions.</p>
     </header>
 
     <x-auth-session-status class="auth-session-status mb-5" :status="session('status')" />
@@ -118,4 +119,16 @@
             <a href="{{ route('register') }}" class="auth-link font-semibold">{{ __('Create an account') }}</a>
         </p>
     @endif
+
+    <div class="mt-5 border-t border-white/10 pt-4" x-data="{
+        tips: [
+            'Trace the loop before you run it',
+            'Check the condition at each iteration',
+            'Test one edge case before you submit'
+        ],
+        current: 0
+    }" x-init="setInterval(() => current = (current + 1) % tips.length, 8000)">
+        <p class="text-xs font-medium text-ink-subtle">Practice tip</p>
+        <p class="mt-2 text-sm leading-6 text-ink-muted" aria-live="off" x-text="tips[current]">Trace the loop before you run it</p>
+    </div>
 </x-guest-layout>
