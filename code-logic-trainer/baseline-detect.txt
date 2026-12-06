@@ -1,0 +1,5 @@
+﻿ui-craft anti-slop detector v0.13.0
+Scanned 0 files in ./resources\views (0 of them flagged)
+
+No anti-slop patterns found.
+0 files scanned, 0 flagged (0 errors, 0 warnings). Auto-fixed: 0.
