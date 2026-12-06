@@ -267,4 +267,218 @@ Alpine.data('searchableSelect', (config) => ({
         this.$nextTick(() => form.requestSubmit());
     },
 }));
+
+Alpine.data('fileDrop', (config) => ({
+    fileTypes: config.fileTypes || 'files',
+    maxSizeBytes: config.maxSizeBytes || 10 * 1024 * 1024,
+    maxSizeLabel: config.maxSizeLabel || '10 MB',
+    allowedMimeTypes: (config.allowedMimeTypes || []).map((type) => type.toLowerCase()),
+    allowedExtensions: (config.allowedExtensions || []).map((extension) => extension.toLowerCase().replace(/^\./, '')),
+    state: 'resting',
+    isDragging: false,
+    dragDepth: 0,
+    fileName: '',
+    fileTypeBadge: '',
+    errorMessage: '',
+    uploadPercent: null,
+    uploadedTimer: null,
+
+    destroy() {
+        if (this.uploadedTimer) clearTimeout(this.uploadedTimer);
+    },
+
+    fileInput() {
+        return this.$el.querySelector('input[type="file"]');
+    },
+
+    selectFile(event) {
+        const file = event.target.files?.[0] || null;
+        this.errorMessage = '';
+        this.uploadPercent = null;
+        this.isDragging = false;
+        this.dragDepth = 0;
+
+        if (!file) {
+            this.state = 'resting';
+            this.fileName = '';
+            this.fileTypeBadge = '';
+            this.$dispatch('file-drop-change', { file: null });
+            return;
+        }
+
+        if (file.size > this.maxSizeBytes) {
+            this.rejectFile(`Only ${this.fileTypes} files are allowed, max ${this.maxSizeLabel}. This file is too large.`);
+            return;
+        }
+
+        if (!this.isAllowedType(file)) {
+            this.rejectFile(`Only ${this.fileTypes} files are allowed, max ${this.maxSizeLabel}. Choose a supported file.`);
+            return;
+        }
+
+        this.state = 'selected';
+        this.fileName = file.name;
+        this.fileTypeBadge = file.name.split('.').pop()?.slice(0, 6).toUpperCase() || 'FILE';
+        this.$dispatch('file-drop-change', { file });
+    },
+
+    isAllowedType(file) {
+        if (this.allowedMimeTypes.length === 0 && this.allowedExtensions.length === 0) return true;
+
+        const mimeType = (file.type || '').toLowerCase();
+        const extension = file.name.split('.').pop()?.toLowerCase() || '';
+        if (this.allowedMimeTypes.includes(mimeType)) return true;
+
+        return (!mimeType || mimeType === 'application/octet-stream')
+            && this.allowedExtensions.includes(extension);
+    },
+
+    rejectFile(message) {
+        this.fileInput().value = '';
+        this.state = 'error';
+        this.fileName = '';
+        this.fileTypeBadge = '';
+        this.errorMessage = message;
+        this.uploadPercent = null;
+        this.$dispatch('file-drop-change', { file: null });
+    },
+
+    beginDrag() {
+        this.dragDepth += 1;
+        this.isDragging = true;
+        this.state = 'dragging';
+    },
+
+    endDrag() {
+        this.dragDepth = Math.max(0, this.dragDepth - 1);
+        if (this.dragDepth === 0) {
+            this.isDragging = false;
+            if (this.state === 'dragging') this.state = this.fileName ? 'selected' : 'resting';
+        }
+    },
+
+    dropFile(event) {
+        this.dragDepth = 0;
+        this.isDragging = false;
+        const files = event.dataTransfer?.files;
+        if (!files?.length) {
+            if (this.state === 'dragging') this.state = this.fileName ? 'selected' : 'resting';
+            return;
+        }
+
+        try {
+            this.fileInput().files = files;
+        } catch (error) {
+            this.rejectFile('Your browser could not attach that file. Choose it from your device instead.');
+            return;
+        }
+
+        this.selectFile({ target: this.fileInput() });
+    },
+
+    applyState(detail) {
+        if (this.uploadedTimer) {
+            clearTimeout(this.uploadedTimer);
+            this.uploadedTimer = null;
+        }
+
+        if (detail.state === 'uploading') {
+            this.state = 'uploading';
+            this.uploadPercent = null;
+            this.errorMessage = '';
+            return;
+        }
+
+        if (detail.state === 'progress') {
+            const loaded = Number(detail.loaded);
+            const total = Number(detail.total);
+            if (this.state === 'uploading' && Number.isFinite(loaded) && Number.isFinite(total) && total > 0) {
+                this.uploadPercent = Math.max(0, Math.min(100, Math.round((loaded / total) * 100)));
+            }
+            return;
+        }
+
+        if (detail.state === 'uploaded') {
+            this.state = 'done';
+            this.uploadPercent = null;
+            this.uploadedTimer = setTimeout(() => {
+                if (this.state === 'done') this.state = 'uploaded';
+                this.uploadedTimer = null;
+            }, 320);
+            return;
+        }
+
+        if (detail.state === 'error') {
+            this.state = 'error';
+            this.errorMessage = detail.message || 'The upload failed. Choose a file to retry.';
+            this.uploadPercent = null;
+            return;
+        }
+
+        if (detail.state === 'reset') {
+            this.fileInput().value = '';
+            this.state = 'resting';
+            this.isDragging = false;
+            this.dragDepth = 0;
+            this.fileName = '';
+            this.fileTypeBadge = '';
+            this.errorMessage = '';
+            this.uploadPercent = null;
+        }
+    },
+}));
+
+window.uploadFormDataWithProgress = (url, formData, { signal, csrfToken, onProgress, onUploadComplete } = {}) => new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    let settled = false;
+
+    const cleanup = () => signal?.removeEventListener('abort', abort);
+    const fail = (error) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(error);
+    };
+    const succeed = (response) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(response);
+    };
+    const abort = () => xhr.abort();
+
+    if (signal?.aborted) {
+        fail(new DOMException('The upload was cancelled.', 'AbortError'));
+        return;
+    }
+
+    xhr.open('POST', url, true);
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.setRequestHeader('X-CSRF-TOKEN', csrfToken);
+    xhr.upload.addEventListener('progress', (event) => {
+        if (event.lengthComputable) onProgress?.(event.loaded, event.total);
+    });
+    xhr.upload.addEventListener('load', () => onUploadComplete?.());
+    xhr.addEventListener('load', () => {
+        let data;
+        try {
+            data = JSON.parse(xhr.responseText);
+        } catch (error) {
+            fail(new Error('The server returned an unreadable upload response.'));
+            return;
+        }
+
+        succeed({
+            ok: xhr.status >= 200 && xhr.status < 300,
+            status: xhr.status,
+            data,
+        });
+    });
+    xhr.addEventListener('error', () => fail(new Error('The upload failed. Check your connection and try again.')));
+    xhr.addEventListener('abort', () => fail(new DOMException('The upload was cancelled.', 'AbortError')));
+
+    signal?.addEventListener('abort', abort, { once: true });
+    xhr.send(formData);
+});
+
 Alpine.start();
