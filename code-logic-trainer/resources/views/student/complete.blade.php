@@ -78,6 +78,8 @@
                 'questions' => $session->quiz->questions,
                 'answers' => $participant->answers ?? [],
                 'nodeBreakdown' => $participant->node_breakdown ?? [],
+                'attemptType' => 'live',
+                'attemptId' => $participant->id,
             ])
         </main>
     </div>

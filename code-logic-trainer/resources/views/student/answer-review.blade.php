@@ -1,6 +1,18 @@
 <div class="mt-8 space-y-5 text-left">
     <h3 class="text-xl font-bold tracking-tight text-ink-text">Answer review</h3>
 
+    @if (session('question_report_status'))
+        <p class="rounded-[var(--radius-control)] border border-accent-300/20 bg-accent-300/[0.05] px-4 py-3 text-sm text-accent-100" role="status" aria-live="polite">
+            {{ session('question_report_status') }}
+        </p>
+    @endif
+    @error('reason')
+        <p class="text-sm text-rose-200" role="alert">{{ $message }}</p>
+    @enderror
+    @error('details')
+        <p class="text-sm text-rose-200" role="alert">{{ $message }}</p>
+    @enderror
+
     @foreach ($questions as $index => $question)
         @php
             $selectedAnswer = $answers[$question->id] ?? null;
@@ -48,6 +60,36 @@
                 <h5 class="mb-1 font-semibold text-accent-200">Explanation:</h5>
                 <x-quiz-content :content="filled($question->explanation) ? $question->explanation : 'No explanation provided.'" />
             </div>
+
+            <details class="mt-4 border-t border-white/10 pt-3">
+                <summary class="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-ink-muted underline decoration-white/20 underline-offset-4 hover:text-ink-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-300">
+                    Report this question
+                </summary>
+                <form method="POST" action="{{ route('student.question-reports.store') }}" class="mt-3 space-y-3">
+                    @csrf
+                    <input type="hidden" name="attempt_type" value="{{ $attemptType }}">
+                    <input type="hidden" name="attempt_id" value="{{ $attemptId }}">
+                    <input type="hidden" name="question_id" value="{{ $question->id }}">
+
+                    <div>
+                        <label for="question-report-reason-{{ $question->id }}" class="auth-label">What should the instructor review?</label>
+                        <select id="question-report-reason-{{ $question->id }}" name="reason" required class="auth-input mt-2 min-h-11">
+                            <option value="">Choose a reason</option>
+                            <option value="wrong_answer" @selected(old('reason') === 'wrong_answer')>The answer may be wrong</option>
+                            <option value="ambiguous" @selected(old('reason') === 'ambiguous')>The question is ambiguous</option>
+                            <option value="typo_unclear_wording" @selected(old('reason') === 'typo_unclear_wording')>Typo or unclear wording</option>
+                            <option value="other" @selected(old('reason') === 'other')>Other</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="question-report-details-{{ $question->id }}" class="auth-label">Details <span class="font-normal text-ink-subtle">(optional, up to 500 characters)</span></label>
+                        <textarea id="question-report-details-{{ $question->id }}" name="details" rows="3" maxlength="500" class="auth-input mt-2">{{ old('details') }}</textarea>
+                    </div>
+                    <button type="submit" class="app-secondary-button inline-flex min-h-11 items-center justify-center px-4 text-sm font-semibold">
+                        Send report
+                    </button>
+                </form>
+            </details>
         </article>
     @endforeach
 </div>

@@ -30,6 +30,9 @@
                     <a href="{{ route('professor.analytics.show', $quiz->id) }}" class="app-secondary-button inline-flex min-h-11 items-center px-4 text-sm font-semibold text-ink-soft">
                         View analytics
                     </a>
+                    <a href="{{ route('professor.question-reports.index', ['quiz_id' => $quiz->id]) }}" class="app-secondary-button inline-flex min-h-11 items-center px-4 text-sm font-semibold text-ink-soft">
+                        Question reports <span class="ml-1 tabular-nums">({{ $openQuestionReportCount }})</span>
+                    </a>
                     <a href="{{ route('professor.sessions.create', $quiz->id) }}" class="auth-primary-button inline-flex min-h-11 items-center px-4 text-sm font-semibold">
                         Start live session
                     </a>

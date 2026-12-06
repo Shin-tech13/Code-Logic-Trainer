@@ -122,6 +122,8 @@
                 'questions' => $session->questions,
                 'answers' => $session->answers ?? [],
                 'nodeBreakdown' => $session->node_breakdown ?? [],
+                'attemptType' => 'self_study',
+                'attemptId' => $session->id,
             ])
         </main>
     </div>

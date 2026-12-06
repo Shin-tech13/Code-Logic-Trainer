@@ -6,6 +6,7 @@ use App\Exceptions\InvalidQuizOutputException;
 use App\Exceptions\QuizGenerationCancelledException;
 use App\Exceptions\QuizProviderConfigurationException;
 use App\Exceptions\QuizProviderException;
+use App\Models\QuestionReport;
 use App\Models\Quiz;
 use App\Models\UploadedFile;
 use App\Services\DocumentQuizGenerationService;
@@ -368,8 +369,12 @@ class ProfessorQuizController extends Controller
         }
 
         $quiz->load('questions');
+        $openQuestionReportCount = QuestionReport::query()
+            ->where('quiz_id', $quiz->id)
+            ->where('status', 'open')
+            ->count();
 
-        return view('professor.quiz-show', compact('quiz'));
+        return view('professor.quiz-show', compact('quiz', 'openQuestionReportCount'));
     }
 
     public function updateSettings(Request $request, Quiz $quiz)

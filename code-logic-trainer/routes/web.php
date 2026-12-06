@@ -5,7 +5,9 @@ use Illuminate\Support\Facades\Auth;
 use App\Models\User;
 use App\Http\Controllers\StudentQuizController;
 use App\Http\Controllers\StudentLiveQuizController;
+use App\Http\Controllers\StudentQuestionReportController;
 use App\Http\Controllers\ProfessorQuizController;
+use App\Http\Controllers\ProfessorQuestionReportController;
 use App\Http\Controllers\ProfessorSessionController;
 use App\Http\Controllers\WhitelistController;
 use App\Http\Controllers\CodeChallengeController;
@@ -112,6 +114,8 @@ Route::middleware(['auth', 'account-approved', 'professor'])->prefix('professor'
         ->name('quizzes.generate');
     Route::post('/quizzes/generate/cancel', [ProfessorQuizController::class, 'cancelGeneration'])
         ->name('quizzes.generate.cancel');
+    Route::get('/question-reports', [ProfessorQuestionReportController::class, 'index'])->name('question-reports.index');
+    Route::patch('/question-reports/{report}', [ProfessorQuestionReportController::class, 'update'])->name('question-reports.update');
     Route::get('/quizzes/{quiz}', [ProfessorQuizController::class, 'show'])->name('quizzes.show');
     Route::get('/quizzes/{quiz}/analytics/export', [AnalyticsController::class, 'export'])->name('analytics.export');
     Route::get('/quizzes/{quiz}/analytics', [AnalyticsController::class, 'professor'])->name('analytics.show');
@@ -151,6 +155,9 @@ Route::middleware(['auth', 'account-approved', 'student', 'whitelisted'])->prefi
     Route::post('/quiz/{session}/submit', [StudentQuizController::class, 'submit'])->name('quiz.submit');
     Route::post('/quiz/{session}/bonus', [StudentQuizController::class, 'finishDartBonus'])->name('quiz.bonus');
     Route::get('/quiz/{session}/results', [StudentQuizController::class, 'results'])->name('results');
+    Route::post('/question-reports', [StudentQuestionReportController::class, 'store'])
+        ->middleware('throttle:5,1')
+        ->name('question-reports.store');
 
     Route::middleware('student')->group(function () {
         Route::get('/challenges', [CodeChallengeController::class, 'index'])->name('challenges.index');
