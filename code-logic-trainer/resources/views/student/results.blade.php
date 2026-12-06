@@ -110,8 +110,8 @@
                                 </div>
                             @endif
 
-                            <a href="{{ route('student.dashboard') }}" class="student-primary-button mt-5 min-h-12 px-6">
-                                Return to practice
+                            <a href="{{ route('student.dashboard', ['practice_topic' => $session->topic, 'practice_language' => $session->language]) }}#topic" class="student-primary-button mt-5 min-h-12 px-6">
+                                Practice {{ $session->topic }} again
                             </a>
                         </div>
                     </div>
