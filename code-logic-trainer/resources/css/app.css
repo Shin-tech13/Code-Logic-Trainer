@@ -69,28 +69,41 @@
         color-scheme: dark;
         scrollbar-color: rgb(255 255 255 / 16%) transparent;
 
-        --student-ink-950: #111324;
-        --student-ink-900: #17192e;
-        --student-ink-850: #1d2039;
-        --student-ink-800: #252a48;
-        --student-ink-700: #343a5c;
-        --student-text: #f8f7ff;
-        --student-text-soft: #e1e1f1;
-        --student-text-muted: #c3c6de;
-        --student-text-subtle: #a4aac7;
-        --student-violet: #a78bfa;
-        --student-violet-strong: #8b5cf6;
-        --student-violet-deep: #6338b7;
-        --student-mint: #a7f3d0;
-        --student-coral: #ffb4a9;
-        --student-amber: #f6cf73;
-        --student-cyan: #7dd8e8;
+        --student-background: #14061F;
+        --student-surface: #1F0B30;
+        --student-text: #F4F1FA;
+        --student-text-on-gradient: #14061F;
+        --student-gradient-start: #4B086D;
+        --student-gradient-end: #ACC0FE;
+        --student-brand-gradient: linear-gradient(135deg, var(--student-gradient-start), var(--student-gradient-end));
+        --student-success: #4ADE80;
+        --student-error: #FB7185;
+        --student-ink-950: var(--student-background);
+        --student-ink-900: var(--student-surface);
+        --student-ink-850: color-mix(in srgb, var(--student-surface) 96%, var(--student-gradient-end));
+        --student-ink-800: color-mix(in srgb, var(--student-surface) 90%, var(--student-gradient-end));
+        --student-ink-700: color-mix(in srgb, var(--student-surface) 80%, var(--student-gradient-end));
+        --student-surface-raised: color-mix(in srgb, var(--student-surface) 94%, var(--student-gradient-end));
+        --student-border: color-mix(in srgb, var(--student-gradient-end) 24%, transparent);
+        --student-border-muted: color-mix(in srgb, var(--student-gradient-end) 14%, transparent);
+        --student-accent-wash: color-mix(in srgb, var(--student-gradient-end) 10%, transparent);
+        --student-skeleton-line: color-mix(in srgb, var(--student-gradient-end) 13%, transparent);
+        --student-text-soft: color-mix(in srgb, var(--student-text) 88%, var(--student-surface));
+        --student-text-muted: color-mix(in srgb, var(--student-text) 74%, var(--student-surface));
+        --student-text-subtle: color-mix(in srgb, var(--student-text) 62%, var(--student-surface));
+        --student-violet: var(--student-gradient-end);
+        --student-violet-strong: var(--student-gradient-start);
+        --student-violet-deep: var(--student-gradient-start);
+        --student-mint: var(--student-success);
+        --student-coral: var(--student-error);
+        --student-amber: var(--student-gradient-end);
+        --student-cyan: var(--student-gradient-end);
         --font-student-display: 'Nunito', ui-sans-serif, system-ui, sans-serif;
         --student-radius-card: 1.125rem;
         --student-radius-control: 0.875rem;
         --student-radius-sheet: 1.5rem;
-        --student-shadow-panel: 0 18px 44px rgb(3 5 18 / 34%), 0 1px 0 rgb(255 255 255 / 4%);
-        --student-shadow-button: 0 4px 0 var(--student-violet-deep), 0 8px 18px rgb(10 6 30 / 24%);
+        --student-shadow-panel: none;
+        --student-shadow-button: none;
         --student-space-1: 0.25rem;
         --student-space-2: 0.5rem;
         --student-space-3: 0.75rem;
@@ -98,9 +111,9 @@
         --student-space-5: 1.5rem;
         --student-space-6: 2rem;
         --student-motion-fast: 140ms;
-        --student-motion-base: 220ms;
-        --student-motion-enter: 260ms;
-        --student-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+        --student-motion-base: 180ms;
+        --student-motion-enter: 180ms;
+        --student-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
         --student-ease-in: cubic-bezier(0.4, 0, 1, 1);
     }
 
@@ -142,28 +155,28 @@
         --color-ink-900: var(--student-ink-900);
         --color-ink-850: var(--student-ink-850);
         --color-ink-800: var(--student-ink-800);
-        --color-ink-750: #2d3252;
+        --color-ink-750: var(--student-ink-800);
         --color-ink-700: var(--student-ink-700);
-        --color-ink-650: #424a70;
+        --color-ink-650: color-mix(in srgb, var(--student-surface) 72%, var(--student-gradient-end));
         --color-ink-text: var(--student-text);
         --color-ink-soft: var(--student-text-soft);
         --color-ink-muted: var(--student-text-muted);
         --color-ink-subtle: var(--student-text-subtle);
-        --color-ink-faint: #8f96b7;
+        --color-ink-faint: var(--student-text-subtle);
         --color-accent-100: var(--student-violet);
-        --color-accent-200: #c4b5fd;
-        --color-accent-300: #c4b5fd;
-        --color-accent-400: var(--student-violet-strong);
-        --color-accent-500: #7c3aed;
-        --color-accent-600: #6d28d9;
-        --color-accent-700: #5b21b6;
-        --color-accent-800: #4c1d95;
+        --color-accent-200: var(--student-gradient-end);
+        --color-accent-300: var(--student-gradient-end);
+        --color-accent-400: var(--student-gradient-end);
+        --color-accent-500: color-mix(in srgb, var(--student-gradient-end) 82%, var(--student-background));
+        --color-accent-600: color-mix(in srgb, var(--student-gradient-end) 66%, var(--student-background));
+        --color-accent-700: var(--student-gradient-start);
+        --color-accent-800: var(--student-gradient-start);
         --color-reward-gold: var(--student-amber);
         --radius-field: 0.625rem;
         --radius-control: var(--student-radius-control);
         --radius-panel: var(--student-radius-card);
         --radius-modal: 1.375rem;
-        background-color: var(--student-ink-950);
+        background-color: var(--student-background);
         color: var(--student-text);
         font-family: var(--font-sans);
     }
@@ -4202,4 +4215,414 @@ h3 {
     .student-dashboard-pdf-body {
         padding: 0.8rem;
     }
+}
+
+@view-transition {
+    navigation: auto;
+}
+
+body:has(:is(.student-play-page, .student-results-page, .student-live-complete-page, .student-history-page, .student-progress-page, .student-profile-page, .student-challenges-page, .student-challenge-page, .student-live-join-page, .student-live-lobby-page, .student-live-take-page, .student-dashboard)) .admin-directory-shell {
+    background-color: var(--student-background);
+}
+
+body:has(:is(.student-play-page, .student-results-page, .student-live-complete-page, .student-history-page, .student-progress-page, .student-profile-page, .student-challenges-page, .student-challenge-page, .student-live-join-page, .student-live-lobby-page, .student-live-take-page, .student-dashboard)) nav[aria-label="Main navigation"] {
+    --color-ink-950: var(--student-background);
+    --color-ink-900: var(--student-background);
+    --color-ink-850: var(--student-surface);
+    --color-ink-800: var(--student-ink-800);
+    --color-ink-750: var(--student-ink-800);
+    --color-ink-700: var(--student-ink-700);
+    --color-ink-text: var(--student-text);
+    --color-ink-soft: var(--student-text-soft);
+    --color-ink-muted: var(--student-text-muted);
+    --color-ink-subtle: var(--student-text-subtle);
+    --color-accent-100: var(--student-gradient-end);
+    --color-accent-200: var(--student-gradient-end);
+    --color-accent-300: var(--student-gradient-end);
+    --color-accent-400: var(--student-gradient-end);
+    border-color: var(--student-border-muted);
+    background-color: var(--student-background);
+    color: var(--student-text);
+    view-transition-name: student-navigation;
+}
+
+body:has(:is(.student-play-page, .student-results-page, .student-live-complete-page, .student-history-page, .student-progress-page, .student-profile-page, .student-challenges-page, .student-challenge-page, .student-live-join-page, .student-live-lobby-page, .student-live-take-page, .student-dashboard)) .admin-directory-shell {
+    view-transition-name: student-shell;
+}
+
+:is(.student-play-page, .student-results-page, .student-live-complete-page, .student-history-page, .student-progress-page, .student-profile-page, .student-challenges-page, .student-challenge-page, .student-live-join-page, .student-live-lobby-page, .student-live-take-page, .student-dashboard) {
+    background-color: var(--student-background);
+    color: var(--student-text);
+    scrollbar-color: var(--student-border) var(--student-background);
+}
+
+:is(.student-history-page, .student-progress-page, .student-profile-page, .student-live-join-page, .student-live-lobby-page, .student-live-take-page) {
+    background: var(--student-background);
+}
+
+:is(.student-dashboard, .student-play-page, .student-results-page, .student-live-complete-page, .student-history-page, .student-progress-page, .student-profile-page, .student-challenges-page, .student-challenge-page, .student-live-join-page, .student-live-lobby-page, .student-live-take-page) :is(.app-glass-panel, .app-tile, .student-quiz-panel, .student-results-hero, .student-live-complete-card, .student-dashboard-topic, .student-dashboard-streak, .student-dashboard-node, .student-dashboard-live, .student-dashboard-quest, .student-dashboard-skill-tile, .student-dashboard-attempt, .student-challenge-card, .student-challenge-hero, .student-challenge-editor, .student-challenge-tests, .student-live-join-card, .student-live-lobby-hero, .student-live-participants, .history-timeline-entry) {
+    border-color: var(--student-border-muted);
+    background: var(--student-surface);
+    box-shadow: none;
+}
+
+.student-results-hero,
+.student-level-dialog,
+.student-history-page .history-timeline-entry,
+.student-profile-panel,
+.student-challenge-card,
+.student-challenge-hero,
+.student-live-lobby-hero {
+    background: var(--student-surface);
+}
+
+.student-generation-state,
+.student-dashboard-topic,
+.student-dashboard-streak,
+.student-dashboard-node,
+.student-dashboard-live,
+.student-dashboard-quest,
+.student-dashboard-skill-tile,
+.student-dashboard-attempt,
+.student-dashboard-pdf details,
+.student-live-join-card,
+.student-live-participants,
+.student-live-lobby-hero,
+.student-challenge-editor,
+.student-challenge-tests,
+.student-challenge-page .app-tile {
+    border-color: var(--student-border-muted);
+    background: var(--student-surface);
+    box-shadow: none;
+}
+
+.student-dashboard :is(.student-dashboard-kicker, .student-dashboard-progress-link, .student-dashboard-text-link, .student-dashboard-code-link, .student-dashboard-node-ring, .student-dashboard-node-balance, .student-dashboard-streak-count, .student-dashboard-reward, .student-dashboard-badges-heading, .student-dashboard-badges svg, .student-dashboard-quest-progress, .student-dashboard-inline-action),
+.student-challenges-kicker,
+.student-history-page .history-day-heading h3,
+.student-progress-page > main > header > div > p:first-child,
+.student-profile-header > p:first-child,
+.student-challenge-badge svg,
+.student-live-kicker,
+.student-live-lobby-code {
+    color: var(--student-gradient-end);
+}
+
+.student-dashboard :is(.student-dashboard-live, .student-dashboard-language-chip, .student-dashboard-topic-chip, .student-dashboard-focus, .student-dashboard-badges, .student-dashboard-quest, .student-dashboard-skill-tile, .student-dashboard-attempt, .student-dashboard-pdf details),
+.student-dashboard .student-dashboard-live-action,
+.student-history-page .history-timeline-entry .app-filter-chip,
+.student-challenge-difficulty,
+.student-challenge-reward,
+.student-live-lobby-code,
+.student-live-avatar {
+    border-color: var(--student-border-muted);
+    background: var(--student-accent-wash);
+    color: var(--student-gradient-end);
+}
+
+.student-dashboard .student-dashboard-language-chip.is-selected,
+.student-dashboard .student-dashboard-topic-chip:focus-visible,
+.student-dashboard .student-difficulty-chip:hover,
+.student-dashboard .student-difficulty-chip[aria-pressed="true"],
+.student-dashboard .student-difficulty-badge {
+    border-color: var(--student-border);
+    background: var(--student-accent-wash);
+    color: var(--student-gradient-end);
+    box-shadow: none;
+}
+
+.student-dashboard .student-difficulty-bars > span.is-filled,
+.student-dashboard .student-dashboard-quest-ring,
+.student-dashboard .student-dashboard-node-progress,
+.student-dashboard .student-dashboard-skill-meter span,
+.student-dashboard .student-dashboard-skill-tile.is-building .student-dashboard-skill-meter span,
+.student-dashboard .student-dashboard-skill-tile.is-focus .student-dashboard-skill-meter span {
+    background-color: var(--student-gradient-end);
+    stroke: var(--student-gradient-end);
+}
+
+.student-dashboard .student-dashboard-skill-tile.is-strong,
+.student-dashboard .student-dashboard-skill-tile.is-building,
+.student-dashboard .student-dashboard-skill-tile.is-focus,
+.student-dashboard .student-dashboard-quest.is-complete {
+    background: var(--student-surface-raised);
+}
+
+.student-dashboard :is(.student-dashboard-skill-topline > span:first-child, .student-dashboard-skill-score, .student-dashboard-quest-status, .student-dashboard-quest.is-complete .student-dashboard-quest-ring),
+.student-dashboard .student-dashboard-live-dot.is-active {
+    color: var(--student-gradient-end);
+    background-color: var(--student-gradient-end);
+    stroke: var(--student-gradient-end);
+}
+
+.student-dashboard .student-dashboard-live-item {
+    border-color: var(--student-border-muted);
+}
+
+.student-dashboard .student-dashboard-live-action.is-primary {
+    border-color: var(--student-border);
+    background: var(--student-accent-wash);
+    color: var(--student-gradient-end);
+    box-shadow: none;
+}
+
+.student-dashboard .student-dashboard-score-ring.is-strong .student-dashboard-score-progress,
+.student-dashboard .student-dashboard-score-ring.is-building .student-dashboard-score-progress,
+.student-dashboard .student-dashboard-score-ring.is-focus .student-dashboard-score-progress {
+    stroke: var(--student-gradient-end);
+}
+
+.student-dashboard .student-dashboard-focus-action,
+.student-dashboard .student-dashboard-pdf-submit {
+    border: 1px solid var(--student-border-muted);
+    background: var(--student-accent-wash);
+    color: var(--student-gradient-end);
+}
+
+.student-dashboard .student-dashboard-focus-action:hover,
+.student-dashboard .student-dashboard-pdf-submit:hover {
+    background: var(--student-surface-raised);
+}
+
+.student-challenge-difficulty--beginner,
+.student-challenge-difficulty--intermediate,
+.student-challenge-difficulty--advanced,
+.student-challenge-difficulty--default {
+    border-color: var(--student-border-muted);
+    background: var(--student-accent-wash);
+    color: var(--student-gradient-end);
+}
+
+.student-challenge-page .student-challenge-back,
+.student-challenge-editor textarea {
+    color: var(--student-gradient-end);
+}
+
+.student-challenge-page .auth-primary-button,
+.student-profile-page .auth-primary-button,
+.student-history-page .auth-primary-button,
+.student-progress-page .auth-primary-button,
+.student-dashboard .student-dashboard-start-button,
+:is(.student-play-page, .student-results-page) .student-primary-button,
+.student-live-primary-button {
+    border: 1.5px solid transparent;
+    background: linear-gradient(var(--student-surface), var(--student-surface)) padding-box, var(--student-brand-gradient) border-box;
+    color: var(--student-text);
+    box-shadow: none;
+    transition: background-color var(--student-motion-fast) ease, transform var(--student-motion-fast) ease;
+}
+
+.student-challenge-page .auth-primary-button:hover:not(:disabled),
+.student-profile-page .auth-primary-button:hover:not(:disabled),
+.student-history-page .auth-primary-button:hover:not(:disabled),
+.student-progress-page .auth-primary-button:hover:not(:disabled),
+.student-dashboard .student-dashboard-start-button:hover,
+:is(.student-play-page, .student-results-page) .student-primary-button:hover,
+.student-live-primary-button:hover:not(:disabled) {
+    background: linear-gradient(var(--student-surface-raised), var(--student-surface-raised)) padding-box, var(--student-brand-gradient) border-box;
+    color: var(--student-text);
+    transform: translateY(-1px);
+}
+
+.student-dashboard .student-dashboard-topic,
+.student-dashboard .student-dashboard-rail,
+.student-dashboard .student-dashboard-live,
+.student-dashboard .student-dashboard-quests,
+.student-dashboard .student-dashboard-skills,
+.student-dashboard .student-dashboard-recent,
+.student-dashboard .student-dashboard-pdf,
+.student-history-page .app-glass-panel,
+.student-history-page .history-timeline-entry,
+.student-progress-page .app-glass-panel,
+.student-challenges-page .student-challenge-card {
+    --student-enter-delay: 0ms;
+    position: relative;
+    overflow: hidden;
+    animation: student-card-entrance 180ms var(--student-ease-out) var(--student-enter-delay) both;
+}
+
+.student-dashboard .student-dashboard-rail,
+.student-dashboard .student-dashboard-live,
+.student-dashboard .student-dashboard-quests,
+.student-dashboard .student-dashboard-skills,
+.student-dashboard .student-dashboard-recent,
+.student-dashboard .student-dashboard-pdf,
+.student-history-page .history-timeline-entry:nth-of-type(2n),
+.student-progress-page .app-glass-panel:nth-of-type(2n),
+.student-challenges-page .student-challenge-card:nth-child(2n) {
+    --student-enter-delay: 40ms;
+}
+
+.student-history-page .history-timeline-entry:nth-of-type(3n),
+.student-progress-page .app-glass-panel:nth-of-type(3n),
+.student-challenges-page .student-challenge-card:nth-child(3n) {
+    --student-enter-delay: 80ms;
+}
+
+.student-dashboard :is(.student-dashboard-topic, .student-dashboard-rail, .student-dashboard-live, .student-dashboard-quests, .student-dashboard-skills, .student-dashboard-recent, .student-dashboard-pdf),
+.student-history-page :is(.app-glass-panel, .history-timeline-entry),
+.student-progress-page .app-glass-panel,
+.student-challenges-page .student-challenge-card {
+    isolation: isolate;
+}
+
+.student-dashboard :is(.student-dashboard-topic, .student-dashboard-rail, .student-dashboard-live, .student-dashboard-quests, .student-dashboard-skills, .student-dashboard-recent, .student-dashboard-pdf)::before,
+.student-history-page :is(.app-glass-panel, .history-timeline-entry)::before,
+.student-progress-page .app-glass-panel::before,
+.student-challenges-page .student-challenge-card::before {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    border-radius: inherit;
+    background-color: var(--student-surface);
+    background-image:
+        linear-gradient(var(--student-skeleton-line), var(--student-skeleton-line)),
+        linear-gradient(var(--student-skeleton-line), var(--student-skeleton-line));
+    background-repeat: no-repeat;
+    background-position: 1rem 1rem, 1rem 2.4rem;
+    background-size: 42% 0.65rem, 76% 0.5rem;
+    content: "";
+    pointer-events: none;
+    animation: student-skeleton-clear 100ms ease-out calc(var(--student-enter-delay) + 60ms) forwards;
+}
+
+.student-dashboard .student-generation-progress-fill::after {
+    display: none;
+}
+
+.student-dashboard .student-dashboard-flame,
+.student-live-status-dot,
+.student-live-participant .student-live-avatar {
+    animation: none;
+    filter: none;
+}
+
+.student-live-join-card::before {
+    display: none;
+}
+
+.student-live-countdown,
+.student-live-countdown-number,
+.student-live-avatar,
+.student-live-lobby-code,
+.student-live-status-dot,
+.student-live-poll-error {
+    border-color: var(--student-border-muted);
+    background-color: var(--student-accent-wash);
+    color: var(--student-gradient-end);
+}
+
+.student-live-take-page #quiz-box,
+.student-live-take-page #multiplier-round,
+.student-live-take-page .student-live-warning,
+.student-live-take-page .option-btn[aria-pressed="true"],
+.student-live-take-page #question-timer {
+    border-color: var(--student-border-muted);
+    background: var(--student-accent-wash);
+    color: var(--student-text);
+    box-shadow: none;
+}
+
+.student-progress-page .student-progress-node-bar {
+    background: var(--student-brand-gradient);
+    box-shadow: none;
+}
+
+@keyframes student-card-entrance {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes student-skeleton-clear {
+    to { opacity: 0; visibility: hidden; }
+}
+
+@keyframes student-route-enter {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes student-route-exit {
+    to { opacity: 0; }
+}
+
+::view-transition-old(student-shell) {
+    animation: student-route-exit 100ms ease-out both;
+}
+
+::view-transition-new(student-shell) {
+    animation: student-route-enter 180ms var(--student-ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .student-dashboard :is(.student-dashboard-topic, .student-dashboard-rail, .student-dashboard-live, .student-dashboard-quests, .student-dashboard-skills, .student-dashboard-recent, .student-dashboard-pdf)::before,
+    .student-history-page :is(.app-glass-panel, .history-timeline-entry)::before,
+    .student-progress-page .app-glass-panel::before,
+    .student-challenges-page .student-challenge-card::before {
+        animation-duration: 0.01ms;
+        animation-delay: 0ms;
+    }
+
+    ::view-transition-old(student-shell),
+    ::view-transition-new(student-shell) {
+        animation: none;
+    }
+}
+
+.student-progress-page > main > section[aria-labelledby="growth-heading"] {
+    border-color: var(--student-border-muted);
+    background: var(--student-surface);
+    box-shadow: none;
+}
+
+.student-dashboard-choice-row > fieldset {
+    min-width: 0;
+}
+
+.student-dashboard-choice-row > fieldset:first-child > [role="radiogroup"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.student-dashboard-choice-row > fieldset:first-child .student-difficulty-chip {
+    min-width: 0;
+    gap: 0.4rem;
+    padding-inline: 0.45rem;
+    white-space: nowrap;
+}
+
+.student-dashboard .student-dashboard-node-ring strong,
+.student-dashboard .student-dashboard-badges-heading,
+.student-dashboard .student-dashboard-badges li.is-earned {
+    color: var(--student-gradient-end);
+}
+
+.student-dashboard .student-dashboard-node-track {
+    stroke: var(--student-border-muted);
+}
+
+.student-dashboard .student-dashboard-week-day > span:first-child.is-complete,
+.student-dashboard .student-dashboard-week-day > span:first-child.is-today {
+    border-color: var(--student-border);
+    background: var(--student-accent-wash);
+    color: var(--student-gradient-end);
+    outline-color: var(--student-gradient-end);
+}
+
+.student-dashboard .student-dashboard-badges li.is-earned {
+    border-color: var(--student-border-muted);
+    background: var(--student-accent-wash);
+}
+
+.student-dashboard .student-dashboard-skill-tile.is-strong .student-dashboard-skill-topline > span:first-child,
+.student-dashboard .student-dashboard-skill-tile.is-building .student-dashboard-skill-topline > span:first-child,
+.student-dashboard .student-dashboard-skill-tile.is-focus .student-dashboard-skill-topline > span:first-child,
+.student-dashboard .student-dashboard-skill-tile.is-strong .student-dashboard-skill-score,
+.student-dashboard .student-dashboard-skill-tile.is-building .student-dashboard-skill-score,
+.student-dashboard .student-dashboard-skill-tile.is-focus .student-dashboard-skill-score {
+    color: var(--student-gradient-end);
+}
+
+.student-dashboard .student-dashboard-skill-tile.is-strong .student-dashboard-skill-meter span,
+.student-dashboard .student-dashboard-skill-tile.is-building .student-dashboard-skill-meter span,
+.student-dashboard .student-dashboard-skill-tile.is-focus .student-dashboard-skill-meter span {
+    background-color: var(--student-gradient-end);
 }
