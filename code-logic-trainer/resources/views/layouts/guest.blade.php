@@ -1,4 +1,4 @@
-@props(['split' => false])
+@props(['split' => false, 'arcade' => false])
 
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -45,7 +45,7 @@
                 </div>
             </main>
         @else
-            <main class="auth-shell relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 py-6 sm:px-6 sm:py-10">
+            <main class="auth-shell relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 py-6 sm:px-6 sm:py-10 {{ $arcade ? 'auth-arcade-shell' : '' }}">
                 <div class="relative z-10 mb-6 text-center sm:mb-8">
                     <a href="/" class="inline-flex flex-col items-center rounded-[var(--radius-control)] transition-opacity duration-quick hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent-300 focus-visible:ring-offset-4 focus-visible:ring-offset-ink-900">
                         <x-application-logo class="h-12 w-auto sm:h-14" />
@@ -56,6 +56,14 @@
                 <section class="app-glass-panel auth-card relative z-10 w-full max-w-[25rem] px-5 py-6 sm:px-8 sm:py-8 @if ($errors->any()) auth-card--has-errors @endif">
                     {{ $slot }}
                 </section>
+
+                @if ($arcade)
+                    <nav class="relative z-10 mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm" aria-label="Help and policies">
+                        <a class="auth-link" href="{{ route('help') }}">Help</a>
+                        <a class="auth-link" href="{{ route('legal.privacy') }}">Privacy</a>
+                        <a class="auth-link" href="{{ route('legal.terms') }}">Terms</a>
+                    </nav>
+                @endif
 
                 <p class="relative z-10 mt-5 text-center text-xs leading-5 text-ink-subtle sm:mt-6">
                     Programming logic practice for students and classroom quizzes for instructors.

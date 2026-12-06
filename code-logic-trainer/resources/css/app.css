@@ -150,7 +150,7 @@
         display: none !important;
     }
 
-    :is(.student-play-page, .student-results-page, .student-live-complete-page, .student-history-page, .student-progress-page, .student-profile-page, .student-challenges-page, .student-challenge-page, .student-live-join-page, .student-live-lobby-page, .student-live-take-page, .student-dashboard) {
+    :is(.student-play-page, .student-results-page, .student-live-complete-page, .student-history-page, .student-progress-page, .student-profile-page, .student-challenges-page, .student-challenge-page, .student-live-join-page, .student-live-lobby-page, .student-live-take-page, .student-dashboard, .auth-arcade-shell) {
         --color-ink-950: var(--student-ink-950);
         --color-ink-900: var(--student-ink-900);
         --color-ink-850: var(--student-ink-850);
@@ -181,7 +181,7 @@
         font-family: var(--font-sans);
     }
 
-    :is(.student-play-page, .student-results-page, .student-live-complete-page, .student-history-page, .student-progress-page, .student-profile-page, .student-challenges-page, .student-challenge-page, .student-live-join-page, .student-live-lobby-page, .student-live-take-page, .student-dashboard) :is(h1, h2, h3, button, .student-display) {
+    :is(.student-play-page, .student-results-page, .student-live-complete-page, .student-history-page, .student-progress-page, .student-profile-page, .student-challenges-page, .student-challenge-page, .student-live-join-page, .student-live-lobby-page, .student-live-take-page, .student-dashboard, .auth-arcade-shell) :is(h1, h2, h3, button, .student-display) {
         font-family: var(--font-student-display);
     }
 
@@ -4689,6 +4689,125 @@ body:has(:is(.student-play-page, .student-results-page, .student-live-complete-p
 
 @media (prefers-reduced-motion: reduce) {
     .student-results-page .student-results-node {
+        animation: none;
+    }
+}
+
+.auth-arcade-shell {
+    background: var(--student-background);
+    color: var(--student-text);
+}
+
+.auth-arcade-shell::before {
+    position: absolute;
+    z-index: 0;
+    inset: -4rem;
+    background-image:
+        linear-gradient(var(--student-border-muted) 1px, transparent 1px),
+        linear-gradient(90deg, var(--student-border-muted) 1px, transparent 1px);
+    background-size: 4rem 4rem;
+    content: '';
+    opacity: 0.55;
+    pointer-events: none;
+    animation: auth-grid-drift 32s linear infinite;
+}
+
+.auth-arcade-shell .auth-card {
+    border: 1.5px solid transparent;
+    border-radius: 1.25rem;
+    background:
+        linear-gradient(color-mix(in srgb, var(--student-surface) 92%, transparent), color-mix(in srgb, var(--student-surface) 92%, transparent)) padding-box,
+        var(--student-brand-gradient) border-box;
+    box-shadow: 0 24px 60px rgb(0 0 0 / 32%);
+    backdrop-filter: blur(16px);
+    view-transition-name: auth-card;
+}
+
+.auth-arcade-shell .auth-arcade-heading h1 {
+    color: var(--student-text);
+    font-family: var(--font-student-display);
+    font-weight: 900;
+}
+
+.auth-arcade-shell :is(.auth-primary-button, .login-primary-button) {
+    border: 1.5px solid transparent;
+    border-radius: var(--student-radius-control);
+    background: linear-gradient(var(--student-surface), var(--student-surface)) padding-box, var(--student-brand-gradient) border-box;
+    color: var(--student-text);
+    font-weight: 800;
+    transition: background-color var(--student-motion-fast) ease, transform var(--student-motion-fast) ease;
+}
+
+.auth-arcade-shell :is(.auth-primary-button, .login-primary-button):hover:not(:disabled) {
+    border-color: transparent;
+    background: linear-gradient(var(--student-surface-raised), var(--student-surface-raised)) padding-box, var(--student-brand-gradient) border-box;
+    color: var(--student-text);
+    transform: translateY(-1px);
+}
+
+.auth-arcade-shell :is(.auth-primary-button, .login-primary-button):focus-visible {
+    outline: 2px solid var(--student-gradient-end);
+    outline-offset: 3px;
+}
+
+.auth-arcade-shell .auth-link {
+    color: var(--student-gradient-end);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+    .auth-arcade-shell .auth-card {
+        background: linear-gradient(var(--student-surface), var(--student-surface)) padding-box, var(--student-brand-gradient) border-box;
+    }
+}
+
+::view-transition-group(auth-card) {
+    perspective: 52rem;
+}
+
+::view-transition-old(auth-card) {
+    animation: auth-card-flip-out 180ms var(--student-ease-in) both;
+    backface-visibility: hidden;
+}
+
+::view-transition-new(auth-card) {
+    animation: auth-card-flip-in 240ms var(--student-ease-out) both;
+    backface-visibility: hidden;
+}
+
+@keyframes auth-grid-drift {
+    to {
+        transform: translate3d(4rem, 4rem, 0);
+    }
+}
+
+@keyframes auth-card-flip-out {
+    to {
+        filter: blur(5px);
+        opacity: 0;
+        transform: rotateY(-7deg) scale(0.985);
+    }
+}
+
+@keyframes auth-card-flip-in {
+    from {
+        filter: blur(5px);
+        opacity: 0;
+        transform: rotateY(7deg) scale(0.985);
+    }
+
+    to {
+        filter: blur(0);
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .auth-arcade-shell::before,
+    ::view-transition-old(auth-card),
+    ::view-transition-new(auth-card),
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
         animation: none;
     }
 }

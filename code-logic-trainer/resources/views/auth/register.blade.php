@@ -1,5 +1,5 @@
-<x-guest-layout>
-    <header class="mb-6 text-center">
+<x-guest-layout arcade>
+    <header class="auth-arcade-heading mb-6 text-center">
         <h1 class="text-[1.625rem] font-bold leading-tight tracking-tight text-ink-text">Create your account</h1>
         <p class="mt-2 text-sm leading-6 text-ink-subtle">Build your coding skills, one challenge at a time.</p>
     </header>

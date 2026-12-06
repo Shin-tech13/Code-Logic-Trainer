@@ -1,39 +1,8 @@
 @php($credentialsInvalid = $errors->first('email') === trans('auth.failed'))
 
-<x-guest-layout split>
-    <x-slot:brand>
-        <div>
-            <p class="text-sm font-medium text-accent-200">Learn by tracing</p>
-            <h2 class="mt-4 max-w-md text-3xl font-semibold leading-tight tracking-tight text-ink-text sm:text-4xl">
-                Make each line of logic count
-            </h2>
-            <p class="mt-4 max-w-sm text-base leading-7 text-ink-muted">
-                Quizzes, coding practice and live class sessions.
-            </p>
-        </div>
+<x-guest-layout arcade>
 
-        <pre class="login-brand-code" aria-label="Example code for tracing a loop"><code><span class="text-accent-200">for</span> ($i = 0; $i &lt; count($items); $i++) {
-    <span class="text-accent-200">if</span> ($items[$i] &gt; $target) {
-        $total += $items[$i];
-    }
-}
-
-<span class="text-ink-subtle">return</span> $total;</code></pre>
-
-        <div x-data="{
-            tips: [
-                'Trace the loop before you run it',
-                'Check the condition at each iteration',
-                'Test one edge case before you submit'
-            ],
-            current: 0
-        }" x-init="setInterval(() => current = (current + 1) % tips.length, 8000)">
-            <p class="text-xs font-medium text-ink-subtle">Practice tip</p>
-            <p class="mt-2 text-sm leading-6 text-ink-soft" aria-live="off" x-text="tips[current]">Trace the loop before you run it</p>
-        </div>
-    </x-slot:brand>
-
-    <header class="mb-6">
+    <header class="auth-arcade-heading mb-6 text-center">
         <h1 class="text-2xl font-semibold leading-tight tracking-tight text-ink-text sm:text-[1.75rem]">Sign in</h1>
         <p class="mt-2 text-sm leading-6 text-ink-subtle">Students and instructors use their Code Logic login address.</p>
     </header>
