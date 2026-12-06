@@ -258,6 +258,12 @@
                 </div>
             @endif
 
+            <details class="mt-6 overflow-hidden rounded-[var(--radius-panel)] border border-white/10 bg-ink-900/45">
+                <summary class="flex min-h-14 cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300 sm:px-6">
+                    <span class="font-semibold text-ink-text">More practice and progress</span>
+                    <span class="text-ink-subtle">Quests, skills, recent scores, and PDF quizzes</span>
+                </summary>
+                <div class="space-y-6 border-t border-white/10 px-4 py-5 sm:px-6">
             <section class="student-dashboard-quests" aria-labelledby="daily-quests-heading">
                 <div class="student-dashboard-section-heading">
                     <div>
@@ -446,6 +452,8 @@
             </section>
 
             @include('student.partials.pdf-quiz-builder')
+                </div>
+            </details>
         </div>
     </div>
 </x-app-layout>
