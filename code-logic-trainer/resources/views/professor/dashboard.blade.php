@@ -29,57 +29,47 @@
                     pdfMode: 'upload',
                     savedPdfId: '',
                     fileName: '',
-                    fileSize: '',
                     isGenerating: false,
+                    isUploading: false,
+                    uploadComplete: false,
                     errorMessage: '',
-                    progress: 0,
                     statusMessage: '',
                     controller: null,
                     idempotencyKey: @js($generationRequestId),
-                    _timer: null,
-                
-                    startProgress() {
-                        this.progress = 3;
-                        this.statusMessage = 'Uploading PDF & extracting text...';
-                        this._timer = setInterval(() => {
-                            if (this.progress < 98) {
-                                const remaining = 98 - this.progress;
-                                this.progress = Math.min(98, this.progress + Math.max(0.2, remaining * 0.05));
-                            }
-                            if (this.progress >= 80) {
-                                this.statusMessage = 'Generating questions with the configured AI provider...';
-                            } else if (this.progress >= 40) {
-                                this.statusMessage = 'Analyzing the PDF content...';
-                            }
-                        }, 400);
+
+                    fileInput() {
+                        return this.$el.querySelector('#quiz-pdf');
                     },
-                
-                    stopProgress() {
-                        if (this._timer) {
-                            clearInterval(this._timer);
-                            this._timer = null;
-                        }
+
+                    setFileDropState(state, detail = {}) {
+                        const input = this.fileInput();
+                        input?.dispatchEvent(new CustomEvent('file-drop-state', {
+                            bubbles: true,
+                            detail: { state, ...detail },
+                        }));
                     },
-                
+
                     selectPdf(event) {
-                        const file = event.target.files[0];
+                        const file = event.detail.file;
                         this.fileName = file ? file.name : '';
-                        this.fileSize = file ? (file.size < 1048576 ?
-                            `${Math.max(1, Math.round(file.size / 1024))} KB` :
-                            `${(file.size / 1048576).toFixed(1)} MB`) : '';
                         this.errorMessage = '';
+                    },
+
+                    clearPdf() {
+                        this.fileInput().value = '';
+                        this.fileName = '';
+                        this.setFileDropState('reset');
                     },
 
                     async cancelGeneration() {
                         if (!this.isGenerating) return;
                         this.controller?.abort();
-                        this.stopProgress();
                         this.isGenerating = false;
-                        this.progress = 0;
+                        this.isUploading = false;
+                        this.uploadComplete = false;
                         this.statusMessage = 'Generation stopped. Your PDF remains saved.';
-                        this.$refs.pdf.value = '';
                         this.savedPdfId = '';
-                        this.fileName = '';
+                        this.clearPdf();
                         try {
                             const response = await fetch(@js(route('professor.quizzes.generate.cancel')), {
                                 method: 'POST',
@@ -100,7 +90,7 @@
                     async generateQuiz() {
                         if (!this.title.trim() || this.isGenerating) return;
                 
-                        const fileInput = this.$refs.pdf;
+                        const fileInput = this.fileInput();
                         if (this.pdfMode === 'upload' && !fileInput.files.length) {
                             this.errorMessage = 'Please select a PDF file.';
                             return;
@@ -111,9 +101,11 @@
                         }
                 
                         this.isGenerating = true;
+                        this.isUploading = this.pdfMode === 'upload';
+                        this.uploadComplete = false;
                         this.errorMessage = '';
-                        this.progress = 0;
-                        this.startProgress();
+                        if (this.pdfMode === 'upload') this.setFileDropState('uploading');
+                        else this.statusMessage = 'Generating your quiz...';
                         this.controller = new AbortController();
                 
                         try {
@@ -131,34 +123,44 @@
                             formData.append('idempotency_key', this.idempotencyKey);
                             formData.append('_token', '{{ csrf_token() }}');
                 
-                            const response = await fetch('{{ route('professor.quizzes.generate') }}', {
-                                method: 'POST',
-                                headers: { 'Accept': 'application/json' },
-                                body: formData,
+                            const response = await window.uploadFormDataWithProgress('{{ route('professor.quizzes.generate') }}', formData, {
                                 signal: this.controller.signal,
+                                csrfToken: @js(csrf_token()),
+                                onProgress: (loaded, total) => {
+                                    if (this.pdfMode === 'upload') this.setFileDropState('progress', { loaded, total });
+                                },
+                                onUploadComplete: () => {
+                                    if (this.pdfMode === 'upload') {
+                                        this.isUploading = false;
+                                        this.uploadComplete = true;
+                                        this.statusMessage = 'Generating your quiz...';
+                                        this.setFileDropState('uploaded');
+                                    }
+                                },
                             });
                 
-                            const data = await response.json();
+                            const data = response.data;
                             if (!response.ok || !data.success) {
                                 const validationMessage = data.errors ? Object.values(data.errors).flat()[0] : null;
                                 throw new Error(validationMessage || data.message || `Request failed (${response.status})`);
                             }
                 
-                            this.stopProgress();
-                            this.progress = 100;
                             this.statusMessage = `${data.question_count} questions generated. Opening your quiz for review...`;
                             await new Promise(resolve => setTimeout(resolve, 700));
                             window.location.href = data.redirect_url;
                         } catch (err) {
-                            this.stopProgress();
                             if (err.name === 'AbortError') {
                                 this.statusMessage = 'Generation stopped.';
                                 this.isGenerating = false;
+                                this.isUploading = false;
+                                this.uploadComplete = false;
                                 return;
                             }
                             this.errorMessage = err.message || 'Quiz generation failed. Retry with a searchable PDF or use a topic quiz.';
                             this.isGenerating = false;
-                            this.progress = 0;
+                            this.isUploading = false;
+                            this.uploadComplete = false;
+                            if (this.pdfMode === 'upload') this.setFileDropState('error', { message: this.errorMessage });
                         } finally {
                             this.controller = null;
                         }
@@ -182,7 +184,13 @@
                     </div>
                 </div>
 
-                <form @submit.prevent="generateQuiz" class="grid gap-5 sm:grid-cols-2" x-show="!isGenerating">
+                <form
+                    @submit.prevent="generateQuiz"
+                    @file-drop-change="selectPdf($event)"
+                    class="grid gap-5 sm:grid-cols-2"
+                    x-show="!isGenerating || isUploading || (pdfMode === 'upload' && uploadComplete)"
+                    :aria-busy="isGenerating"
+                >
                     <div class="sm:col-span-2">
                         <label for="quiz-title" class="auth-label">Quiz title</label>
                         <input id="quiz-title" type="text" x-model="title" required maxlength="255"
@@ -273,7 +281,7 @@
                     <div>
                         <label class="auth-label">PDF source</label>
                         <div class="mt-2 flex gap-2" role="group" aria-label="PDF source mode">
-                            <button type="button" @click="pdfMode = 'saved'; $refs.pdf.value = ''; fileName = ''" :aria-pressed="pdfMode === 'saved'" class="app-secondary-button min-h-10 px-3 text-sm">Saved PDF</button>
+                            <button type="button" @click="pdfMode = 'saved'; savedPdfId = ''; clearPdf()" :aria-pressed="pdfMode === 'saved'" class="app-secondary-button min-h-10 px-3 text-sm">Saved PDF</button>
                             <button type="button" @click="pdfMode = 'upload'; savedPdfId = ''" :aria-pressed="pdfMode === 'upload'" class="app-secondary-button min-h-10 px-3 text-sm">Upload new PDF</button>
                         </div>
                         @if ($savedPdfs->isNotEmpty())
@@ -296,19 +304,26 @@
                         @else
                             <p x-show="pdfMode === 'saved'" x-cloak class="mt-3 text-sm text-ink-subtle">No saved PDFs yet. Upload one to make it available for later quizzes.</p>
                         @endif
-                        <input id="quiz-pdf" type="file" x-ref="pdf" accept="application/pdf" :required="pdfMode === 'upload'" x-show="pdfMode === 'upload'"
-                            @change="selectPdf($event)" class="professor-file-input mt-2 block w-full"
-                            aria-describedby="pdf-guidance">
+                        <div x-show="pdfMode === 'upload'" x-cloak>
+                            <x-file-drop
+                                id="quiz-pdf"
+                                x-ref="pdf"
+                                accept="application/pdf"
+                                file-types="PDF"
+                                :max-size-mb="20"
+                                :allowed-mime-types="['application/pdf']"
+                                :allowed-extensions="['pdf']"
+                                x-bind:required="pdfMode === 'upload'"
+                                x-bind:disabled="isGenerating"
+                                aria-describedby="pdf-guidance"
+                                class="mt-2"
+                            />
+                        </div>
                         <p id="pdf-guidance" class="mt-2 text-xs leading-5 text-ink-subtle">Guidelines: -PDF only,
                             -Maximum 20 MB. Text extraction is local when possible; if the parser cannot read the PDF,
                             Gemini may receive it for extraction. Extracted text is normally sent to Gemini and may also
                             be sent to Groq if Gemini is temporarily unavailable. Review each provider's current
                             data-handling terms before uploading sensitive material.</p>
-                        <p x-show="fileName" x-cloak class="mt-2 break-all text-xs text-accent-200"
-                            aria-live="polite">
-                            <span class="font-semibold">Selected:</span> <span x-text="fileName"></span>
-                            <span class="text-ink-subtle" x-text="fileSize ? ` · ${fileSize}` : ''"></span>
-                        </p>
                     </div>
 
                     <div class="sm:col-span-2">
@@ -333,17 +348,9 @@
                     </div>
                 </form>
 
-                <div x-show="isGenerating" x-cloak class="mx-auto max-w-xl space-y-5 py-5 text-center" role="status"
+                <div x-show="isGenerating && (pdfMode === 'saved' || uploadComplete)" x-cloak class="mx-auto max-w-xl space-y-5 py-5 text-center" role="status"
                     aria-live="polite">
                     <p class="text-lg font-semibold text-accent-200" x-text="statusMessage"></p>
-                    <div class="h-3 overflow-hidden rounded-full bg-white/10" role="progressbar"
-                        aria-label="Quiz generation progress" aria-valuemin="0" aria-valuemax="100"
-                        :aria-valuenow="Math.round(progress)">
-                        <div class="h-full rounded-full bg-accent-400"
-                            :style="'width: ' + Math.round(progress) + '%'"></div>
-                    </div>
-                    <p class="font-mono text-xs tabular-nums text-ink-subtle"
-                        x-text="Math.round(progress) + '% completed'"></p>
                     <button type="button" @click="cancelGeneration()" class="app-secondary-button min-h-11 px-5 text-sm font-semibold">Cancel upload / stop generation</button>
                 </div>
             </section>

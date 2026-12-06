@@ -4905,6 +4905,7 @@ body:has(:is(.student-play-page, .student-results-page, .student-live-complete-p
 .file-drop-pill.is-error {
     border-style: solid;
     border-color: var(--student-error);
+    animation: file-drop-shake 220ms ease-in-out;
 }
 
 .file-drop-pill:focus-within {
@@ -4991,9 +4992,18 @@ body:has(:is(.student-play-page, .student-results-page, .student-live-complete-p
     line-height: 1.4;
 }
 
+@keyframes file-drop-shake {
+    25% { transform: translateX(-0.2rem); }
+    75% { transform: translateX(0.2rem); }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .file-drop-pill,
     .file-drop-pill::before {
         transition: none;
+    }
+
+    .file-drop-pill.is-error {
+        animation: none;
     }
 }
