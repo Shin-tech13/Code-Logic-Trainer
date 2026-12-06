@@ -2508,6 +2508,12 @@ h3 {
     tab-size: 4;
 }
 
+@media (max-width: 639px) {
+    .student-challenge-editor textarea {
+        min-height: 12rem;
+    }
+}
+
 .student-challenge-page .auth-primary-button {
     min-height: 2.85rem;
     border-color: #8b5cf6;

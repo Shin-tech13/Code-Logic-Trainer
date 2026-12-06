@@ -24,7 +24,7 @@
                 </div>
                 <label class="sr-only" for="challenge-code">PHP solution code</label>
                 <textarea id="challenge-code" x-model="code" spellcheck="false" autocomplete="off"
-                    class="min-h-[28rem] w-full resize-y border-0 bg-ink-950/80 p-4 font-mono text-sm leading-6 text-emerald-200 outline-none focus:ring-2 focus:ring-inset focus:ring-accent-400"
+                    class="w-full resize-y border-0 bg-ink-950/80 p-4 font-mono text-sm leading-6 text-emerald-200 outline-none focus:ring-2 focus:ring-inset focus:ring-accent-400"
                     aria-describedby="editor-help"></textarea>
                 <p id="editor-help" class="px-4 pb-4 text-xs leading-5 text-ink-subtle">
                     Complete the function shown above. Runs are isolated, time-limited, and have no network access.
