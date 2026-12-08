@@ -1,0 +1,1303 @@
+[
+  {
+    "page": "student-dashboard",
+    "width": 375,
+    "scrollWidth": 375,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "button: Toggle navigation menu",
+      "a: My progress",
+      "a: Continue learning",
+      "summary: Choose your own Language, topic, difficulty and format",
+      "a: Join with code",
+      "a: Open session",
+      "a: Open session",
+      "summary: More practice and progress Quests, skills, recent scores, and PDF quizze"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "student-dashboard",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "a: Practice",
+      "a: Quiz history",
+      "a: My Progress",
+      "a: My profile",
+      "a: Coding Challenges",
+      "a: Join Live Quiz",
+      "button: Account menu for E2E Test Student",
+      "a: My progress",
+      "a: Continue learning",
+      "summary: Choose your own Language, topic, difficulty and format",
+      "a: Join with code"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "student-history",
+    "width": 375,
+    "scrollWidth": 375,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "button: Toggle navigation menu",
+      "a: All",
+      "a: Self-study",
+      "a: Live",
+      "summary: Refine attempts Date and difficulty",
+      "summary: E2E Instructor Analytics Quiz Live class Dec 8, 2026 at 5:39 AM 2 to rev",
+      "a: Practice this",
+      "summary: PHP: E2E Loops Self-study Intermediate difficulty Personal best Dec 8, 2",
+      "a: Practice this",
+      "summary: Screenshot Sample Quiz Live class Personal best Dec 8, 2026 at 3:20 AM 0",
+      "a: Practice this"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "student-history",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "summary: Screenshot Sample Quiz Live class Personal best Dec 8, 2026 at 3:18 AM 0",
+      "a: Practice this"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "student-progress",
+    "width": 375,
+    "scrollWidth": 375,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [
+      {
+        "tag": "div",
+        "id": "",
+        "className": "relative h-40",
+        "left": 53,
+        "right": 613,
+        "width": 560
+      },
+      {
+        "tag": "svg",
+        "id": "",
+        "className": "",
+        "left": 53,
+        "right": 613,
+        "width": 560
+      },
+      {
+        "tag": "line",
+        "id": "",
+        "className": "",
+        "left": 53,
+        "right": 613,
+        "width": 560
+      },
+      {
+        "tag": "line",
+        "id": "",
+        "className": "",
+        "left": 53,
+        "right": 613,
+        "width": 560
+      },
+      {
+        "tag": "line",
+        "id": "",
+        "className": "",
+        "left": 53,
+        "right": 613,
+        "width": 560
+      },
+      {
+        "tag": "line",
+        "id": "",
+        "className": "",
+        "left": 53,
+        "right": 613,
+        "width": 560
+      },
+      {
+        "tag": "polyline",
+        "id": "",
+        "className": "",
+        "left": 81,
+        "right": 585,
+        "width": 504
+      },
+      {
+        "tag": "circle",
+        "id": "",
+        "className": "",
+        "left": 414,
+        "right": 421,
+        "width": 7
+      }
+    ],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "button: Toggle navigation menu",
+      "a: Back to practice",
+      "a: Practice weakest topic",
+      "a: Beat your 100% in E2E Loops",
+      "a: Choose a topic",
+      "div: Horizontally scrollable score trend and selectable attempts",
+      "a: Live assessment: Screenshot Sample Quiz, 100.0 percent, Dec 8, 2026, per",
+      "a: Live assessment: Screenshot Sample Quiz, 100.0 percent, Dec 8, 2026",
+      "a: Self-study: PHP · E2E Loops, 100.0 percent, Dec 8, 2026",
+      "a: Live assessment: E2E Instructor Analytics Quiz, 0.0 percent, Dec 8, 2026",
+      "a: 100.0% Review answers"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "student-progress",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: 100.0% Review answers",
+      "a: 100.0% Review answers",
+      "a: 0.0% Review answers",
+      "div: Scrollable 12-week practice activity heatmap",
+      "a: Try a coding challenge"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "student-challenges",
+    "width": 375,
+    "scrollWidth": 375,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "button: Toggle navigation menu",
+      "a: Sum an Array Beginner Write sumArray to return the total of all integers",
+      "a: Even or Odd Beginner Write isEven to return true when the given integer "
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "student-challenges",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "a: Practice",
+      "a: Quiz history",
+      "a: My Progress",
+      "a: My profile",
+      "a: Coding Challenges",
+      "a: Join Live Quiz",
+      "button: Account menu for E2E Test Student",
+      "a: Sum an Array Beginner Write sumArray to return the total of all integers",
+      "a: Even or Odd Beginner Write isEven to return true when the given integer "
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "student-join",
+    "width": 375,
+    "scrollWidth": 375,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "button: Toggle navigation menu",
+      "input: quiz_code",
+      "button: Join quiz"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "student-join",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "a: Practice",
+      "a: Quiz history",
+      "a: My Progress",
+      "a: My profile",
+      "a: Coding Challenges",
+      "a: Join Live Quiz",
+      "button: Account menu for E2E Test Student",
+      "input: quiz_code",
+      "button: Join quiz"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "student-quiz",
+    "width": 375,
+    "scrollWidth": 375,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "button: Toggle navigation menu",
+      "button: A 7"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "student-quiz",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "a: Practice",
+      "a: Quiz history",
+      "a: My Progress",
+      "a: My profile",
+      "a: Coding Challenges",
+      "a: Join Live Quiz",
+      "button: Account menu for E2E Test Student",
+      "button: A 7"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "student-profile",
+    "width": 375,
+    "scrollWidth": 375,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "input: login_address",
+      "input: personal_email",
+      "input: age",
+      "input: student_id_display",
+      "input: year_level_display",
+      "button: Save profile",
+      "input: current_password",
+      "input: password",
+      "input: password_confirmation",
+      "button: Save",
+      "button: Delete Account"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "student-profile",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "a: Practice",
+      "a: Quiz history",
+      "a: My Progress",
+      "a: My profile",
+      "a: Coding Challenges",
+      "a: Join Live Quiz",
+      "button: Account menu for E2E Test Student",
+      "input: name",
+      "input: login_address",
+      "input: personal_email",
+      "input: age"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "professor-dashboard",
+    "width": 375,
+    "scrollWidth": 375,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "button: Toggle navigation menu",
+      "input: quiz-title",
+      "input: quiz-description",
+      "input: quiz-language",
+      "button: Clear selection",
+      "button: Toggle options",
+      "input: quiz-count",
+      "input: input",
+      "input: seconds_per_question",
+      "input: quiz-format",
+      "button: Clear selection"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "professor-dashboard",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "button: Toggle options",
+      "input: quiz-dart-mode",
+      "button: Toggle options",
+      "button: Saved PDF",
+      "button: Upload new PDF",
+      "input: quiz-pdf",
+      "button: Generate quiz",
+      "input: quiz-language-filter",
+      "button: Toggle options",
+      "button: Filter quizzes",
+      "a: Clear",
+      "a: E2E Instructor Analytics Quiz"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "professor-students",
+    "width": 375,
+    "scrollWidth": 375,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [
+      {
+        "tag": "table",
+        "id": "",
+        "className": "min-w-[760px] w-full text-left text-sm",
+        "left": 33,
+        "right": 793,
+        "width": 760
+      },
+      {
+        "tag": "thead",
+        "id": "",
+        "className": "bg-white/[0.035] text-xs tracking-wide text-ink-muted",
+        "left": 33,
+        "right": 793,
+        "width": 760
+      },
+      {
+        "tag": "tr",
+        "id": "",
+        "className": "",
+        "left": 33,
+        "right": 793,
+        "width": 760
+      },
+      {
+        "tag": "th",
+        "id": "",
+        "className": "px-5 py-3",
+        "left": 346,
+        "right": 447,
+        "width": 101
+      },
+      {
+        "tag": "th",
+        "id": "",
+        "className": "px-5 py-3",
+        "left": 447,
+        "right": 557,
+        "width": 110
+      },
+      {
+        "tag": "th",
+        "id": "",
+        "className": "px-5 py-3",
+        "left": 557,
+        "right": 675,
+        "width": 117
+      },
+      {
+        "tag": "th",
+        "id": "",
+        "className": "px-5 py-3",
+        "left": 675,
+        "right": 793,
+        "width": 119
+      },
+      {
+        "tag": "tbody",
+        "id": "",
+        "className": "divide-y divide-white/[0.08]",
+        "left": 33,
+        "right": 793,
+        "width": 760
+      }
+    ],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "button: Toggle navigation menu",
+      "input: title",
+      "input: description",
+      "button: Create class",
+      "input: assignment-email",
+      "button: Toggle options",
+      "input: assignment-classroom",
+      "button: Toggle options",
+      "button: Assign to class",
+      "input: classroom-filter",
+      "button: Toggle options"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "professor-students",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "div: Managed students table. Scroll horizontally to view all columns.",
+      "a: View summary",
+      "a: Manage details",
+      "a: View summary",
+      "a: Manage details",
+      "a: View summary",
+      "a: Manage details",
+      "a: View summary",
+      "a: Manage details",
+      "a: View summary",
+      "a: Manage details",
+      "a: View summary"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "professor-student-summary",
+    "width": 375,
+    "scrollWidth": 375,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "button: Toggle navigation menu",
+      "a: Back to students"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "professor-student-summary",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "a: Dashboard",
+      "a: Managed students",
+      "a: Whitelist",
+      "a: Question reports",
+      "a: User directory",
+      "button: Account menu for E2E Test Instructor",
+      "a: Back to students"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "professor-whitelist",
+    "width": 375,
+    "scrollWidth": 375,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "button: Toggle navigation menu",
+      "a: Manage registered student details",
+      "input: name",
+      "input: email",
+      "button: Add student",
+      "textarea: bulk_emails",
+      "button: Add email list",
+      "a: Add a student"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "professor-whitelist",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "a: Dashboard",
+      "a: Managed students",
+      "a: Whitelist",
+      "a: Question reports",
+      "a: User directory",
+      "button: Account menu for E2E Test Instructor",
+      "a: Manage registered student details",
+      "input: name",
+      "input: email",
+      "button: Add student",
+      "textarea: bulk_emails"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "professor-question-reports",
+    "width": 375,
+    "scrollWidth": 375,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "button: Toggle navigation menu"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "professor-question-reports",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "a: Dashboard",
+      "a: Managed students",
+      "a: Whitelist",
+      "a: Question reports",
+      "a: User directory",
+      "button: Account menu for E2E Test Instructor"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "professor-analytics",
+    "width": 375,
+    "scrollWidth": 375,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [
+      {
+        "tag": "table",
+        "id": "",
+        "className": "w-full min-w-[820px] text-left text-sm",
+        "left": 33,
+        "right": 853,
+        "width": 820
+      },
+      {
+        "tag": "thead",
+        "id": "",
+        "className": "bg-white/[0.025] text-xs font-semibold text-ink-muted",
+        "left": 33,
+        "right": 853,
+        "width": 820
+      },
+      {
+        "tag": "tr",
+        "id": "",
+        "className": "",
+        "left": 33,
+        "right": 853,
+        "width": 820
+      },
+      {
+        "tag": "th",
+        "id": "",
+        "className": "px-4 py-3",
+        "left": 311,
+        "right": 489,
+        "width": 177
+      },
+      {
+        "tag": "th",
+        "id": "",
+        "className": "px-5 py-3",
+        "left": 489,
+        "right": 853,
+        "width": 364
+      },
+      {
+        "tag": "tbody",
+        "id": "",
+        "className": "divide-y divide-white/[0.07]",
+        "left": 33,
+        "right": 853,
+        "width": 820
+      },
+      {
+        "tag": "tr",
+        "id": "",
+        "className": "",
+        "left": 33,
+        "right": 853,
+        "width": 820
+      },
+      {
+        "tag": "td",
+        "id": "",
+        "className": "px-4 py-3",
+        "left": 311,
+        "right": 489,
+        "width": 177
+      }
+    ],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "button: Toggle navigation menu",
+      "a: Back to quiz",
+      "input: date_from",
+      "input: date_from",
+      "input: date_from",
+      "input: date_from",
+      "input: date_to",
+      "input: date_to",
+      "input: date_to",
+      "input: date_to",
+      "input: analytics-class"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": [
+      "input: date_from",
+      "input: date_to"
+    ]
+  },
+  {
+    "page": "professor-analytics",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "button: Apply filters",
+      "a: Export CSV",
+      "div: Scrollable student coaching table",
+      "div: Scrollable question diagnostic table"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "professor-lobby",
+    "width": 375,
+    "scrollWidth": 375,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [
+      {
+        "tag": "table",
+        "id": "",
+        "className": "w-full min-w-[760px] border-collapse text-left text-sm",
+        "left": 50,
+        "right": 810,
+        "width": 760
+      },
+      {
+        "tag": "thead",
+        "id": "",
+        "className": "bg-white/[0.03] text-xs font-medium text-ink-subtle",
+        "left": 50,
+        "right": 810,
+        "width": 760
+      },
+      {
+        "tag": "tr",
+        "id": "",
+        "className": "",
+        "left": 50,
+        "right": 810,
+        "width": 760
+      },
+      {
+        "tag": "th",
+        "id": "",
+        "className": "px-3 py-3 text-right",
+        "left": 368,
+        "right": 463,
+        "width": 95
+      },
+      {
+        "tag": "th",
+        "id": "",
+        "className": "px-3 py-3 text-right",
+        "left": 463,
+        "right": 536,
+        "width": 73
+      },
+      {
+        "tag": "th",
+        "id": "",
+        "className": "px-3 py-3 text-right",
+        "left": 536,
+        "right": 619,
+        "width": 83
+      },
+      {
+        "tag": "th",
+        "id": "",
+        "className": "px-3 py-3 text-right",
+        "left": 619,
+        "right": 724,
+        "width": 105
+      },
+      {
+        "tag": "th",
+        "id": "",
+        "className": "px-3 py-3 text-right",
+        "left": 724,
+        "right": 810,
+        "width": 86
+      }
+    ],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "button: Toggle navigation menu",
+      "a: Scan to join",
+      "button: Start quiz",
+      "input: timer_enabled",
+      "input: seconds_per_question",
+      "button: Save timer",
+      "button: By student",
+      "button: By topic",
+      "button: By difficulty",
+      "div: Question response breakdown table",
+      "button: Show who hasn’t started"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "professor-lobby",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "input: participant-search",
+      "input: participant-status",
+      "button: Toggle options",
+      "input: knowledge-level-filter",
+      "button: Toggle options",
+      "div: Participant roster table",
+      "button: Inspect progress",
+      "button: Inspect progress"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "admin-user-directory",
+    "width": 375,
+    "scrollWidth": 375,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "button: Toggle navigation menu",
+      "a: Add a user",
+      "input: role",
+      "button: Toggle options",
+      "input: created_by",
+      "button: Toggle options",
+      "input: status",
+      "button: Toggle options",
+      "button: Filter",
+      "input: role-18-mobile",
+      "button: Clear selection"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "admin-user-directory",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [
+      {
+        "tag": "table",
+        "id": "",
+        "className": "min-w-[1050px] w-full border-collapse text-left",
+        "left": 65,
+        "right": 1562,
+        "width": 1497
+      },
+      {
+        "tag": "thead",
+        "id": "",
+        "className": "bg-white/[0.035]",
+        "left": 65,
+        "right": 1562,
+        "width": 1497
+      },
+      {
+        "tag": "tr",
+        "id": "",
+        "className": "",
+        "left": 65,
+        "right": 1562,
+        "width": 1497
+      },
+      {
+        "tag": "th",
+        "id": "",
+        "className": "min-w-72 px-5 py-4 text-xs font-semibold tracking-wide text-ink-muted",
+        "left": 1266,
+        "right": 1562,
+        "width": 296
+      },
+      {
+        "tag": "tbody",
+        "id": "",
+        "className": "divide-y divide-white/[0.08]",
+        "left": 65,
+        "right": 1562,
+        "width": 1497
+      },
+      {
+        "tag": "tr",
+        "id": "",
+        "className": "transition-colors duration-quick hover:bg-white/[0.035]",
+        "left": 65,
+        "right": 1562,
+        "width": 1497
+      },
+      {
+        "tag": "td",
+        "id": "",
+        "className": "px-5 py-4",
+        "left": 1266,
+        "right": 1562,
+        "width": 296
+      },
+      {
+        "tag": "div",
+        "id": "",
+        "className": "flex flex-col items-start gap-3 min-w-64",
+        "left": 1286,
+        "right": 1542,
+        "width": 256
+      }
+    ],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "div: User accounts table. Scroll horizontally to view all columns.",
+      "input: role-18-desktop",
+      "button: Clear selection",
+      "button: Toggle options",
+      "button: Save role",
+      "input: status-18-desktop",
+      "button: Clear selection",
+      "button: Toggle options",
+      "button: Save status",
+      "input: role-19-desktop",
+      "button: Clear selection",
+      "button: Toggle options"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "admin-create-user",
+    "width": 375,
+    "scrollWidth": 375,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "button: Toggle navigation menu",
+      "a: User directory",
+      "input: name",
+      "input: personal_email",
+      "input: role",
+      "button: Toggle options",
+      "input: password",
+      "input: password_confirmation",
+      "a: Cancel",
+      "button: Create account"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "admin-create-user",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "a: Users",
+      "a: Add user",
+      "button: Account menu for E2E Test Admin",
+      "a: User directory",
+      "input: name",
+      "input: personal_email",
+      "input: role",
+      "button: Toggle options",
+      "input: password",
+      "input: password_confirmation",
+      "a: Cancel"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "governance-overview",
+    "width": 375,
+    "scrollWidth": 375,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [
+      {
+        "tag": "svg",
+        "id": "",
+        "className": "",
+        "left": 33,
+        "right": 641,
+        "width": 608
+      },
+      {
+        "tag": "line",
+        "id": "",
+        "className": "",
+        "left": 67,
+        "right": 625,
+        "width": 558
+      },
+      {
+        "tag": "line",
+        "id": "",
+        "className": "",
+        "left": 67,
+        "right": 625,
+        "width": 558
+      },
+      {
+        "tag": "line",
+        "id": "",
+        "className": "",
+        "left": 67,
+        "right": 625,
+        "width": 558
+      },
+      {
+        "tag": "path",
+        "id": "",
+        "className": "",
+        "left": 67,
+        "right": 625,
+        "width": 558
+      },
+      {
+        "tag": "path",
+        "id": "",
+        "className": "",
+        "left": 67,
+        "right": 625,
+        "width": 558
+      },
+      {
+        "tag": "path",
+        "id": "",
+        "className": "",
+        "left": 67,
+        "right": 625,
+        "width": 558
+      },
+      {
+        "tag": "path",
+        "id": "",
+        "className": "",
+        "left": 67,
+        "right": 625,
+        "width": 558
+      }
+    ],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "button: Toggle navigation menu",
+      "a: Re-run system health checks",
+      "a: Manage accounts",
+      "a: Review platform settings",
+      "div: 14-day sign-in activity chart. Scroll horizontally to inspect dates.",
+      "a: Review platform settings",
+      "a: Review settings and rerun checks",
+      "a: View all logs",
+      "a: Account governance ›",
+      "a: Platform settings ›",
+      "a: Audit logs ›"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "governance-overview",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "governance-settings",
+    "width": 375,
+    "scrollWidth": 375,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "button: Toggle navigation menu",
+      "a: Open system overview",
+      "input: registration_open",
+      "textarea: student_email_domains",
+      "textarea: professor_email_domains",
+      "input: feature_cassie_enabled",
+      "input: ai_gemini_enabled",
+      "input: ai_groq_enabled",
+      "a: Review settings audit history",
+      "button: Save platform rules"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "governance-settings",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "a: Platform overview",
+      "a: Account governance",
+      "a: Platform settings",
+      "a: Audit logs",
+      "button: Account menu for E2E Test Super Admin",
+      "a: Open system overview",
+      "input: registration_open",
+      "textarea: student_email_domains",
+      "textarea: professor_email_domains",
+      "input: feature_cassie_enabled",
+      "input: ai_gemini_enabled"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": []
+  },
+  {
+    "page": "governance-audit-logs",
+    "width": 375,
+    "scrollWidth": 375,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [
+      {
+        "tag": "table",
+        "id": "",
+        "className": "w-full min-w-[980px] border-collapse text-left",
+        "left": 17,
+        "right": 997,
+        "width": 980
+      },
+      {
+        "tag": "thead",
+        "id": "",
+        "className": "sticky top-0 z-10 bg-ink-800",
+        "left": 17,
+        "right": 997,
+        "width": 980
+      },
+      {
+        "tag": "tr",
+        "id": "",
+        "className": "",
+        "left": 17,
+        "right": 997,
+        "width": 980
+      },
+      {
+        "tag": "th",
+        "id": "",
+        "className": "px-3 py-2.5 text-xs font-medium text-ink-muted sm:px-4",
+        "left": 184,
+        "right": 378,
+        "width": 193
+      },
+      {
+        "tag": "th",
+        "id": "",
+        "className": "px-3 py-2.5 text-xs font-medium text-ink-muted sm:px-4",
+        "left": 378,
+        "right": 467,
+        "width": 89
+      },
+      {
+        "tag": "th",
+        "id": "",
+        "className": "px-3 py-2.5 text-xs font-medium text-ink-muted sm:px-4",
+        "left": 467,
+        "right": 656,
+        "width": 190
+      },
+      {
+        "tag": "th",
+        "id": "",
+        "className": "px-3 py-2.5 text-xs font-medium text-ink-muted sm:px-4",
+        "left": 656,
+        "right": 997,
+        "width": 341
+      },
+      {
+        "tag": "tbody",
+        "id": "audit-log-rows",
+        "className": "divide-y divide-white/[0.08]",
+        "left": 17,
+        "right": 997,
+        "width": 980
+      }
+    ],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "a: a",
+      "button: Toggle navigation menu",
+      "a: System overview",
+      "input: action",
+      "select: All outcomes Success Failed",
+      "input: from",
+      "input: from",
+      "input: from",
+      "input: from",
+      "input: to",
+      "input: to",
+      "input: to"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": [
+      "input: from"
+    ]
+  },
+  {
+    "page": "governance-audit-logs",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "unlabelledControls": [],
+    "positiveTabIndex": [],
+    "overflowingElements": [],
+    "colorProblems": [],
+    "actualFocusOrder": [
+      "input: to",
+      "button: Filter log",
+      "button: Expand all",
+      "div: Audit log table. Scroll horizontally to view event details.",
+      "summary: Details",
+      "summary: Raw payload",
+      "summary: Details",
+      "summary: Raw payload",
+      "summary: Details",
+      "summary: Raw payload",
+      "summary: Details",
+      "summary: Raw payload"
+    ],
+    "missingFocusIndicators": [],
+    "focusStateNotExposed": [
+      "input: to"
+    ]
+  }
+]

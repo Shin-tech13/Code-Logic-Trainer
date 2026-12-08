@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Classroom;
 use App\Models\ClassroomEmailAssignment;
+use App\Models\QuestionReport;
 use App\Models\User;
+use App\Services\AnalyticsService;
 use App\Support\LiveSessionRoster;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -163,6 +165,32 @@ class ProfessorStudentController extends Controller
             ->all();
 
         return view('professor.students.edit', compact('student', 'classrooms', 'assignedClassroomIds'));
+    }
+
+    public function summary(User $student, AnalyticsService $analytics): View
+    {
+        $this->authorizeStudent($student);
+        $professor = $this->authenticatedProfessor();
+        $progress = $analytics->studentProgress($student, includeMissedTopics: true, professor: $professor);
+        $questionReports = QuestionReport::query()
+            ->where('reporter_user_id', $student->id)
+            ->whereNotNull('quiz_id')
+            ->whereHas('quiz', fn ($query) => $query->where('professor_id', $professor->id))
+            ->with('quiz:id,title')
+            ->latest('created_at')
+            ->limit(8)
+            ->get([
+                'id',
+                'quiz_id',
+                'reported_question_id',
+                'question_text_snapshot',
+                'details',
+                'status',
+                'created_at',
+                'resolved_at',
+            ]);
+
+        return view('professor.students.summary', compact('student', 'progress', 'questionReports'));
     }
 
     public function update(Request $request, User $student)

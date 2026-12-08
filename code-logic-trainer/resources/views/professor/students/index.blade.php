@@ -38,7 +38,7 @@
             @endif
 
             <section class="app-glass-panel p-5 sm:p-6">
-                <h2 class="text-lg font-semibold tracking-tight text-ink-text">Create a class</h2>
+                <h2 id="create-class-heading" class="text-lg font-semibold tracking-tight text-ink-text">Create a class</h2>
                 <p class="mt-1 text-sm text-ink-subtle">A student needs an assigned class before you can approve their account.</p>
                 <form method="POST" action="{{ route('professor.classrooms.store') }}" class="mt-4 grid gap-4 sm:grid-cols-[1fr_2fr_auto] sm:items-end">
                     @csrf
@@ -148,14 +148,13 @@
                             @if ($students->isEmpty() && $classAssignments->isEmpty())
                                 <tr>
                                     <td colspan="6" class="px-6 py-12 text-center">
-                                        <p class="font-semibold text-ink-text">No students or class invitations found.</p>
-                                        <p class="mt-1 text-sm text-ink-subtle">
-                                            @if ($selectedClassroomId !== null)
-                                                Try another class filter or clear the filter to see all managed students.
-                                            @else
-                                                Add a student to a class above, or whitelist an email to get started.
-                                            @endif
-                                        </p>
+                                        <x-empty-state
+                                            variant="no-results"
+                                            :title="$selectedClassroomId !== null ? 'No matching students or invitations' : 'No students or invitations yet'"
+                                            :message="$selectedClassroomId !== null ? 'Choose another class or clear the filter to see all managed students.' : 'Create a class, then add a student or whitelist an email.'"
+                                            :action-label="$selectedClassroomId !== null ? 'Clear class filter' : 'Create a class'"
+                                            :action-url="$selectedClassroomId !== null ? route('professor.students.index') : '#create-class-heading'"
+                                        />
                                     </td>
                                 </tr>
                             @else
@@ -172,9 +171,14 @@
                                             <span class="app-filter-chip">{{ ucfirst($student->account_status) }}</span>
                                         </td>
                                         <td class="px-5 py-4">
-                                            <a href="{{ route('professor.students.edit', $student) }}" class="auth-link font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-400">
-                                                Manage details
-                                            </a>
+                                            <div class="flex flex-wrap gap-x-3 gap-y-1">
+                                                <a href="{{ route('professor.students.summary', $student) }}" class="auth-link font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-400">
+                                                    View summary
+                                                </a>
+                                                <a href="{{ route('professor.students.edit', $student) }}" class="auth-link font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-400">
+                                                    Manage details
+                                                </a>
+                                            </div>
                                         </td>
                                     </tr>
                                 @endforeach

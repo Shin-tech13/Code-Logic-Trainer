@@ -31,13 +31,17 @@
             roleLabels: { student: 'Student', professor: 'Professor', admin: 'Admin' },
             currentRole: null,
             targetRole: null,
+            targetUserName: null,
+            targetUserEmail: null,
             reason: @js(old('reason', '')),
             pendingForm: null,
-            openRoleConfirmation(form, currentRole, targetRole) {
+            openRoleConfirmation(form, currentRole, targetRole, userName, userEmail) {
                 if (currentRole === targetRole) return;
                 this.pendingForm = form;
                 this.currentRole = currentRole;
                 this.targetRole = targetRole;
+                this.targetUserName = userName;
+                this.targetUserEmail = userEmail;
                 this.$refs.roleChangeDialog.showModal();
             },
             get gainedAccess() {
@@ -60,6 +64,25 @@
                 this.$refs.roleChangeDialog.close();
                 form.requestSubmit();
             },
+            confirmStatusChange(event, form, userName, userEmail, currentStatus) {
+                const nextStatus = form.querySelector('[name=status]')?.value;
+                if (!nextStatus || nextStatus === currentStatus) {
+                    event.preventDefault();
+                    return;
+                }
+                const labels = { pending: 'Pending', approved: 'Active', suspended: 'Suspended' };
+                const effect = nextStatus === 'suspended'
+                    ? 'This account will lose access immediately.'
+                    : (nextStatus === 'approved'
+                        ? 'This account will be able to sign in.'
+                        : 'This account will not be able to use the app until it is approved.');
+                const message = `Change the status for ${userName} (${userEmail}) from ${labels[currentStatus] || currentStatus} to ${labels[nextStatus] || nextStatus}? This affects this account only. ${effect} The change will be recorded in the audit log.`;
+                if (!window.confirm(message)) event.preventDefault();
+            },
+            confirmAccountDeletion(event, userName, userEmail) {
+                const message = `Permanently delete the account for ${userName} (${userEmail})? This removes access for this person, cannot be undone, and will be recorded in the audit log. Related records follow the app's existing deletion rules.`;
+                if (!window.confirm(message)) event.preventDefault();
+            },
             cancelRoleChange() {
                 this.pendingForm = null;
                 this.reason = '';
@@ -81,7 +104,10 @@
         </header>
 
         @if (session('status'))
-            <div class="rounded-[var(--radius-control)] border border-emerald-300/20 bg-emerald-400/[0.07] px-4 py-3 text-sm text-emerald-100" role="status">{{ session('status') }}</div>
+            <div class="rounded-[var(--radius-control)] border border-emerald-300/20 bg-emerald-400/[0.07] px-4 py-3 text-sm text-emerald-100" role="status">
+                <p>{{ session('status') }} Updated account details are shown in this list.</p>
+                <a href="{{ route('super-admin.audit-logs') }}" class="mt-2 inline-flex min-h-11 items-center underline decoration-emerald-100/35 underline-offset-4">Review audit history</a>
+            </div>
         @endif
         @if ($errors->any())
             <div class="rounded-[var(--radius-control)] border border-rose-300/25 bg-rose-400/[0.07] px-4 py-3 text-sm text-rose-100" role="alert">
@@ -144,13 +170,13 @@
                                 <td class="px-5 py-4">
                                     @php
                                         $statusColor = match ($user->account_status) {
-                                            'approved' => 'bg-emerald-400',
-                                            'suspended' => 'bg-rose-400',
-                                            default => 'bg-amber-300',
+                                            'approved' => 'app-status-success',
+                                            'suspended' => 'app-status-danger',
+                                            default => 'app-status-warning',
                                         };
                                     @endphp
-                                    <span class="inline-flex items-center gap-2 text-sm text-ink-soft">
-                                        <span class="size-1.5 rounded-full {{ $statusColor }}" aria-hidden="true"></span>
+                                    <span class="{{ $statusColor }}">
+                                        <span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>
                                         {{ $user->account_status === 'approved' ? 'Active' : ucfirst($user->account_status) }}
                                     </span>
                                     @if ($isFinalActiveSuperAdmin)
@@ -181,7 +207,7 @@
                                                     </select>
                                                     <button
                                                         type="button"
-                                                        @click="openRoleConfirmation($event.currentTarget.closest('form'), currentRole, selectedRole)"
+                                                        @click="openRoleConfirmation($event.currentTarget.closest('form'), currentRole, selectedRole, @js($user->name), @js($user->email))"
                                                         :disabled="selectedRole === currentRole"
                                                         class="app-action-button min-h-11 shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
                                                     >
@@ -194,7 +220,7 @@
                                             </div>
 
                                             <div class="flex flex-wrap items-center gap-2 border-t border-white/[0.07] pt-3">
-                                                <form method="POST" action="{{ route('super-admin.accounts.status.update', $user) }}" class="flex min-w-0 flex-1 items-center gap-2" onsubmit="return confirm('Change this account status? The change will be recorded in the audit log.')">
+                                                <form method="POST" action="{{ route('super-admin.accounts.status.update', $user) }}" class="flex min-w-0 flex-1 items-center gap-2" @submit="confirmStatusChange($event, $el, @js($user->name), @js($user->email), @js($user->account_status))">
                                                     @csrf
                                                     @method('PATCH')
                                                     <label class="sr-only" for="status-{{ $user->id }}">Status for {{ $user->name }}</label>
@@ -205,7 +231,7 @@
                                                     ]" :value="$user->account_status" required class="min-w-0 flex-1" placeholder="Choose a status" search-placeholder="Search statuses" />
                                                     <button type="submit" class="app-secondary-button inline-flex min-h-11 shrink-0 items-center justify-center px-3 text-sm">Save status</button>
                                                 </form>
-                                                <form method="POST" action="{{ route('super-admin.accounts.destroy', $user) }}" onsubmit="return confirm('Permanently delete this account? This cannot be undone.')">
+                                                <form method="POST" action="{{ route('super-admin.accounts.destroy', $user) }}" @submit="confirmAccountDeletion($event, @js($user->name), @js($user->email))">
                                                     @csrf
                                                     @method('DELETE')
                                                     <button type="submit" class="danger-outline-button min-h-11 px-3 text-sm">Delete</button>
@@ -218,10 +244,13 @@
                         @empty
                             <tr>
                                 <td colspan="5" class="px-5 py-14 text-center">
-                                    <p class="font-medium text-ink-text">{{ $statusFilter === 'all' ? 'No accounts exist yet.' : 'No accounts match this status.' }}</p>
-                                    @if ($statusFilter !== 'all')
-                                        <a href="{{ route('super-admin.accounts.index') }}" class="mt-2 inline-block text-sm text-accent-200 underline decoration-accent-300/30 underline-offset-4">Clear status filter</a>
-                                    @endif
+                                    <x-empty-state
+                                        variant="no-results"
+                                        :title="$statusFilter === 'all' ? 'No accounts to manage yet' : 'No accounts match this status'"
+                                        :message="$statusFilter === 'all' ? 'Accounts will appear here after registration or provisioning.' : 'Clear the status filter to review all accounts.'"
+                                        :action-label="$statusFilter === 'all' ? 'Review platform settings' : 'Clear status filter'"
+                                        :action-url="$statusFilter === 'all' ? route('super-admin.settings') : route('super-admin.accounts.index')"
+                                    />
                                 </td>
                             </tr>
                         @endforelse
@@ -265,6 +294,11 @@
                     <span x-text="roleLabel(currentRole)"></span>
                     <span class="mx-1 text-ink-faint" aria-hidden="true">&rarr;</span>
                     <span class="font-medium text-ink-text" x-text="roleLabel(targetRole)"></span>
+                </p>
+                <p class="rounded-lg border border-white/10 bg-ink-900/70 px-3 py-2.5 text-sm text-ink-soft">
+                    Affects <span class="font-medium text-ink-text" x-text="targetUserName"></span>
+                    <span class="font-mono text-xs text-ink-subtle" x-text="'(' + targetUserEmail + ')'"></span>
+                    only.
                 </p>
 
                 <div class="grid gap-3 sm:grid-cols-2" aria-live="polite">

@@ -1,4 +1,9 @@
-@props(['align' => 'right', 'width' => '48', 'contentClasses' => 'py-1 border border-white/10 bg-ink-750'])
+@props([
+    'align' => 'right',
+    'width' => '48',
+    'contentClasses' => 'py-1 border border-white/10 bg-ink-750',
+    'contentId' => null,
+])
 
 @php
 $alignmentClasses = match ($align) {
@@ -13,12 +18,14 @@ $width = match ($width) {
 };
 @endphp
 
-<div class="relative" x-data="{ open: false }" @click.outside="open = false" @close.stop="open = false">
+<div class="relative" x-data="{ open: false }" @click.outside="open = false" @close.stop="open = false"
+    @keydown.escape.stop.window="if (open) { open = false; $refs.trigger.focus(); }">
     <div @click="open = ! open">
         {{ $trigger }}
     </div>
 
     <div x-show="open"
+            @if ($contentId) id="{{ $contentId }}" @endif
             x-transition:enter="transition ease-out duration-200"
             x-transition:enter-start="opacity-0 scale-95"
             x-transition:enter-end="opacity-100 scale-100"

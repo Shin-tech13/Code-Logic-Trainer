@@ -1,7 +1,7 @@
 <x-app-layout>
     <div class="auth-shell relative isolate min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
 
-        <main class="relative z-10 mx-auto max-w-5xl space-y-6">
+        <main class="relative z-10 mx-auto max-w-5xl space-y-6" x-data="{ previewAsStudent: false }">
             <header class="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
                 <div class="min-w-0">
                     <p class="text-xs font-semibold tracking-wide text-accent-300">Quiz review</p>
@@ -33,11 +33,33 @@
                     <a href="{{ route('professor.question-reports.index', ['quiz_id' => $quiz->id]) }}" class="app-secondary-button inline-flex min-h-11 items-center px-4 text-sm font-semibold text-ink-soft">
                         Question reports <span class="ml-1 tabular-nums">({{ $openQuestionReportCount }})</span>
                     </a>
-                    <a href="{{ route('professor.sessions.create', $quiz->id) }}" class="auth-primary-button inline-flex min-h-11 items-center px-4 text-sm font-semibold">
-                        Start live session
-                    </a>
                 </div>
             </header>
+
+            <ol class="grid gap-2 text-xs sm:grid-cols-4" aria-label="Quiz creation steps">
+                <li class="rounded-[var(--radius-control)] border border-emerald-300/20 bg-emerald-300/[0.05] px-3 py-2 text-emerald-100">
+                    <span class="font-mono">1</span> Upload and set up
+                </li>
+                <li :aria-current="previewAsStudent ? null : 'step'"
+                    :class="previewAsStudent ? 'border-white/10 bg-white/[0.02] text-ink-subtle' : 'border-accent-300/30 bg-accent-400/[0.08] font-semibold text-accent-100'"
+                    class="rounded-[var(--radius-control)] border px-3 py-2">
+                    <button type="button" @click="previewAsStudent = false" class="min-h-7 text-left">
+                        <span class="font-mono">2</span> Review questions
+                    </button>
+                </li>
+                <li :aria-current="previewAsStudent ? 'step' : null"
+                    :class="previewAsStudent ? 'border-accent-300/30 bg-accent-400/[0.08] font-semibold text-accent-100' : 'border-white/10 bg-white/[0.02] text-ink-subtle'"
+                    class="rounded-[var(--radius-control)] border px-3 py-2">
+                    <button type="button" @click="previewAsStudent = true" class="min-h-7 text-left">
+                        <span class="font-mono">3</span> Preview as a student
+                    </button>
+                </li>
+                <li class="rounded-[var(--radius-control)] border border-white/10 bg-white/[0.02] px-3 py-2 text-ink-subtle">
+                    <a href="#quiz-settings" class="inline-flex min-h-7 items-center">
+                        <span class="font-mono">4</span>&nbsp;Save or launch
+                    </a>
+                </li>
+            </ol>
 
             @if (session('status'))
                 <div class="rounded-[var(--radius-control)] border border-emerald-300/20 bg-emerald-400/10 px-4 py-3 text-sm leading-5 text-emerald-100" role="status" aria-live="polite">
@@ -45,10 +67,86 @@
                 </div>
             @endif
 
-            <section class="app-glass-panel p-5 sm:p-6" aria-labelledby="quiz-settings-heading">
+            <section class="app-glass-panel p-5 sm:p-6" aria-labelledby="question-review-heading">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <h2 id="question-review-heading" class="text-lg font-semibold tracking-tight text-ink-text">Step 2: Review extracted questions</h2>
+                        <p class="mt-1 text-sm leading-5 text-ink-subtle">
+                            {{ $quiz->questions->where('needs_review', true)->count() }} questions flagged for your attention.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap gap-2" role="group" aria-label="Question review mode">
+                        <button type="button" @click="previewAsStudent = false" :aria-pressed="!previewAsStudent"
+                            class="app-secondary-button inline-flex min-h-11 items-center justify-center px-4 text-sm font-semibold">
+                            Review questions
+                        </button>
+                        <button type="button" @click="previewAsStudent = true" :aria-pressed="previewAsStudent"
+                            class="app-secondary-button inline-flex min-h-11 items-center justify-center px-4 text-sm font-semibold">
+                            Preview as a student
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <div class="space-y-4">
+                @foreach ($quiz->questions as $index => $question)
+                    <article x-show="!previewAsStudent" class="app-glass-panel p-5 sm:p-6">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <h2 class="font-semibold text-ink-text">Question {{ $index + 1 }}</h2>
+                            @if ($question->needs_review)
+                                <span class="rounded-full border border-amber-300/25 bg-amber-300/10 px-3 py-1 text-xs font-semibold text-amber-100">
+                                    Professor review recommended
+                                </span>
+                            @endif
+                        </div>
+
+                        <pre class="mt-4 whitespace-pre-wrap break-words rounded-[var(--radius-control)] border border-white/10 bg-ink-950/70 p-4 font-mono text-sm leading-6 text-ink-soft">{{ $question->question_text }}</pre>
+
+                        @if (($question->question_type ?? 'multiple_choice') === 'multiple_choice')
+                            <div class="mt-4 grid gap-2 sm:grid-cols-2">
+                                @foreach ($question->options ?? [] as $option)
+                                    <div class="rounded-[var(--radius-field)] border px-3 py-2 text-sm leading-5 {{ $option === $question->correct_answer ? 'border-emerald-300/25 bg-emerald-300/[0.06] text-emerald-100' : 'border-white/10 bg-white/[0.02] text-ink-soft' }}">
+                                        {{ $option }}
+                                        @if ($option === $question->correct_answer)
+                                            <span class="ml-1 font-semibold">(Correct)</span>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        @else
+                            <div class="mt-4 rounded-[var(--radius-control)] border border-emerald-300/20 bg-emerald-300/[0.05] p-4 text-sm leading-6 text-emerald-100">
+                                <span class="font-semibold">Accepted answer(s):</span>
+                                {{ implode(' · ', $question->accepted_answers ?? [$question->correct_answer]) }}
+                            </div>
+                        @endif
+
+                        <div class="mt-4 rounded-[var(--radius-control)] border border-white/10 bg-ink-950/20 p-4 text-sm leading-6 text-ink-soft">
+                            <span class="font-semibold text-accent-200">Explanation:</span>
+                            {{ filled($question->explanation) ? $question->explanation : 'No explanation provided.' }}
+                        </div>
+                    </article>
+                    <article x-show="previewAsStudent" x-cloak class="app-glass-panel p-5 sm:p-6">
+                        <h2 class="font-semibold text-ink-text">Question {{ $index + 1 }}</h2>
+                        <pre class="mt-4 whitespace-pre-wrap break-words rounded-[var(--radius-control)] border border-white/10 bg-ink-950/70 p-4 font-mono text-sm leading-6 text-ink-soft">{{ $question->question_text }}</pre>
+                        @if (($question->question_type ?? 'multiple_choice') === 'multiple_choice')
+                            <ol class="mt-4 grid gap-2 sm:grid-cols-2">
+                                @foreach ($question->options ?? [] as $option)
+                                    <li class="rounded-[var(--radius-field)] border border-white/10 bg-white/[0.02] px-3 py-2 text-sm leading-5 text-ink-soft">{{ $option }}</li>
+                                @endforeach
+                            </ol>
+                        @else
+                            <div class="mt-4 rounded-[var(--radius-control)] border border-white/10 bg-ink-950/40 px-3 py-3 text-sm text-ink-subtle">
+                                Student response field: short answer
+                            </div>
+                        @endif
+                    </article>
+                @endforeach
+            </div>
+
+            <section id="quiz-settings" class="app-glass-panel p-5 sm:p-6" aria-labelledby="quiz-settings-heading">
                 <div class="mb-4">
-                    <h2 id="quiz-settings-heading" class="text-lg font-semibold tracking-tight text-ink-text">Quiz settings</h2>
-                    <p class="mt-1 text-sm leading-6 text-ink-subtle">These settings apply to new sessions and future quiz runs.</p>
+                    <h2 id="quiz-settings-heading" class="text-lg font-semibold tracking-tight text-ink-text">Step 4: Save or launch</h2>
+                    <p class="mt-1 text-sm leading-6 text-ink-subtle">Save any final settings or start a live session with this quiz.</p>
                 </div>
                 <form method="POST" action="{{ route('professor.quizzes.settings.update', $quiz->id) }}"
                     x-data="{ timerEnabled: @js((bool) $quiz->timer_enabled) }"
@@ -91,7 +189,10 @@
                                 placeholder="Off" search-placeholder="Search dart modes" class="mt-2" />
                         </div>
                     </div>
-                    <button type="submit" class="auth-primary-button mt-5 inline-flex min-h-11 items-center justify-center px-5 text-sm font-semibold">Save quiz settings</button>
+                    <div class="mt-5 flex flex-wrap gap-3">
+                        <button type="submit" class="auth-primary-button inline-flex min-h-11 items-center justify-center px-5 text-sm font-semibold">Save quiz settings</button>
+                        <a href="{{ route('professor.sessions.create', $quiz->id) }}" class="app-secondary-button inline-flex min-h-11 items-center justify-center px-5 text-sm font-semibold">Start live session</a>
+                    </div>
                     @error('seconds_per_question')
                         <p class="auth-input-error mt-2 text-sm" role="alert">{{ $message }}</p>
                     @enderror
@@ -100,46 +201,6 @@
                     @error('dart_mode')<p class="auth-input-error mt-2 text-sm" role="alert">{{ $message }}</p>@enderror
                 </form>
             </section>
-
-            <div class="space-y-4">
-                @foreach ($quiz->questions as $index => $question)
-                    <article class="app-glass-panel p-5 sm:p-6">
-                        <div class="flex flex-wrap items-center justify-between gap-3">
-                            <h2 class="font-semibold text-ink-text">Question {{ $index + 1 }}</h2>
-                            @if ($question->needs_review)
-                                <span class="rounded-full border border-amber-300/25 bg-amber-300/10 px-3 py-1 text-xs font-semibold text-amber-100">
-                                    Professor review recommended
-                                </span>
-                            @endif
-                        </div>
-
-                        <pre class="mt-4 whitespace-pre-wrap break-words rounded-[var(--radius-control)] border border-white/10 bg-ink-950/70 p-4 font-mono text-sm leading-6 text-ink-soft">{{ $question->question_text }}</pre>
-
-                        @if (($question->question_type ?? 'multiple_choice') === 'multiple_choice')
-                            <div class="mt-4 grid gap-2 sm:grid-cols-2">
-                                @foreach ($question->options ?? [] as $option)
-                                    <div class="rounded-[var(--radius-field)] border px-3 py-2 text-sm leading-5 {{ $option === $question->correct_answer ? 'border-emerald-300/25 bg-emerald-300/[0.06] text-emerald-100' : 'border-white/10 bg-white/[0.02] text-ink-soft' }}">
-                                        {{ $option }}
-                                        @if ($option === $question->correct_answer)
-                                            <span class="ml-1 font-semibold">(Correct)</span>
-                                        @endif
-                                    </div>
-                                @endforeach
-                            </div>
-                        @else
-                            <div class="mt-4 rounded-[var(--radius-control)] border border-emerald-300/20 bg-emerald-300/[0.05] p-4 text-sm leading-6 text-emerald-100">
-                                <span class="font-semibold">Accepted answer(s):</span>
-                                {{ implode(' · ', $question->accepted_answers ?? [$question->correct_answer]) }}
-                            </div>
-                        @endif
-
-                        <div class="mt-4 rounded-[var(--radius-control)] border border-white/10 bg-ink-950/20 p-4 text-sm leading-6 text-ink-soft">
-                            <span class="font-semibold text-accent-200">Explanation:</span>
-                            {{ filled($question->explanation) ? $question->explanation : 'No explanation provided.' }}
-                        </div>
-                    </article>
-                @endforeach
-            </div>
         </main>
     </div>
 </x-app-layout>

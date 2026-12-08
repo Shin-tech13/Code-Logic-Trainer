@@ -6,6 +6,7 @@
             secondsPerQuestion: @js($session->seconds_per_question),
             analytics: @js($analytics),
             participants: [],
+            rosterLoaded: false,
             pagination: { current_page: 1, last_page: 1, per_page: 20, total: 0 },
             search: '',
             statusFilter: 'all',
@@ -86,11 +87,11 @@
             },
             statusClass(status) {
                 return {
-                    'Waiting': 'border-amber-300/20 bg-amber-300/[0.06] text-amber-200',
-                    'In progress': 'border-accent-300/20 bg-accent-400/[0.06] text-accent-200',
-                    'Submitted': 'border-emerald-300/20 bg-emerald-300/[0.06] text-emerald-200',
-                    'Disconnected': 'border-rose-300/20 bg-rose-300/[0.06] text-rose-200',
-                }[status] || 'border-white/10 bg-white/[0.03] text-ink-muted';
+                    'Waiting': 'app-status-warning',
+                    'In progress': 'app-status-info',
+                    'Submitted': 'app-status-success',
+                    'Disconnected': 'app-status-danger',
+                }[status] || 'app-status-neutral';
             },
             participantProgress(participant) {
                 if (!participant.started) return 'Not started';
@@ -141,6 +142,7 @@
                     if (rosterRequest === this._rosterRequest) {
                         this.participants = roster.data;
                         this.pagination = roster.meta;
+                        this.rosterLoaded = true;
                     }
                     this.lastUpdated = summary.refreshed_at || roster.refreshed_at;
                     this.refreshError = '';
@@ -169,6 +171,7 @@
                     if (rosterRequest !== this._rosterRequest) return;
                     this.participants = roster.data;
                     this.pagination = roster.meta;
+                    this.rosterLoaded = true;
                     this.lastUpdated = roster.refreshed_at;
                     this.refreshError = '';
                 } catch (error) {
@@ -240,7 +243,6 @@
 
         <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div class="min-w-0">
-                <p class="font-mono text-xs tabular-nums text-ink-subtle" x-text="'Session ' + quizCode"></p>
                 <h1 class="mt-1 truncate text-2xl font-semibold tracking-tight text-ink-text">{{ $session->quiz->title }}</h1>
                 <p class="mt-1 text-sm text-ink-muted">
                     <span x-text="secondsPerQuestion"></span> seconds per question
@@ -290,13 +292,37 @@
         <p x-show="refreshError" x-cloak x-text="refreshError" class="rounded-[var(--radius-control)] border border-amber-300/20 bg-amber-300/[0.06] px-3 py-2 text-sm text-amber-100" role="status" aria-live="polite"></p>
         <p x-show="actionError" x-cloak x-text="actionError" class="rounded-[var(--radius-control)] border border-rose-300/20 bg-rose-300/[0.06] px-3 py-2 text-sm text-rose-100" role="alert"></p>
 
-        <section class="app-glass-panel overflow-hidden" aria-label="Class summary">
-            <dl class="grid grid-cols-2 divide-x divide-y divide-white/10 sm:grid-cols-4 sm:divide-y-0">
-                <div class="bg-accent-400/[0.04] px-4 py-4 sm:px-5">
-                    <dt class="text-xs font-medium text-ink-subtle">Participants</dt>
-                    <dd class="mt-1 font-mono text-2xl font-semibold tabular-nums text-accent-200" x-text="analytics.summary?.participant_count ?? 0"></dd>
+        <section id="join-code" class="app-glass-panel grid gap-5 p-5 sm:grid-cols-[1fr_auto] sm:items-center sm:p-6" aria-label="Join code and session launch">
+            <div class="grid gap-4 sm:grid-cols-2 sm:items-center">
+                <div>
+                    <p class="text-xs font-semibold text-ink-subtle">Join code</p>
+                    <p class="mt-1 font-mono text-3xl font-semibold tracking-wider tabular-nums text-ink-text sm:text-4xl"
+                        :aria-label="'Join code: ' + quizCode" x-text="quizCode"></p>
+                    <p class="mt-1 text-xs text-ink-subtle">Students enter this code on the join page.</p>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-ink-subtle">Participants</p>
+                    <p class="mt-1 font-mono text-3xl font-semibold tabular-nums text-accent-200 sm:text-4xl"
+                        x-text="analytics.summary?.participant_count ?? 0"></p>
                     <p class="mt-1 text-xs text-ink-subtle">Joined this session</p>
                 </div>
+            </div>
+            <div class="flex flex-col items-center gap-3 sm:flex-row">
+                <a href="{{ $joinUrl }}" class="flex flex-col items-center gap-1 text-center text-xs text-ink-subtle underline decoration-white/20 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-400">
+                    <img src="{{ $joinQrCode }}" alt="Scan to open the live quiz join page with the code filled in" width="112" height="112" class="size-28 rounded-[var(--radius-field)] bg-white p-2">
+                    <span>Scan to join</span>
+                </a>
+                <template x-if="status === 'waiting'">
+                    <button type="button" @click="startQuiz"
+                        class="auth-primary-button inline-flex min-h-12 items-center justify-center px-6 text-sm font-semibold">
+                        Start quiz
+                    </button>
+                </template>
+            </div>
+        </section>
+
+        <section class="app-glass-panel overflow-hidden" aria-label="Class summary">
+            <dl class="grid grid-cols-2 divide-x divide-y divide-white/10 sm:grid-cols-3 sm:divide-y-0">
                 <div class="px-4 py-4 sm:px-5">
                     <dt class="text-xs font-medium text-ink-subtle">Completion</dt>
                     <dd class="mt-1 font-mono text-xl font-semibold tabular-nums text-ink-text"
@@ -367,12 +393,6 @@
                 <p class="text-sm font-medium text-ink-soft" x-text="status === 'waiting' ? 'Ready when your class is set.' : (status === 'in_progress' ? 'Students can join while the session is live.' : 'This session is closed.')"></p>
                 <p class="mt-1 text-xs text-ink-subtle">Students who join after the start remain marked as not started until they open the quiz.</p>
             </div>
-            <template x-if="status === 'waiting'">
-                <button type="button" @click="startQuiz"
-                    class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-emerald-700 px-5 text-sm font-semibold text-white transition-colors duration-base hover:bg-emerald-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200">
-                    Start quiz
-                </button>
-            </template>
             <template x-if="status === 'in_progress'">
                 <button type="button" @click="endQuiz"
                     class="app-secondary-button inline-flex min-h-11 shrink-0 items-center justify-center px-5 text-sm font-semibold">
@@ -415,12 +435,34 @@
             <p x-show="activeDimension === 'students' && pagination.total === 1" x-cloak class="mt-3 text-sm text-ink-muted">
                 One participant so far. Progress is shown for monitoring, not leaderboard ranking.
             </p>
-            <p x-show="activeDimension === 'students' && pagination.total === 0" x-cloak class="mt-4 rounded-[var(--radius-control)] border border-white/10 bg-ink-950/40 px-4 py-6 text-center text-sm text-ink-subtle">
-                No participants match this view yet. Progress will appear here after students join.
-            </p>
-            <p x-show="activeDimension !== 'students' && analytics.summary?.answered_count === 0" x-cloak class="mt-4 rounded-[var(--radius-control)] border border-white/10 bg-ink-950/40 px-4 py-6 text-center text-sm text-ink-subtle">
-                No responses yet. Topic and difficulty breakdowns will appear as students answer.
-            </p>
+            <div x-show="activeDimension === 'students' && rosterLoaded && pagination.total === 0" x-cloak class="mt-4">
+                <template x-if="Number(analytics.summary?.participant_count ?? 0) === 0">
+                    <x-empty-state variant="no-participants" />
+                </template>
+                <template x-if="Number(analytics.summary?.participant_count ?? 0) > 0">
+                    <x-empty-state
+                        variant="no-results"
+                        title="No participants match this view"
+                        message="Change the participant filters to see other students."
+                        action-label="Review participant filters"
+                        action-url="#participant-filters"
+                    />
+                </template>
+            </div>
+            <div x-show="activeDimension !== 'students' && analytics.summary?.answered_count === 0" x-cloak class="mt-4">
+                <template x-if="Number(analytics.summary?.participant_count ?? 0) === 0">
+                    <x-empty-state variant="no-participants" />
+                </template>
+                <template x-if="Number(analytics.summary?.participant_count ?? 0) > 0">
+                    <x-empty-state
+                        variant="no-results"
+                        title="No responses yet"
+                        message="Topic and difficulty breakdowns will appear after students answer."
+                        action-label="Review participants"
+                        action-url="#participant-filters"
+                    />
+                </template>
+            </div>
 
             <div x-show="chartRows().length > 0 && (activeDimension === 'students' || analytics.summary?.answered_count > 0)" x-cloak class="mt-4">
                 <div class="mb-3 flex flex-wrap gap-x-5 gap-y-2" role="group" aria-label="Chart legend">
@@ -462,9 +504,15 @@
                 <h2 id="question-breakdown-heading" class="text-lg font-semibold tracking-tight text-ink-text">Question breakdown</h2>
                 <p class="text-sm text-ink-subtle">Accuracy is correct responses divided by answered responses. Blank answers are shown separately as unanswered.</p>
             </div>
-            <p x-show="analytics.questions?.length === 0" x-cloak class="mt-4 rounded-[var(--radius-control)] border border-white/10 bg-ink-950/40 px-4 py-6 text-center text-sm text-ink-subtle">
-                No questions are available for this session.
-            </p>
+            <div x-show="analytics.questions?.length === 0" x-cloak class="mt-4">
+                <x-empty-state
+                    variant="no-results"
+                    title="No questions are available"
+                    message="Share the join code with participants once questions are added to the quiz."
+                    action-label="Review join code"
+                    action-url="#join-code"
+                />
+            </div>
             <div x-show="analytics.questions?.length > 0" x-cloak class="mt-4 overflow-x-auto rounded-[var(--radius-control)] border border-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-400"
                 role="region" aria-label="Question response breakdown table" tabindex="0">
                 <table class="w-full min-w-[760px] border-collapse text-left text-sm">
@@ -514,7 +562,7 @@
                 </button>
             </header>
 
-            <div class="mt-4 flex flex-col gap-3 sm:flex-row">
+            <div id="participant-filters" class="mt-4 flex flex-col gap-3 sm:flex-row">
                 <div class="min-w-0 flex-1">
                     <label for="participant-search" class="sr-only">Search participants by name or email</label>
                     <input id="participant-search" type="search" autocomplete="off" placeholder="Search name or email"
@@ -616,9 +664,12 @@
                                         x-text="relativeTime(participant.last_activity_at)"></time>
                                 </td>
                                 <td class="whitespace-nowrap px-3 py-3 text-xs text-ink-subtle">
-                                    <span x-show="participant.tab_switch_count > 0" x-cloak
+                                    <span x-show="participant.tab_switch_count > 0" x-cloak class="inline-flex flex-wrap items-baseline gap-x-1">
+                                        <span
                                         :title="'Review signal only, not proof of misconduct. Last recorded: ' + (participant.last_tab_switch_at ? new Date(participant.last_tab_switch_at).toLocaleString() : 'not available')"
                                         x-text="participant.tab_switch_count + ' tab switch' + (participant.tab_switch_count === 1 ? '' : 'es')"></span>
+                                        <span>May signal loss of focus; not proof of misconduct.</span>
+                                    </span>
                                     <span x-show="participant.tab_switch_count === 0">—</span>
                                 </td>
                                 <td class="px-3 py-2 text-right">
@@ -629,9 +680,15 @@
                                 </td>
                             </tr>
                         </template>
-                        <tr x-show="participants.length === 0" x-cloak>
-                            <td colspan="9" class="px-4 py-8 text-center text-sm text-ink-subtle">
-                                No participants match these filters. Try another status or search term.
+                        <tr x-show="participants.length === 0 && rosterLoaded && Number(analytics.summary?.participant_count ?? 0) > 0" x-cloak>
+                            <td colspan="9" class="px-4 py-8">
+                                <x-empty-state
+                                    variant="no-results"
+                                    title="No participants match these filters"
+                                    message="Try another status or search term."
+                                    action-label="Review participant filters"
+                                    action-url="#participant-filters"
+                                />
                             </td>
                         </tr>
                     </tbody>

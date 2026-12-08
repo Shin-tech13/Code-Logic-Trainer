@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\LiveQuizAnalytics;
 use App\Support\LiveSessionRoster;
 use App\Support\QuestionTimer;
+use chillerlan\QRCode\QRCode;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -126,8 +127,10 @@ class ProfessorSessionController extends Controller
 
         $session->load('quiz.questions', 'participants.student', 'classroom');
         $analytics = LiveQuizAnalytics::build($session);
+        $joinUrl = route('student.live.join', ['quiz_code' => $session->quiz_code]);
+        $joinQrCode = (new QRCode)->render($joinUrl);
 
-        return view('professor.lobby', compact('session', 'analytics'));
+        return view('professor.lobby', compact('session', 'analytics', 'joinUrl', 'joinQrCode'));
     }
 
     // Timer changes are locked once the session starts.

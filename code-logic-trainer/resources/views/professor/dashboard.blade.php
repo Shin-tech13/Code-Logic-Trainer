@@ -166,6 +166,20 @@
                         }
                     }
                 }">
+                <ol class="mb-6 grid gap-2 text-xs sm:grid-cols-4" aria-label="Quiz creation steps">
+                    <li aria-current="step" class="rounded-[var(--radius-control)] border border-accent-300/30 bg-accent-400/[0.08] px-3 py-2 font-semibold text-accent-100">
+                        <span class="font-mono">1</span> Upload and set up
+                    </li>
+                    <li class="rounded-[var(--radius-control)] border border-white/10 bg-white/[0.02] px-3 py-2 text-ink-subtle">
+                        <span class="font-mono">2</span> Review questions
+                    </li>
+                    <li class="rounded-[var(--radius-control)] border border-white/10 bg-white/[0.02] px-3 py-2 text-ink-subtle">
+                        <span class="font-mono">3</span> Preview as a student
+                    </li>
+                    <li class="rounded-[var(--radius-control)] border border-white/10 bg-white/[0.02] px-3 py-2 text-ink-subtle">
+                        <span class="font-mono">4</span> Save or launch
+                    </li>
+                </ol>
                 <div class="mb-6 flex items-start gap-4">
                     <span
                         class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-accent-300/20 bg-accent-400/10 text-accent-200"
@@ -232,6 +246,7 @@
                             <input type="checkbox" x-model="timerEnabled" class="rounded border-white/20 bg-ink-950 text-accent-500 focus:ring-accent-400">
                             Enable per-question timer
                         </label>
+                        <label for="quiz-seconds-per-question" class="auth-label mt-2 block">Seconds per question</label>
                         <input id="quiz-seconds-per-question" x-ref="secondsPerQuestion" name="seconds_per_question"
                             type="number" min="1" max="100" step="1" value="30"
                             placeholder="30 seconds" class="auth-input mt-2" :disabled="!timerEnabled"
@@ -382,14 +397,14 @@
                 </header>
 
                 @if ($quizzes->isEmpty())
-                    <div class="px-6 py-10 text-center">
-                        <h3 class="font-semibold text-ink-text">No quizzes yet</h3>
-                        <p class="mt-2 text-sm text-ink-subtle">Start by uploading a PDF in the quiz creation form
-                            above.</p>
-                        <a href="#create-quiz-heading"
-                            class="auth-link mt-4 inline-flex min-h-11 items-center rounded-[var(--radius-field)] text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-400">
-                            Go to PDF upload
-                        </a>
+                    <div class="p-4 sm:p-6">
+                        <x-empty-state
+                            variant="no-results"
+                            title="No quizzes yet"
+                            message="Upload course material to create your first quiz."
+                            action-label="Go to PDF upload"
+                            action-url="#create-quiz-heading"
+                        />
                     </div>
                 @else
                     <ul class="divide-y divide-white/[0.08]">

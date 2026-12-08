@@ -24,9 +24,15 @@
 
             <section class="app-glass-panel overflow-hidden" aria-label="Question reports">
                 @if ($reports->isEmpty())
-                    <p class="px-6 py-12 text-center text-sm text-ink-subtle">
-                        No question reports for your quizzes{{ !empty($filters['quiz_id']) ? ' yet.' : '.' }}
-                    </p>
+                    <div class="p-4 sm:p-6">
+                        <x-empty-state
+                            variant="no-results"
+                            :title="!empty($filters['quiz_id']) ? 'No reports for this quiz yet' : 'No question reports yet'"
+                            message="Student feedback for your quizzes will appear here."
+                            :action-label="!empty($filters['quiz_id']) ? 'Back to quiz' : 'View your quizzes'"
+                            :action-url="!empty($filters['quiz_id']) ? route('professor.quizzes.show', $filters['quiz_id']) : route('professor.dashboard')"
+                        />
+                    </div>
                 @else
                     <div class="divide-y divide-white/[0.08]">
                         @foreach ($reports as $report)

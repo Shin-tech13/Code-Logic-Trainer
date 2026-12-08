@@ -178,10 +178,12 @@ class SuperAdminController extends Controller
         $values = $settings->all();
         $values['student_email_domains'] = implode("\n", $values['student_email_domains']);
         $values['professor_email_domains'] = implode("\n", $values['professor_email_domains']);
+        $healthStatus = $health->inspect();
 
         return view('super-admin.settings', [
             'settings' => $values,
-            'health' => $health->inspect(),
+            'health' => $healthStatus,
+            'healthCheckedAt' => $healthStatus['database']['checked_at'],
         ]);
     }
 

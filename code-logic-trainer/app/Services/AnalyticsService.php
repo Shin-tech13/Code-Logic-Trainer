@@ -204,6 +204,18 @@ class AnalyticsService
                 'suppressed' => $suppressed,
             ];
         });
+        $hardestQuestions = $questionMetrics
+            ->filter(fn (array $question) => ! $question['suppressed'] && $question['accuracy'] !== null)
+            ->sortBy(fn (array $question) => $question['accuracy'])
+            ->take(3)
+            ->values();
+        $followUpSuppressed = $completedStudentCount < self::MIN_COHORT_SIZE;
+        $studentsToFollowUp = $followUpSuppressed
+            ? collect()
+            : $studentBreakdown
+                ->where('knowledge_level_key', 'needs_improvement')
+                ->take(5)
+                ->values();
 
         $topicMastery = $this->topicMastery($managedStudentIds, $filters);
         $tabSwitchCount = $participants->sum('tab_switch_count');
@@ -232,6 +244,12 @@ class AnalyticsService
             'score_distribution_suppressed' => $completedStudentCount < self::MIN_COHORT_SIZE,
             'questions' => $questionMetrics,
             'topic_mastery' => $topicMastery,
+            'attention' => [
+                'unfinished_count' => max(0, $joinedCount - $completedCount),
+                'hardest_questions' => $hardestQuestions,
+                'students_to_follow_up' => $studentsToFollowUp,
+                'follow_up_suppressed' => $followUpSuppressed,
+            ],
             'student_breakdown' => $studentBreakdown,
             'student_level_counts' => [
                 'needs_improvement' => $studentLevelCounts['needs_improvement'] ?? 0,
@@ -242,26 +260,37 @@ class AnalyticsService
         ];
     }
 
-    public function studentProgress(User $student): array
+    public function studentProgress(
+        User $student,
+        bool $includeMissedTopics = false,
+        ?User $professor = null,
+    ): array
     {
-        $selfStudy = QuizSession::query()
+        $selfStudy = collect();
+        $selfStudyStartedCount = 0;
+        if ($professor === null) {
+            $selfStudy = QuizSession::query()
+                ->where('student_id', $student->id)
+                ->where('type', 'self_study')
+                ->where('status', 'completed')
+                ->withCount('questions')
+                ->with('questions')
+                ->orderBy('updated_at')
+                ->get();
+            $selfStudyStartedCount = QuizSession::query()
+                ->where('student_id', $student->id)
+                ->where('type', 'self_study')
+                ->count();
+        }
+
+        $liveParticipantQuery = SessionParticipant::query()
             ->where('student_id', $student->id)
-            ->where('type', 'self_study')
             ->where('status', 'completed')
-            ->withCount('questions')
-            ->with('questions')
-            ->orderBy('updated_at')
-            ->get();
-        $selfStudyStartedCount = QuizSession::query()
-            ->where('student_id', $student->id)
-            ->where('type', 'self_study')
-            ->count();
-        $liveParticipants = SessionParticipant::query()
-            ->where('student_id', $student->id)
-            ->where('status', 'completed')
+            ->whereHas('quizSession', fn ($query) => $query
+                ->when($professor !== null, fn ($query) => $query->where('professor_id', $professor->id)))
             ->with('quizSession.quiz.questions')
-            ->orderBy('updated_at')
-            ->get();
+            ->orderBy('updated_at');
+        $liveParticipants = $liveParticipantQuery->get();
 
         $attempts = $selfStudy->map(fn (QuizSession $session) => [
             'id' => $session->id,
@@ -280,12 +309,21 @@ class AnalyticsService
             'score' => $this->scorePercent($participant, $participant->quizSession?->quiz?->questions->count() ?? 0),
             'taken_at' => $participant->updated_at,
         ]))->sortBy('taken_at')->values();
+        $missedTopics = $includeMissedTopics
+            ? $this->missedTopics($selfStudy, $liveParticipants)
+            : collect();
 
         $studentEvents = AnalyticsEvent::query()
             ->where('user_id', $student->id)
-            ->whereIn('event_type', ['answer_submitted', 'challenge_run'])
+            ->whereIn('event_type', $professor === null
+                ? ['answer_submitted', 'challenge_run']
+                : ['answer_submitted'])
+            ->when($professor !== null, fn ($query) => $query->whereIn(
+                'session_id',
+                $liveParticipants->pluck('quiz_session_id')->unique()->all(),
+            ))
             ->orderBy('occurred_at')
-            ->get(['event_type', 'topic', 'language', 'payload', 'occurred_at']);
+            ->get(['session_id', 'event_type', 'topic', 'language', 'payload', 'occurred_at']);
         $challengeEvents = $studentEvents->where('event_type', 'challenge_run')->values();
         $answerEvents = $studentEvents->where('event_type', 'answer_submitted')->values();
         $masteryRecords = $attempts->concat($challengeEvents->map(fn (AnalyticsEvent $event) => [
@@ -457,6 +495,7 @@ class AnalyticsService
 
         return [
             'mastery' => $mastery,
+            'missed_topics' => $missedTopics,
             'attempts' => $attempts->sortByDesc('taken_at')->take(12)->sortBy('taken_at')->values(),
             'total_attempts' => $attempts->count(),
             'latest_attempt' => $attempts->last(),
@@ -514,6 +553,85 @@ class AnalyticsService
                 : KnowledgeLevel::forAccuracy($overallAccuracy),
             'overall_accuracy' => $overallAccuracy,
         ];
+    }
+
+    private function missedTopics(Collection $selfStudy, Collection $liveParticipants): Collection
+    {
+        $groups = [];
+        $addMissedQuestion = function (
+            $question,
+            string $language,
+            string $fallbackTopic,
+            string $attemptKey,
+        ) use (&$groups): void {
+            $questionTopic = $question->getAttribute('topic');
+            $topic = is_string($questionTopic) && trim($questionTopic) !== ''
+                ? trim($questionTopic)
+                : $fallbackTopic;
+            $key = mb_strtolower($language.'|'.$topic, 'UTF-8');
+
+            if (! isset($groups[$key])) {
+                $groups[$key] = [
+                    'language' => $language,
+                    'topic' => $topic,
+                    'missed_questions' => 0,
+                    'attempts' => [],
+                    'examples' => [],
+                ];
+            }
+
+            $groups[$key]['attempts'][$attemptKey] = true;
+            $groups[$key]['missed_questions']++;
+            $questionId = (string) $question->id;
+            if (! isset($groups[$key]['examples'][$questionId]) && count($groups[$key]['examples']) < 2) {
+                $groups[$key]['examples'][$questionId] = [
+                    'question' => trim(strip_tags((string) $question->question_text)),
+                    'explanation' => trim((string) $question->explanation),
+                ];
+            }
+        };
+
+        foreach ($selfStudy as $session) {
+            $answers = $session->answers ?? [];
+            foreach ($session->questions as $question) {
+                $answer = $answers[(string) $question->id] ?? $answers[$question->id] ?? null;
+                if (! is_string($answer) || ! $question->isCorrectAnswer($answer)) {
+                    $addMissedQuestion(
+                        $question,
+                        $session->language ?? 'Other',
+                        $session->topic ?? 'Other',
+                        'self-study:'.$session->id,
+                    );
+                }
+            }
+        }
+
+        foreach ($liveParticipants as $participant) {
+            $quiz = $participant->quizSession?->quiz;
+            $questions = $quiz?->questions ?? collect();
+            $answers = $participant->answers ?? [];
+            foreach ($questions as $question) {
+                $answer = $answers[(string) $question->id] ?? $answers[$question->id] ?? null;
+                if (! is_string($answer) || ! $question->isCorrectAnswer($answer)) {
+                    $addMissedQuestion(
+                        $question,
+                        $quiz?->language ?? 'General / Multi-Language',
+                        $quiz?->title ?? 'Live assessment',
+                        'live:'.$participant->id,
+                    );
+                }
+            }
+        }
+
+        return collect($groups)
+            ->map(fn (array $group) => [
+                ...$group,
+                'attempts' => count($group['attempts']),
+                'examples' => array_values($group['examples']),
+            ])
+            ->sortByDesc('missed_questions')
+            ->take(5)
+            ->values();
     }
 
     public function studentWidget(User $student): array

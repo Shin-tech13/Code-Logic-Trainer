@@ -83,7 +83,15 @@ student.three@school.edu</code></pre>
                     <h2 class="font-semibold text-ink-text">Whitelisted students <span class="text-sm font-normal text-ink-subtle">({{ $students->count() }})</span></h2>
                 </div>
                 @if ($students->isEmpty())
-                    <p class="px-6 py-10 text-center text-sm text-ink-subtle">No students whitelisted yet.</p>
+                    <div class="p-4 sm:p-6">
+                        <x-empty-state
+                            variant="no-results"
+                            title="No students whitelisted yet"
+                            message="Add a student above to manage access to your activities."
+                            action-label="Add a student"
+                            action-url="#whitelist-name"
+                        />
+                    </div>
                 @else
                     <div class="overflow-x-auto" role="region" aria-label="Whitelisted students table. Scroll horizontally to view all columns." tabindex="0">
                         <table class="min-w-[700px] w-full text-left text-sm">

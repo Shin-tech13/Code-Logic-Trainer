@@ -180,7 +180,7 @@
                 No matching options.
             </p>
 
-            <p class="border-t border-white/[0.08] px-3 py-2 text-xs text-ink-faint">
+            <p class="border-t border-white/[0.08] px-3 py-2 text-xs text-ink-muted">
                 ↑ ↓ move <span aria-hidden="true">·</span> Enter select <span aria-hidden="true">·</span> Esc close
             </p>
         </div>

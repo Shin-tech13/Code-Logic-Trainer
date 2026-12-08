@@ -103,6 +103,7 @@
                                         data-option="{{ $option }}" data-answer-letter="{{ chr(65 + $optionIndex) }}">
                                         <span class="student-answer-letter" aria-hidden="true">{{ chr(65 + $optionIndex) }}</span>
                                         <span>{{ preg_replace('/^[A-D][.)]\s*/i', '', $option) }}</span>
+                                        <span class="student-answer-state-label hidden" aria-hidden="true"></span>
                                         <span class="student-answer-result-icon hidden" aria-hidden="true">
                                             <svg class="student-option-check hidden" viewBox="0 0 24 24" fill="none">
                                                 <path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="2.5"
@@ -462,6 +463,10 @@
                 if (selectedButton.disabled || slide.dataset.locked === 'true') return;
 
                 slide.dataset.pendingAnswer = selectedButton.dataset.option;
+                const lockRow = slide.querySelector('.answer-lock-row');
+                const lockHint = lockRow?.querySelector('.answer-selection-hint');
+                if (lockHint) lockHint.textContent = 'Selected. Click again to lock in.';
+                lockRow?.classList.remove('hidden');
                 slide.querySelectorAll('.option-btn').forEach(optionButton => {
                     const selected = optionButton === selectedButton;
                     optionButton.setAttribute('aria-checked', String(selected));
@@ -469,6 +474,11 @@
                     optionButton.classList.toggle('is-selected', selected);
                     optionButton.classList.remove('is-locked', 'is-dimmed');
                     optionButton.removeAttribute('aria-description');
+                    const stateLabel = optionButton.querySelector('.student-answer-state-label');
+                    if (stateLabel) {
+                        stateLabel.textContent = selected ? 'Selected' : '';
+                        stateLabel.classList.toggle('hidden', !selected);
+                    }
                 });
             }
 
@@ -491,6 +501,8 @@
                 slide.dataset.locked = 'true';
                 const answer = selectedButton.dataset.option;
                 answers[slide.dataset.questionId] = answer;
+                const lockHint = slide.querySelector('.answer-lock-row .answer-selection-hint');
+                if (lockHint) lockHint.textContent = 'Answer locked.';
                 options.forEach(button => {
                     const selected = button === selectedButton;
                     button.disabled = true;
@@ -499,6 +511,8 @@
                     button.classList.toggle('is-dimmed', !selected);
                     if (selected) {
                         button.setAttribute('aria-description', 'Locked in as your final answer');
+                        const stateLabel = button.querySelector('.student-answer-state-label');
+                        if (stateLabel) stateLabel.textContent = 'Answer locked';
                         button.querySelector('.student-answer-lock-icon')?.classList.remove('hidden');
                     }
                 });
@@ -769,7 +783,6 @@
                     slide.removeAttribute('aria-busy');
                     slide.dataset.checking = 'false';
                     slide.dataset.answered = 'true';
-                    lockRow?.classList.add('hidden');
                     feedback.classList.remove('hidden', 'is-open', 'is-correct', 'is-wrong');
                     const feedbackStatus = feedback.querySelector('.feedback-status');
                     const feedbackCorrectAnswer = feedback.querySelector('.feedback-correct-answer');

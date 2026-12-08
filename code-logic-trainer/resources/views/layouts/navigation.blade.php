@@ -1,4 +1,5 @@
-<nav x-data="{ open: false }" aria-label="Main navigation"
+<nav x-data="{ open: false }" @keydown.escape.window="if (open) { open = false; $refs.mobileMenuButton.focus(); }"
+    aria-label="Main navigation"
     class="relative z-20 border-b border-white/10 bg-ink-850 text-ink-text">
     <div class="mx-auto max-w-[88rem] px-4 sm:px-6 lg:px-8">
         <div class="flex h-16 justify-between">
@@ -25,14 +26,14 @@
                             {{ __('Audit logs') }}
                         </x-nav-link>
                     @elseif (Auth::user()->isAdmin())
-                        <x-nav-link :href="route('users.index')" :active="request()->routeIs('users.*') || request()->routeIs('admin.users.*')">
+                        <x-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')">
                             {{ __('Users') }}
                         </x-nav-link>
                         <x-nav-link :href="route('admin.users.create')" :active="request()->routeIs('admin.users.create')">
                             {{ __('Add user') }}
                         </x-nav-link>
                     @elseif (Auth::user()->isProfessor())
-                        <x-nav-link :href="route('professor.dashboard')" :active="request()->routeIs('professor.dashboard')">
+                        <x-nav-link :href="route('professor.dashboard')" :active="request()->routeIs('professor.dashboard', 'professor.quizzes.*', 'professor.analytics.*', 'professor.sessions.*')">
                             {{ __('Dashboard') }}
                         </x-nav-link>
                         <x-nav-link :href="route('professor.students.index')" :active="request()->routeIs('professor.students.*')">
@@ -41,11 +42,14 @@
                         <x-nav-link :href="route('professor.whitelist.index')" :active="request()->routeIs('professor.whitelist.*')">
                             {{ __('Whitelist') }}
                         </x-nav-link>
+                        <x-nav-link :href="route('professor.question-reports.index')" :active="request()->routeIs('professor.question-reports.*')">
+                            {{ __('Question reports') }}
+                        </x-nav-link>
                         <x-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')">
                             {{ __('User directory') }}
                         </x-nav-link>
                     @else
-                        <x-nav-link :href="route('student.dashboard')" :active="request()->routeIs('student.dashboard')">
+                        <x-nav-link :href="route('student.dashboard')" :active="request()->routeIs('student.dashboard', 'student.play', 'student.results')">
                             {{ __('Practice') }}
                         </x-nav-link>
                         <x-nav-link :href="route('student.history')" :active="request()->routeIs('student.history')">
@@ -68,10 +72,14 @@
             </div>
 
             <div class="hidden sm:flex sm:items-center sm:ms-6">
-                <x-dropdown align="right" width="48"
+                <x-dropdown align="right" width="48" content-id="account-menu-content"
                     content-classes="py-1.5 border border-white/10 rounded-[var(--radius-control)] bg-ink-750">
                     <x-slot name="trigger">
                         <button
+                            type="button"
+                            aria-label="{{ __('Account menu for :name', ['name' => Auth::user()->name]) }}"
+                            aria-controls="account-menu-content"
+                            x-ref="trigger"
                             x-bind:aria-expanded="open.toString()"
                             class="inline-flex items-center rounded-[var(--radius-control)] border border-transparent px-3 py-2 text-sm font-medium leading-4 text-ink-muted transition-colors duration-quick hover:border-white/10 hover:bg-white/5 hover:text-ink-text focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
                             <span class="text-start">
@@ -93,7 +101,9 @@
                     </x-slot>
 
                     <x-slot name="content">
-                        <x-dropdown-link :href="route('profile.edit')">
+                        <x-dropdown-link :href="route('profile.edit')"
+                            :aria-current="request()->routeIs('profile.*') ? 'page' : null"
+                            :class="request()->routeIs('profile.*') ? 'bg-white/5 text-ink-text' : ''">
                             {{ __('Profile') }}
                         </x-dropdown-link>
 
@@ -110,7 +120,8 @@
             </div>
 
             <div class="-me-2 flex items-center sm:hidden">
-                <button @click="open = ! open" x-bind:aria-expanded="open.toString()"
+                <button @click="open = ! open" x-ref="mobileMenuButton"
+                    aria-controls="primary-navigation" x-bind:aria-expanded="open.toString()"
                     aria-label="Toggle navigation menu"
                     class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--radius-control)] p-2 text-ink-muted transition-colors duration-quick hover:bg-white/5 hover:text-ink-text focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
                     <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24">
@@ -125,7 +136,7 @@
         </div>
     </div>
 
-    <div :class="{ 'block': open, 'hidden': !open }"
+    <div id="primary-navigation" :class="{ 'block': open, 'hidden': !open }"
         class="hidden border-t border-white/8 bg-ink-850 px-4 pb-3 pt-2 sm:hidden">
         <div class="space-y-1">
             @if (Auth::user()->isSuperAdmin())
@@ -142,14 +153,14 @@
                     {{ __('Audit logs') }}
                 </x-responsive-nav-link>
             @elseif (Auth::user()->isAdmin())
-                <x-responsive-nav-link :href="route('users.index')" :active="request()->routeIs('users.*') || request()->routeIs('admin.users.*')">
+                <x-responsive-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')">
                     {{ __('Users') }}
                 </x-responsive-nav-link>
                 <x-responsive-nav-link :href="route('admin.users.create')" :active="request()->routeIs('admin.users.create')">
                     {{ __('Add user') }}
                 </x-responsive-nav-link>
             @elseif (Auth::user()->isProfessor())
-                <x-responsive-nav-link :href="route('professor.dashboard')" :active="request()->routeIs('professor.dashboard')">
+                <x-responsive-nav-link :href="route('professor.dashboard')" :active="request()->routeIs('professor.dashboard', 'professor.quizzes.*', 'professor.analytics.*', 'professor.sessions.*')">
                     {{ __('Dashboard') }}
                 </x-responsive-nav-link>
                 <x-responsive-nav-link :href="route('professor.students.index')" :active="request()->routeIs('professor.students.*')">
@@ -158,11 +169,14 @@
                 <x-responsive-nav-link :href="route('professor.whitelist.index')" :active="request()->routeIs('professor.whitelist.*')">
                     {{ __('Whitelist') }}
                 </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('professor.question-reports.index')" :active="request()->routeIs('professor.question-reports.*')">
+                    {{ __('Question reports') }}
+                </x-responsive-nav-link>
                 <x-responsive-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')">
                     {{ __('User directory') }}
                 </x-responsive-nav-link>
             @else
-                <x-responsive-nav-link :href="route('student.dashboard')" :active="request()->routeIs('student.dashboard')">
+                <x-responsive-nav-link :href="route('student.dashboard')" :active="request()->routeIs('student.dashboard', 'student.play', 'student.results')">
                     {{ __('Practice') }}
                 </x-responsive-nav-link>
                 <x-responsive-nav-link :href="route('student.history')" :active="request()->routeIs('student.history')">
@@ -193,7 +207,7 @@
             </div>
 
             <div class="mt-3 space-y-1">
-                <x-responsive-nav-link :href="route('profile.edit')">
+                <x-responsive-nav-link :href="route('profile.edit')" :active="request()->routeIs('profile.*')">
                     {{ __('Profile') }}
                 </x-responsive-nav-link>
 

@@ -102,10 +102,20 @@
         if (! in_array($focusLanguage, $languageValues, true)) {
             $focusLanguage = 'PHP';
         }
+        $recommendedTopic = $focusTopic ?? ($latestSelfStudyAttempt['topic'] ?? null);
+        $recommendedLanguage = $focusTopic
+            ? $focusLanguage
+            : ($latestSelfStudyAttempt['language'] ?? $selectedLanguage);
+        if (! in_array($recommendedLanguage, $languageValues, true)) {
+            $recommendedLanguage = 'PHP';
+        }
+        $chooseOwnStartsOpen = request()->filled('practice_topic') || request()->filled('practice_language');
     @endphp
 
     <div class="student-dashboard min-h-[calc(100vh-4rem)] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        <div class="student-dashboard-content mx-auto max-w-7xl">
+        <div class="student-dashboard-content mx-auto max-w-7xl"
+            x-data="{ chooseOwnOpen: @js($chooseOwnStartsOpen) }"
+            @click="if ($event.target.closest('a') && $event.target.closest('a').hash === '#topic') chooseOwnOpen = true">
             <header class="student-dashboard-header">
                 <div>
                     <p class="student-dashboard-kicker">Practice and progress</p>
@@ -120,8 +130,58 @@
                 </a>
             </header>
 
+            <section class="student-dashboard-next-step" aria-labelledby="student-next-step-heading">
+                <div>
+                    <p class="student-dashboard-kicker">Your next step</p>
+                    @if ($activeSession)
+                        <h2 id="student-next-step-heading">Continue learning</h2>
+                        <p>Pick up your active {{ $activeSession->language }} quiz on {{ $activeSession->topic }}.</p>
+                    @elseif ($focusTopic)
+                        <h2 id="student-next-step-heading">Practice {{ $recommendedTopic }}</h2>
+                        <p>Your current mastery is {{ number_format((float) $weakestTopic['accuracy'], 0) }}%. A focused quiz is ready when you are.</p>
+                    @elseif ($latestSelfStudyAttempt)
+                        <h2 id="student-next-step-heading">Continue learning</h2>
+                        <p>Pick up where you left off with {{ $recommendedTopic }}.</p>
+                    @else
+                        <h2 id="student-next-step-heading">Start your first quiz</h2>
+                        <p>Choose a language and topic to build a practice set.</p>
+                    @endif
+                </div>
+                @if ($activeSession)
+                    <a href="{{ route('student.play', $activeSession) }}" class="student-dashboard-next-action min-h-11">
+                        Continue learning
+                        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                            <path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </a>
+                @elseif ($recommendedTopic)
+                    <a href="{{ route('student.dashboard', ['practice_topic' => $recommendedTopic, 'practice_language' => $recommendedLanguage]) }}#topic"
+                        class="student-dashboard-next-action min-h-11">
+                        Practice {{ $recommendedTopic }}
+                        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                            <path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </a>
+                @else
+                    <button type="button" class="student-dashboard-next-action min-h-11"
+                        @click="chooseOwnOpen = true; $nextTick(() => $refs.chooseOwnSummary.focus())">
+                        Choose your own
+                        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                            <path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </button>
+                @endif
+            </section>
+
             <section class="student-dashboard-hero" aria-label="Start a quiz and check your practice progress">
-                @include('student.partials.topic-quiz-starter')
+                <details id="choose-your-own" class="student-dashboard-choose-own"
+                    x-ref="chooseOwn" :open="chooseOwnOpen" @toggle="chooseOwnOpen = $el.open">
+                    <summary x-ref="chooseOwnSummary">
+                        <span>Choose your own</span>
+                        <span>Language, topic, difficulty and format</span>
+                    </summary>
+                    @include('student.partials.topic-quiz-starter')
+                </details>
 
                 <aside class="student-dashboard-rail">
                     <section class="student-dashboard-streak" aria-labelledby="streak-heading">

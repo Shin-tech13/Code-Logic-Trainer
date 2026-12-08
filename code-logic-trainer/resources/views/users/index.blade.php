@@ -84,6 +84,10 @@
 
             @php
                 $hasFilters = request()->filled('role') || request()->filled('status') || request()->filled('created_by');
+                $emptyActionLabel = $hasFilters ? 'Clear filters' : (Auth::user()->isAdmin() ? 'Add a user' : 'Review managed students');
+                $emptyActionUrl = $hasFilters
+                    ? route('users.index')
+                    : (Auth::user()->isAdmin() ? route('admin.users.create') : route('professor.students.index'));
             @endphp
 
             <section class="app-glass-panel p-5 sm:p-6" aria-labelledby="filters-heading">
@@ -181,7 +185,55 @@
                     </p>
                 </div>
 
-                <div class="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-400" role="region" aria-label="User accounts table. Scroll horizontally to view all columns." tabindex="0">
+                <div class="space-y-3 p-4 md:hidden" aria-label="User accounts">
+                    @forelse ($users as $user)
+                        @php
+                            $statusClasses = match ($user->account_status) {
+                                'pending' => 'app-status-warning',
+                                'approved' => 'app-status-success',
+                                'suspended' => 'app-status-danger',
+                                default => 'app-status-neutral',
+                            };
+                        @endphp
+                        <article class="min-w-0 rounded-[var(--radius-control)] border border-white/10 bg-white/[0.025] p-4"
+                            aria-label="Account for {{ $user->name }}">
+                            <div class="flex min-w-0 items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <h3 class="break-words font-semibold text-ink-text">{{ $user->name }}</h3>
+                                    <p class="mt-1 break-all font-mono text-xs text-ink-subtle">{{ $user->email }}</p>
+                                </div>
+                                <span class="shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold text-accent-200">
+                                    {{ ucfirst($user->role) }}
+                                </span>
+                            </div>
+
+                            <div class="mt-3 flex items-center justify-between gap-3 border-t border-white/10 pt-3">
+                                <span class="text-xs font-medium text-ink-subtle">Account status</span>
+                                <span class="{{ $statusClasses }}">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>
+                                    {{ ucfirst($user->account_status) }}
+                                </span>
+                            </div>
+
+                            <div class="mt-3 border-t border-white/10 pt-3">
+                                <p class="mb-3 text-xs font-medium text-ink-subtle">Actions</p>
+                                @include('users.partials.account-actions', ['user' => $user, 'isMobile' => true])
+                            </div>
+                        </article>
+                    @empty
+                        <div class="p-4 sm:p-6">
+                            <x-empty-state
+                                variant="no-results"
+                                title="No matching accounts"
+                                message="Try a different role, status, or account creator."
+                                :action-label="$emptyActionLabel"
+                                :action-url="$emptyActionUrl"
+                            />
+                        </div>
+                    @endforelse
+                </div>
+
+                <div class="hidden overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-400 md:block" role="region" aria-label="User accounts table. Scroll horizontally to view all columns." tabindex="0">
                     <table class="min-w-[1050px] w-full border-collapse text-left">
                         <thead class="bg-white/[0.035]">
                             <tr>
@@ -198,10 +250,10 @@
                             @forelse ($users as $user)
                                 @php
                                     $statusClasses = match ($user->account_status) {
-                                        'pending' => 'border-amber-300/25 bg-amber-300/10 text-amber-100',
-                                        'approved' => 'border-emerald-300/25 bg-emerald-300/10 text-emerald-100',
-                                        'suspended' => 'border-rose-300/25 bg-rose-300/10 text-rose-100',
-                                        default => 'border-white/15 bg-white/5 text-ink-soft',
+                                        'pending' => 'app-status-warning',
+                                        'approved' => 'app-status-success',
+                                        'suspended' => 'app-status-danger',
+                                        default => 'app-status-neutral',
                                     };
                                 @endphp
                                 <tr class="transition-colors duration-quick hover:bg-white/[0.035]">
@@ -211,7 +263,7 @@
                                     <td class="whitespace-nowrap px-5 py-4 font-mono text-sm text-ink-soft">{{ $user->email }}</td>
                                     <td class="whitespace-nowrap px-5 py-4 text-sm text-accent-200">{{ ucfirst($user->role) }}</td>
                                     <td class="whitespace-nowrap px-5 py-4">
-                                        <span class="inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-semibold {{ $statusClasses }}">
+                                        <span class="{{ $statusClasses }}">
                                             <span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>
                                             {{ ucfirst($user->account_status) }}
                                         </span>
@@ -226,61 +278,19 @@
                                     </td>
                                     <td class="whitespace-nowrap px-5 py-4 text-sm tabular-nums text-ink-subtle">{{ $user->created_at->format('M j, Y') }}</td>
                                     <td class="px-5 py-4">
-                                        <div class="flex min-w-64 flex-col items-start gap-3">
-                                            @if ($user->account_status === 'pending' && ($user->isStudent() || Auth::user()->isAdmin()))
-                                                <form method="POST" action="{{ route('users.approve', $user) }}">
-                                                    @csrf
-                                                    <button type="submit" class="auth-primary-button inline-flex min-h-10 items-center justify-center px-4 py-2 text-sm font-semibold">
-                                                        Approve account
-                                                    </button>
-                                                </form>
-                                            @endif
-
-                                            @if (Auth::user()->isAdmin() && Auth::id() !== $user->id)
-                                                <div class="w-full space-y-2 border-t border-white/10 pt-3">
-                                                    <form method="POST" action="{{ route('admin.users.role.update', $user) }}" class="flex items-center gap-2">
-                                                        @csrf
-                                                        @method('PATCH')
-                                                        <label class="sr-only" for="role-{{ $user->id }}">Role for {{ $user->name }}</label>
-                                                        <x-searchable-select
-                                                            id="role-{{ $user->id }}"
-                                                            name="role"
-                                                            :options="$adminRoleOptions"
-                                                            :value="$user->role"
-                                                            placeholder="Choose a role"
-                                                            search-placeholder="Search roles"
-                                                            :required="true"
-                                                            class="min-w-0 flex-1"
-                                                        />
-                                                        <button type="submit" class="app-action-button">Save role</button>
-                                                    </form>
-
-                                                    <form method="POST" action="{{ route('admin.users.status.update', $user) }}" class="flex items-center gap-2">
-                                                        @csrf
-                                                        @method('PATCH')
-                                                        <label class="sr-only" for="status-{{ $user->id }}">Status for {{ $user->name }}</label>
-                                                        <x-searchable-select
-                                                            id="status-{{ $user->id }}"
-                                                            name="status"
-                                                            :options="$adminStatusOptions"
-                                                            :value="$user->account_status"
-                                                            placeholder="Choose a status"
-                                                            search-placeholder="Search statuses"
-                                                            :required="true"
-                                                            class="min-w-0 flex-1"
-                                                        />
-                                                        <button type="submit" class="app-action-button">Save status</button>
-                                                    </form>
-                                                </div>
-                                            @endif
-                                        </div>
+                                        @include('users.partials.account-actions', ['user' => $user, 'isMobile' => false])
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
                                     <td colspan="7" class="px-6 py-14 text-center">
-                                        <p class="font-semibold text-ink-text">No accounts match these filters.</p>
-                                        <p class="mt-1 text-sm text-ink-subtle">Try changing or resetting your filters.</p>
+                                        <x-empty-state
+                                            variant="no-results"
+                                            title="No matching accounts"
+                                            message="Try a different role, status, or account creator."
+                                            :action-label="$emptyActionLabel"
+                                            :action-url="$emptyActionUrl"
+                                        />
                                     </td>
                                 </tr>
                             @endforelse

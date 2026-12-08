@@ -21,7 +21,7 @@ class PlatformOverviewService
     {
         $health = $this->healthCheck->inspect();
         $databaseAvailable = $health['database']['status'] === 'ready';
-        $checkedAt = now();
+        $checkedAt = $health['database']['checked_at'];
 
         $counts = [
             'active_accounts' => null,

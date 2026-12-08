@@ -82,7 +82,9 @@ it('masks question breakdowns below five and reveals them at the cohort threshol
         ->and($report['questions'][0]['accuracy'])->toBeNull()
         ->and($report['score_distribution_suppressed'])->toBeTrue()
         ->and($report['topic_mastery'][0]['suppressed'])->toBeTrue()
-        ->and($report['topic_mastery'][0]['accuracy'])->toBeNull();
+        ->and($report['topic_mastery'][0]['accuracy'])->toBeNull()
+        ->and($report['attention']['follow_up_suppressed'])->toBeTrue()
+        ->and($report['attention']['students_to_follow_up'])->toBeEmpty();
 
     [$thresholdQuiz, , , $thresholdClass] = makeAnalyticsLayerReport($professor, 5);
     $thresholdReport = app(AnalyticsService::class)->professorReport($professor, $thresholdQuiz, ['class_id' => $thresholdClass->id]);
@@ -91,6 +93,7 @@ it('masks question breakdowns below five and reveals them at the cohort threshol
         ->and($thresholdReport['score_distribution_suppressed'])->toBeFalse()
         ->and($thresholdReport['topic_mastery'][0]['suppressed'])->toBeFalse()
         ->and($thresholdReport['topic_mastery'][0]['accuracy'])->toBe(60.0)
+        ->and($thresholdReport['attention']['follow_up_suppressed'])->toBeFalse()
         ->and($thresholdReport['participation']['completed'])->toBe(5);
 });
 
@@ -232,6 +235,61 @@ it('shows only the signed-in student progress data and handles the empty state',
         ->assertSee('open', false);
 
     expect(AnalyticsEvent::query()->where('user_id', $otherStudent->id)->count())->toBe(0);
+});
+
+it('scopes professor student summaries to live quizzes they own and students they manage', function () {
+    $professor = User::factory()->create(['role' => 'professor']);
+    $otherProfessor = User::factory()->create(['role' => 'professor']);
+    [$ownedQuiz, , $students] = makeAnalyticsLayerReport($professor, 1);
+    $student = $students->first();
+
+    $foreignQuiz = Quiz::create([
+        'professor_id' => $otherProfessor->id,
+        'title' => 'Foreign assessment',
+        'question_count' => 1,
+        'status' => 'ready',
+    ]);
+    $foreignQuestion = $foreignQuiz->questions()->create([
+        'question_text' => 'Foreign quiz question',
+        'options' => ['A', 'B'],
+        'correct_answer' => 'A',
+        'explanation' => 'Foreign explanation.',
+    ]);
+    $foreignSession = QuizSession::create([
+        'quiz_id' => $foreignQuiz->id,
+        'professor_id' => $otherProfessor->id,
+        'status' => 'completed',
+        'type' => 'live',
+        'quiz_code' => 'FOREIGN-1',
+    ]);
+    SessionParticipant::create([
+        'quiz_session_id' => $foreignSession->id,
+        'student_id' => $student->id,
+        'status' => 'completed',
+        'score' => 0,
+        'joined_at' => now(),
+        'answers' => [(string) $foreignQuestion->id => 'B'],
+    ]);
+
+    $this->actingAs($otherProfessor)
+        ->get(route('professor.students.summary', $student))
+        ->assertForbidden();
+
+    $this->actingAs($professor)
+        ->get(route('professor.students.summary', $student))
+        ->assertOk()
+        ->assertSee($ownedQuiz->title)
+        ->assertDontSee($foreignQuiz->title)
+        ->assertDontSee('Foreign explanation.');
+
+    $progress = app(AnalyticsService::class)->studentProgress(
+        $student,
+        includeMissedTopics: true,
+        professor: $professor,
+    );
+    expect($progress['total_attempts'])->toBe(1)
+        ->and($progress['attempts']->pluck('label')->all())->toBe([$ownedQuiz->title])
+        ->and($progress['mastery']->pluck('topic')->all())->toBe([$ownedQuiz->title]);
 });
 
 it('builds student milestones, weekly comparison, and activity from completed attempts', function () {

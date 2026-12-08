@@ -77,13 +77,13 @@
 @empty
     <tr>
         <td colspan="5" class="px-5 py-14 text-center">
-            @if ($hasActiveFilters)
-                <p class="font-medium text-ink-text">No audit events match these filters.</p>
-                <p class="mt-1 text-sm text-ink-subtle">Adjust a filter or clear all filters to review every event.</p>
-            @else
-                <p class="font-medium text-ink-text">No audit events have been recorded yet.</p>
-                <p class="mt-1 text-sm text-ink-subtle">Recorded account, access, and settings changes will appear here.</p>
-            @endif
+            <x-empty-state
+                variant="no-results"
+                :title="$hasActiveFilters ? 'No audit events match these filters.' : 'No audit events have been recorded yet.'"
+                :message="$hasActiveFilters ? 'Adjust a filter or clear all filters to review every event.' : 'Recorded account, access, and settings changes will appear here.'"
+                :action-label="$hasActiveFilters ? 'Clear filters' : 'Open system overview'"
+                :action-url="$hasActiveFilters ? route('super-admin.audit-logs') : route('super-admin.dashboard')"
+            />
         </td>
     </tr>
 @endforelse

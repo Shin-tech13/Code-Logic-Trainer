@@ -3,6 +3,10 @@
         $questionCount = $session->questions->count();
         $score = (int) $session->score;
         $scorePercent = $questionCount > 0 ? (int) round(($score / $questionCount) * 100) : 0;
+        $answers = $session->answers ?? [];
+        $missedQuestions = $session->questions
+            ->filter(fn ($question) => ! $question->isCorrectAnswer($answers[$question->id] ?? null))
+            ->values();
         $nodeAwarded = max(0, (int) ($rewards['node_awarded'] ?? 0));
         $nodeBonus = max(0, (int) ($rewards['node_bonus'] ?? 0));
         $streak = max(0, (int) ($rewards['streak'] ?? 0));
@@ -111,12 +115,43 @@
                             @endif
 
                             <a href="{{ route('student.dashboard', ['practice_topic' => $session->topic, 'practice_language' => $session->language]) }}#topic" class="student-primary-button mt-5 min-h-12 px-6">
-                                Practice {{ $session->topic }} again
+                                {{ $missedQuestions->isNotEmpty() ? 'Practice these topics' : 'Practice '.$session->topic.' again' }}
                             </a>
                         </div>
                     </div>
                 </div>
             </section>
+
+            @if ($missedQuestions->isNotEmpty())
+                <section class="student-results-missed" aria-labelledby="missed-concepts-heading">
+                    <header>
+                        <div>
+                            <p class="student-results-kicker">Use the hint, then try again</p>
+                            <h2 id="missed-concepts-heading">Concepts to revisit</h2>
+                            <p>{{ $missedQuestions->count() }} {{ \Illuminate\Support\Str::plural('question', $missedQuestions->count()) }} to review in {{ $session->topic }}.</p>
+                        </div>
+                    </header>
+
+                    <ul>
+                        @foreach ($missedQuestions as $question)
+                            <li>
+                                <div>
+                                    <p class="student-results-missed-label">Question {{ $session->questions->search($question) + 1 }}</p>
+                                    <x-quiz-content :content="$question->question_text" class="student-results-missed-prompt" />
+                                </div>
+                                <div class="student-results-missed-hint">
+                                    <span>Hint</span>
+                                    @if (filled($question->explanation))
+                                        <x-quiz-content :content="$question->explanation" />
+                                    @else
+                                        <p>Open the answer review below to see the correct answer.</p>
+                                    @endif
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
 
             @include('student.answer-review', [
                 'questions' => $session->questions,

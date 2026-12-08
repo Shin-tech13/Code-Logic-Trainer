@@ -9,12 +9,12 @@
             'disabled' => 'Disabled',
         ];
         $statusClasses = [
-            'ready' => 'border-emerald-300/20 bg-emerald-300/10 text-emerald-100',
-            'configured' => 'border-emerald-300/20 bg-emerald-300/10 text-emerald-100',
-            'missing' => 'border-amber-300/25 bg-amber-300/10 text-amber-100',
-            'recent_failure' => 'border-rose-300/25 bg-rose-300/10 text-rose-100',
-            'unavailable' => 'border-rose-300/25 bg-rose-300/10 text-rose-100',
-            'disabled' => 'border-white/10 bg-white/5 text-ink-muted',
+            'ready' => 'app-status-success',
+            'configured' => 'app-status-success',
+            'missing' => 'app-status-warning',
+            'recent_failure' => 'app-status-danger',
+            'unavailable' => 'app-status-danger',
+            'disabled' => 'app-status-neutral',
         ];
         $serviceLabels = [
             'database' => 'Database',
@@ -144,7 +144,7 @@
         </section>
 
         <section class="grid gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(17rem,0.9fr)]" aria-label="Platform analytics">
-            <article class="rounded-[var(--radius-panel)] border border-white/10 bg-ink-850/75 p-4 sm:p-5">
+            <article class="min-w-0 rounded-[var(--radius-panel)] border border-white/10 bg-ink-850/75 p-4 sm:p-5">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div>
                         <h2 class="text-lg font-semibold text-ink-text">Sign-in activity</h2>
@@ -169,8 +169,14 @@
                         Sign-in activity is unavailable while the database check is failing.
                     </div>
                 @elseif (! $signInChart['has_data'])
-                    <div class="mt-5 grid min-h-44 place-items-center rounded-lg border border-white/8 bg-ink-900/40 px-4 text-center text-sm text-ink-subtle">
-                        No sign-ins have been recorded in the past 14 days.
+                    <div class="mt-5">
+                        <x-empty-state
+                            variant="no-results"
+                            title="No sign-ins have been recorded in the past 14 days."
+                            message="Recorded sign-in activity will appear here."
+                            action-label="Open audit logs"
+                            :action-url="route('super-admin.audit-logs')"
+                        />
                     </div>
                 @else
                     <div class="mt-4 overflow-x-auto rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300"
@@ -205,7 +211,7 @@
                 @endif
             </article>
 
-            <article class="rounded-[var(--radius-panel)] border border-white/10 bg-ink-850/75 p-4 sm:p-5">
+            <article class="min-w-0 rounded-[var(--radius-panel)] border border-white/10 bg-ink-850/75 p-4 sm:p-5">
                 <div>
                     <h2 class="text-lg font-semibold text-ink-text">Accounts by role</h2>
                     <p class="mt-1 text-sm text-ink-subtle">Approved accounts only.</p>
@@ -216,9 +222,15 @@
                         Role counts are unavailable while the database check is failing.
                     </p>
                 @elseif ($roleBreakdown->sum('count') === 0)
-                    <p class="mt-5 rounded-lg border border-white/8 bg-ink-900/40 p-4 text-sm text-ink-subtle">
-                        No approved accounts are available to break down yet.
-                    </p>
+                    <div class="mt-5">
+                        <x-empty-state
+                            variant="no-results"
+                            title="No approved accounts yet"
+                            message="Approved accounts will appear in this breakdown."
+                            action-label="Manage accounts"
+                            :action-url="route('super-admin.accounts.index')"
+                        />
+                    </div>
                 @else
                     @php $activeRoleTotal = $roleBreakdown->sum('count'); @endphp
                     <ol class="mt-5 space-y-4">
@@ -244,7 +256,7 @@
             </article>
         </section>
 
-        <section aria-labelledby="health-heading">
+        <section id="system-health" aria-labelledby="health-heading">
             <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
                 <div>
                     <h2 id="health-heading" class="text-xl font-semibold tracking-tight text-ink-text">System health</h2>
@@ -267,15 +279,23 @@
                     <article class="rounded-[var(--radius-control)] border border-white/10 bg-ink-850/75 p-4">
                         <div class="flex items-center justify-between gap-3">
                             <h3 class="font-medium text-ink-text">{{ $serviceLabels[$service] ?? ucfirst($service) }}</h3>
-                            <span class="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium {{ $statusClass }}">
+                            <span class="shrink-0 {{ $statusClass }}">
                                 <span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>
                                 {{ $statusLabel }}
                             </span>
                         </div>
                         <p class="mt-3 text-sm leading-5 text-ink-subtle">{{ $item['detail'] }}</p>
+                        <p class="mt-3 text-xs text-ink-subtle">
+                            Last checked
+                            <time datetime="{{ $item['checked_at']->toIso8601String() }}" title="{{ $item['checked_at']->format('M j, Y g:i:s A T') }}">
+                                {{ $item['checked_at']->diffForHumans() }}
+                            </time>
+                        </p>
+                        <p class="mt-2 text-xs leading-5 text-ink-muted"><span class="font-medium text-ink-soft">Affects:</span> {{ $item['affects'] }}</p>
+                        <p class="mt-1 text-xs leading-5 text-ink-muted"><span class="font-medium text-ink-soft">Next action:</span> {{ $item['next_action'] }}</p>
                         @if ($needsReview && $hasSettingsRoute)
                             <a href="{{ route('super-admin.settings') }}" class="mt-2 inline-flex min-h-11 items-center text-xs font-medium text-accent-200 underline decoration-accent-300/30 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300">
-                                Review settings
+                                Review settings and rerun checks
                             </a>
                         @endif
                     </article>
@@ -283,7 +303,7 @@
             </div>
         </section>
 
-        <section class="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(16rem,0.85fr)]" aria-label="Audit activity and actions">
+        <section id="audit-activity" class="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(16rem,0.85fr)]" aria-label="Audit activity and actions">
             <article class="overflow-hidden rounded-[var(--radius-panel)] border border-white/10 bg-ink-850/75">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-4 sm:px-5">
                     <div>
@@ -298,7 +318,15 @@
                 @if (! $databaseAvailable)
                     <p class="px-4 py-8 text-sm text-ink-subtle sm:px-5" role="status">Audit activity is unavailable while the database check is failing.</p>
                 @elseif ($recentAuditActivity->isEmpty())
-                    <p class="px-4 py-8 text-sm text-ink-subtle sm:px-5">No audit activity has been recorded yet.</p>
+                    <div class="p-4 sm:p-5">
+                        <x-empty-state
+                            variant="no-results"
+                            title="No audit activity has been recorded yet."
+                            message="Recorded account, access, and settings changes will appear here."
+                            action-label="Open audit logs"
+                            :action-url="route('super-admin.audit-logs')"
+                        />
+                    </div>
                 @else
                     <ul class="divide-y divide-white/[0.07]" aria-label="Latest audit events">
                         @foreach ($recentAuditActivity as $activity)

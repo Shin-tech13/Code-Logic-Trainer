@@ -21,7 +21,51 @@
                 <a href="{{ route('professor.quizzes.show', $quiz) }}" class="app-secondary-button inline-flex min-h-11 items-center justify-center px-4 text-sm font-semibold">Back to quiz</a>
             </header>
 
-            <form method="GET" action="{{ route('professor.analytics.show', $quiz) }}" class="app-glass-panel grid gap-4 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4 lg:items-end">
+            <section class="app-glass-panel p-5 sm:p-6" aria-labelledby="attention-heading">
+                <div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <h2 id="attention-heading" class="text-lg font-semibold tracking-tight text-ink-text">What needs attention?</h2>
+                        <p class="mt-1 text-sm text-ink-subtle">Use these signals to plan a review or check-in.</p>
+                    </div>
+                    <p class="text-sm text-ink-muted">{{ $attention['unfinished_count'] }} joined, not submitted</p>
+                </div>
+                <div class="mt-4 grid gap-5 lg:grid-cols-2">
+                    <div>
+                        <h3 class="text-sm font-semibold text-ink-soft">Hardest questions</h3>
+                        @if ($attention['hardest_questions']->isNotEmpty())
+                            <ul class="mt-2 space-y-2">
+                                @foreach ($attention['hardest_questions'] as $question)
+                                    <li class="rounded-[var(--radius-control)] border border-white/10 bg-white/[0.02] p-3">
+                                        <p class="font-mono text-xs leading-5 text-ink-soft">{{ $question['snippet'] }}</p>
+                                        <p class="mt-1 text-xs tabular-nums text-amber-200">{{ number_format($question['accuracy'], 1) }}% accuracy</p>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @else
+                            <p class="mt-2 text-sm leading-5 text-ink-subtle">Question details appear after at least five distinct students respond.</p>
+                        @endif
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-semibold text-ink-soft">Students who may benefit from follow-up</h3>
+                        @if ($attention['follow_up_suppressed'])
+                            <p class="mt-2 text-sm leading-5 text-ink-subtle">Student follow-up details are hidden until five distinct students complete this quiz.</p>
+                        @elseif ($attention['students_to_follow_up']->isNotEmpty())
+                            <ul class="mt-2 space-y-2">
+                                @foreach ($attention['students_to_follow_up'] as $student)
+                                    <li class="flex flex-wrap items-baseline justify-between gap-2 rounded-[var(--radius-control)] border border-white/10 bg-white/[0.02] px-3 py-2">
+                                        <span class="text-sm text-ink-soft">{{ $student['name'] }}</span>
+                                        <span class="text-xs tabular-nums text-ink-subtle">{{ number_format($student['accuracy'], 1) }}% latest accuracy</span>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @else
+                            <p class="mt-2 text-sm leading-5 text-ink-subtle">No completed attempt currently suggests a follow-up.</p>
+                        @endif
+                    </div>
+                </div>
+            </section>
+
+            <form id="analytics-filters" method="GET" action="{{ route('professor.analytics.show', $quiz) }}" class="app-glass-panel grid gap-4 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4 lg:items-end">
                 <div>
                     <label for="analytics-date-from" class="auth-label">From date</label>
                     <input id="analytics-date-from" name="date_from" type="date" value="{{ $filters['date_from'] ?? '' }}" class="auth-input mt-2">
@@ -84,7 +128,15 @@
                     @if ($score_distribution_suppressed)
                         <p class="mt-5 rounded-[var(--radius-control)] border border-amber-300/15 bg-amber-300/[0.04] p-4 text-sm text-amber-100">Score distribution is hidden until at least five distinct students have completed this quiz.</p>
                     @elseif ($participation['completed'] === 0)
-                        <p class="mt-5 rounded-[var(--radius-control)] border border-white/10 bg-white/[0.025] p-4 text-sm text-ink-subtle">No completed live attempts match these filters yet.</p>
+                        <div class="mt-5">
+                            <x-empty-state
+                                variant="no-results"
+                                title="No completed live attempts"
+                                message="Completed scores will appear after students submit this quiz."
+                                action-label="Review filters"
+                                action-url="#analytics-filters"
+                            />
+                        </div>
                     @else
                         <div class="mt-6 space-y-4">
                             @foreach ($score_distribution as $bucket => $count)
@@ -109,7 +161,15 @@
                         <p class="mt-1 text-sm text-ink-subtle">Self-study results from managed students; small cohorts are masked.</p>
                     </div>
                     @if ($topic_mastery->isEmpty())
-                        <p class="mt-5 rounded-[var(--radius-control)] border border-white/10 bg-white/[0.025] p-4 text-sm text-ink-subtle">No completed self-study topic quizzes match this cohort and date range.</p>
+                        <div class="mt-5">
+                            <x-empty-state
+                                variant="no-results"
+                                title="No topic results match these filters"
+                                message="Try a different class or date range to review available topic results."
+                                action-label="Review filters"
+                                action-url="#analytics-filters"
+                            />
+                        </div>
                     @else
                         <div class="mt-5 max-h-72 space-y-4 overflow-y-auto pr-1">
                             @foreach ($topic_mastery as $topic)
@@ -171,7 +231,17 @@
                                     <td class="max-w-lg px-5 py-3 text-ink-subtle">{{ $student['what_to_improve'] }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="4" class="px-5 py-8 text-center text-sm text-ink-subtle">No completed student attempts match these filters.</td></tr>
+                                <tr>
+                                    <td colspan="4" class="px-5 py-5">
+                                        <x-empty-state
+                                            variant="no-results"
+                                            title="No student attempts match these filters"
+                                            message="Change the date or classroom filters to see available attempts."
+                                            action-label="Review filters"
+                                            action-url="#analytics-filters"
+                                        />
+                                    </td>
+                                </tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -217,7 +287,17 @@
                                     @endif
                                 </tr>
                             @empty
-                                <tr><td colspan="6" class="px-5 py-8 text-center text-sm text-ink-subtle">No questions are available for this quiz.</td></tr>
+                                <tr>
+                                    <td colspan="6" class="px-5 py-5">
+                                        <x-empty-state
+                                            variant="no-results"
+                                            title="This quiz has no questions"
+                                            message="Add questions before reviewing question-level diagnostics."
+                                            action-label="Review quiz"
+                                            :action-url="route('professor.quizzes.show', $quiz)"
+                                        />
+                                    </td>
+                                </tr>
                             @endforelse
                         </tbody>
                     </table>

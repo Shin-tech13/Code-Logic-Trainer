@@ -47,7 +47,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'php artisan migrate --force && php artisan db:seed --class=E2EStudentSeeder --force && php artisan serve --host=127.0.0.1 --port=8000',
+    command: 'php artisan migrate --force && php artisan db:seed --class=E2EStudentSeeder --force && php artisan db:seed --class=E2EInstructorSeeder --force && php artisan db:seed --class=E2EGovernanceSeeder --force && php artisan serve --host=127.0.0.1 --port=8000',
     url: 'http://127.0.0.1:8000',
     reuseExistingServer: false,
     timeout: 120_000,
@@ -55,7 +55,7 @@ export default defineConfig({
       ...process.env,
       APP_ENV: 'local',
       DB_CONNECTION: 'sqlite',
-      DB_DATABASE: process.env.DB_DATABASE,
+      DB_DATABASE: databasePath,
       APP_CONFIG_CACHE: path.join(projectRoot, 'database', 'e2e-config.php'),
       CACHE_STORE: 'array',
       SESSION_DRIVER: 'file',

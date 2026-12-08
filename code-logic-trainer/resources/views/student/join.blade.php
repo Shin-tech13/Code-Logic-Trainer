@@ -18,7 +18,7 @@
 
                     <div>
                         <label for="quiz_code" class="auth-label">Quiz code</label>
-                        <input type="text" id="quiz_code" name="quiz_code" required maxlength="20" autocomplete="off"
+                        <input type="text" id="quiz_code" name="quiz_code" value="{{ old('quiz_code', request()->query('quiz_code')) }}" required maxlength="20" autocomplete="off"
                             class="student-live-code-input auth-input mt-2 text-center font-mono text-2xl tracking-widest uppercase"
                             placeholder="QZ-1234" aria-describedby="quiz-code-help">
                         <p id="quiz-code-help" class="mt-2 text-xs leading-5 text-ink-subtle">Enter the code exactly as shown by your professor.</p>
