@@ -1,113 +1,411 @@
-<x-guest-layout>
-    <header class="mb-6 text-center">
-        <h1 class="text-[1.625rem] font-bold leading-tight tracking-tight text-ink-text">Create your account</h1>
-        <p class="mt-2 text-sm leading-6 text-ink-subtle">Build your coding skills, one challenge at a time.</p>
+@php
+    $firstErrorKey = $errors->getBag('default')->keys()[0] ?? null;
+    $initialStep = $firstErrorKey === null || in_array($firstErrorKey, ['personal_email', 'password', 'password_confirmation'], true)
+        ? 1
+        : 2;
+@endphp
+
+<x-guest-layout login>
+    <header class="auth-login-brand">
+        <a href="/" class="auth-login-brand-link" aria-label="Code Logic Trainer home">
+            <svg class="auth-login-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+                <path d="M28.7 4.5 10 15.1v14.2l12.1 6.2 10.5-6v-8.1L22.1 28l-5.3-2.8v-7.4l11.9-6.7V4.5Z" fill="currentColor" />
+            </svg>
+            <span>Code Logic Trainer</span>
+        </a>
     </header>
 
-    <form method="POST" action="{{ route('register') }}" class="space-y-4" x-data="{ loading: false }" x-on:submit="loading = true">
-        @csrf
+    <h1 class="auth-login-heading">
+        <span>Practice logic,</span>
+        <span>one line at a time.</span>
+    </h1>
 
-        <div>
-            <x-input-label for="name" class="auth-label" :value="__('Name')" />
-            <x-text-input id="name" class="auth-input mt-2 block w-full" type="text" name="name" :value="old('name')" required autofocus autocomplete="name" placeholder="Your name" />
-            <x-input-error :messages="$errors->get('name')" class="auth-input-error mt-2" />
-        </div>
+    <section class="auth-login-form-card auth-register-form-card" aria-label="Create account">
+        <form
+            method="POST"
+            action="{{ route('register') }}"
+            class="auth-register-form"
+            novalidate
+            x-data="{
+                step: @js($initialStep),
+                direction: 'forward',
+                animating: false,
+                loading: false,
+                passwordVisible: false,
+                confirmationVisible: false,
+                serverErrors: {
+                    personal_email: @js($errors->has('personal_email')),
+                    password: @js($errors->has('password')),
+                    password_confirmation: @js($errors->has('password_confirmation')),
+                },
+                clientErrors: {
+                    personal_email: '',
+                    password: '',
+                    password_confirmation: '',
+                },
+                validateFirstStep() {
+                    const emailInput = this.$refs.personalEmail;
+                    const email = emailInput.value.trim();
+                    const password = this.$refs.password.value;
+                    const confirmation = this.$refs.passwordConfirmation.value;
+                    emailInput.value = email;
 
-        <div>
-            <x-input-label for="personal_email" class="auth-label" :value="__('Personal email address')" />
-            <x-text-input id="personal_email" class="auth-input mt-2 block w-full" type="email" name="personal_email" :value="old('personal_email')" required autocomplete="email" placeholder="example@codelogic.com" />
-            <x-input-error :messages="$errors->get('personal_email')" class="auth-input-error mt-2" />
-        </div>
+                    this.clientErrors.personal_email = !email
+                        ? 'The personal email address field is required.'
+                        : Array.from(email).length > 255
+                            ? 'The personal email address may not be greater than 255 characters.'
+                            : emailInput.validity.typeMismatch
+                                ? 'Enter a valid email address.'
+                                : '';
+                    this.clientErrors.password = !password
+                        ? 'The password field is required.'
+                        : Array.from(password).length < 8
+                            ? 'The password field must be at least 8 characters.'
+                            : '';
+                    this.clientErrors.password_confirmation = !confirmation
+                        ? 'Please confirm your password.'
+                        : password !== confirmation
+                            ? 'The password confirmation does not match.'
+                            : '';
 
-        <div>
-            <x-input-label for="year_level" class="auth-label" :value="__('Year level')" />
-            <x-searchable-select
-                id="year_level"
-                name="year_level"
-                :options="['1st Year', '2nd Year', '3rd Year', '4th Year', '5th Year']"
-                :value="old('year_level')"
-                placeholder="Select your year level"
-                search-placeholder="Search year levels"
-                :required="true"
-                :invalid="$errors->has('year_level')"
-                class="mt-2"
-            />
-            <x-input-error :messages="$errors->get('year_level')" class="auth-input-error mt-2" />
-        </div>
+                    this.serverErrors.personal_email = false;
+                    this.serverErrors.password = false;
+                    this.serverErrors.password_confirmation = false;
 
-        <div>
-            <x-input-label for="student_id" class="auth-label" :value="__('Student ID')" />
-            <x-text-input id="student_id" class="auth-input mt-2 block w-full" type="text" name="student_id" :value="old('student_id')" required autocomplete="off" placeholder="Enter your student ID" />
-            <x-input-error :messages="$errors->get('student_id')" class="auth-input-error mt-2" />
-        </div>
+                    const firstInvalid = ['personal_email', 'password', 'password_confirmation']
+                        .find(field => this.clientErrors[field]);
 
-        <div x-data="{ visible: false }">
-            <x-input-label for="password" class="auth-label" :value="__('Password')" />
-            <div class="relative mt-2">
-                <x-text-input id="password" class="auth-input auth-input--with-toggle block w-full" x-bind:type="visible ? 'text' : 'password'"
-                    name="password" required autocomplete="new-password" placeholder="Create a password" />
-                <button type="button" class="auth-password-toggle absolute inset-y-0 right-0 inline-flex min-w-11 items-center justify-center rounded-r-[var(--radius-field)] px-3 text-ink-subtle transition-colors duration-quick hover:text-ink-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-400" x-on:click="visible = !visible" x-bind:aria-label="visible ? 'Hide password' : 'Show password'" aria-controls="password">
-                    <svg x-show="!visible" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12s3.5-6 9.75-6 9.75 6 9.75 6-3.5 6-9.75 6-9.75-6-9.75-6Z" />
-                        <circle cx="12" cy="12" r="2.75" />
-                    </svg>
-                    <svg x-show="visible" x-cloak xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.6 6.2A10.7 10.7 0 0 1 12 6c6.25 0 9.75 6 9.75 6a17.2 17.2 0 0 1-3.1 3.75M6.2 6.2C3.65 7.85 2.25 12 2.25 12s3.5 6 9.75 6c1.35 0 2.55-.28 3.6-.72" />
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.88 9.88a3 3 0 0 0 4.24 4.24" />
-                    </svg>
-                </button>
+                    if (firstInvalid) {
+                        this.$refs[firstInvalid === 'personal_email' ? 'personalEmail' : firstInvalid === 'password' ? 'password' : 'passwordConfirmation'].focus();
+                        return false;
+                    }
+
+                    return true;
+                },
+                next() {
+                    if (this.animating || this.loading || !this.validateFirstStep()) return;
+
+                    this.changeStep(2);
+                },
+                changeStep(nextStep) {
+                    if (this.animating || nextStep === this.step) return;
+
+                    this.direction = nextStep > this.step ? 'forward' : 'backward';
+                    this.animating = true;
+                    this.step = nextStep;
+                },
+                finishTransition(event) {
+                    if (!this.animating) return;
+
+                    const activePanel = this.step === 1 ? this.$refs.stepOnePanel : this.$refs.stepTwoPanel;
+                    const expectedProperty = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                        ? 'opacity'
+                        : 'transform';
+
+                    if (event.target !== activePanel || event.propertyName !== expectedProperty) return;
+
+                    this.animating = false;
+                    this.$nextTick(() => {
+                        const firstField = this.step === 1 ? this.$refs.personalEmail : this.$refs.name;
+                        firstField.focus();
+                    });
+                },
+                handleSubmit(event) {
+                    if (this.step === 1) {
+                        event.preventDefault();
+                        this.next();
+                        return;
+                    }
+
+                    this.loading = true;
+                },
+            }"
+            x-on:submit="handleSubmit($event)"
+        >
+            @csrf
+
+            <p class="auth-register-step-indicator" aria-live="polite" aria-atomic="true">
+                <span x-text="'Step ' + step + ' of 2'">Step {{ $initialStep }} of 2</span>
+            </p>
+
+            <div
+                class="auth-register-viewport {{ $initialStep === 2 ? 'auth-register-viewport--part-two' : '' }}"
+                x-bind:class="{
+                    'auth-register-viewport--part-two': step === 2,
+                    'auth-register-viewport--forward': direction === 'forward',
+                    'auth-register-viewport--backward': direction === 'backward',
+                }"
+                x-on:transitionend="finishTransition($event)"
+            >
+                <section
+                    x-ref="stepOnePanel"
+                    class="auth-register-panel auth-register-panel--part-one"
+                    role="group"
+                    aria-labelledby="registration-step-one-heading"
+                    @if ($initialStep !== 1) inert aria-hidden="true" @else aria-hidden="false" @endif
+                    x-bind:inert="step !== 1"
+                    x-bind:aria-hidden="step !== 1 ? 'true' : 'false'"
+                >
+                    <h2 id="registration-step-one-heading" class="sr-only">Personal details</h2>
+
+                    <div class="auth-register-fields">
+                        <div class="auth-register-field">
+                            <x-input-label for="personal_email" class="auth-label" :value="__('Personal Email Address')" />
+                            <x-text-input
+                                id="personal_email"
+                                x-ref="personalEmail"
+                                class="auth-input"
+                                type="email"
+                                name="personal_email"
+                                :value="old('personal_email')"
+                                required
+                                maxlength="255"
+                                inputmode="email"
+                                autocomplete="email"
+                                autocapitalize="none"
+                                autocorrect="off"
+                                spellcheck="false"
+                                placeholder="you@school.edu"
+                                aria-describedby="personal_email-error"
+                                aria-invalid="{{ $errors->has('personal_email') ? 'true' : 'false' }}"
+                                x-bind:aria-invalid="clientErrors.personal_email || serverErrors.personal_email ? 'true' : 'false'"
+                                x-bind:class="clientErrors.personal_email || serverErrors.personal_email ? 'auth-input--invalid' : ''"
+                                x-on:keydown.enter.prevent="next()"
+                                x-on:input="clientErrors.personal_email = ''; serverErrors.personal_email = false"
+                            />
+                            <div id="personal_email-error" class="auth-register-field-error">
+                                <x-input-error :messages="$errors->get('personal_email')" class="auth-input-error" />
+                                <p x-cloak x-show="clientErrors.personal_email" x-text="clientErrors.personal_email" class="auth-input-error" aria-live="polite"></p>
+                            </div>
+                        </div>
+
+                        <div class="auth-register-field">
+                            <x-input-label for="password" class="auth-label" :value="__('Password')" />
+                            <div class="auth-login-password">
+                                <x-text-input
+                                    id="password"
+                                    x-ref="password"
+                                    class="auth-input auth-input--with-toggle"
+                                    type="password"
+                                    name="password"
+                                    required
+                                    autocomplete="new-password"
+                                    placeholder="Enter your password"
+                                    x-bind:type="passwordVisible ? 'text' : 'password'"
+                                    aria-describedby="password-error"
+                                    aria-invalid="{{ $errors->has('password') ? 'true' : 'false' }}"
+                                    x-bind:aria-invalid="clientErrors.password || serverErrors.password ? 'true' : 'false'"
+                                    x-bind:class="clientErrors.password || serverErrors.password ? 'auth-input--invalid' : ''"
+                                    x-on:keydown.enter.prevent="next()"
+                                    x-on:input="clientErrors.password = ''; clientErrors.password_confirmation = ''; serverErrors.password = false; serverErrors.password_confirmation = false"
+                                />
+                                <button
+                                    type="button"
+                                    class="auth-login-password-toggle"
+                                    x-on:click="passwordVisible = !passwordVisible"
+                                    x-bind:aria-label="passwordVisible ? 'Hide password' : 'Show password'"
+                                    aria-label="Show password"
+                                    aria-controls="password"
+                                >
+                                    <svg x-show="!passwordVisible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12s3.5-6 9.75-6 9.75 6 9.75 6-3.5 6-9.75 6-9.75-6-9.75-6Z" />
+                                        <circle cx="12" cy="12" r="2.75" />
+                                    </svg>
+                                    <svg x-show="passwordVisible" x-cloak xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.6 6.2A10.7 10.7 0 0 1 12 6c6.25 0 9.75 6 9.75 6s-3.5 6-9.75 6c-1.35 0-2.55-.28-3.6-.72" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.88 9.88a3 3 0 0 0 4.24 4.24" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <div id="password-error" class="auth-register-field-error">
+                                <x-input-error :messages="$errors->get('password')" class="auth-input-error" />
+                                <p x-cloak x-show="clientErrors.password" x-text="clientErrors.password" class="auth-input-error" aria-live="polite"></p>
+                            </div>
+                        </div>
+
+                        <div class="auth-register-field">
+                            <x-input-label for="password_confirmation" class="auth-label" :value="__('Confirm Password')" />
+                            <div class="auth-login-password">
+                                <x-text-input
+                                    id="password_confirmation"
+                                    x-ref="passwordConfirmation"
+                                    class="auth-input auth-input--with-toggle"
+                                    type="password"
+                                    name="password_confirmation"
+                                    required
+                                    autocomplete="new-password"
+                                    placeholder="Confirm your password"
+                                    x-bind:type="confirmationVisible ? 'text' : 'password'"
+                                    aria-describedby="password_confirmation-error"
+                                    aria-invalid="{{ $errors->has('password_confirmation') ? 'true' : 'false' }}"
+                                    x-bind:aria-invalid="clientErrors.password_confirmation || serverErrors.password_confirmation ? 'true' : 'false'"
+                                    x-bind:class="clientErrors.password_confirmation || serverErrors.password_confirmation ? 'auth-input--invalid' : ''"
+                                    x-on:keydown.enter.prevent="next()"
+                                    x-on:input="clientErrors.password_confirmation = ''; serverErrors.password_confirmation = false"
+                                />
+                                <button
+                                    type="button"
+                                    class="auth-login-password-toggle"
+                                    x-on:click="confirmationVisible = !confirmationVisible"
+                                    x-bind:aria-label="confirmationVisible ? 'Hide password' : 'Show password'"
+                                    aria-label="Show password"
+                                    aria-controls="password_confirmation"
+                                >
+                                    <svg x-show="!confirmationVisible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12s3.5-6 9.75-6 9.75 6 9.75 6-3.5 6-9.75 6-9.75-6-9.75-6Z" />
+                                        <circle cx="12" cy="12" r="2.75" />
+                                    </svg>
+                                    <svg x-show="confirmationVisible" x-cloak xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.6 6.2A10.7 10.7 0 0 1 12 6c6.25 0 9.75 6 9.75 6s-3.5 6-9.75 6c-1.35 0-2.55-.28-3.6-.72" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.88 9.88a3 3 0 0 0 4.24 4.24" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <div id="password_confirmation-error" class="auth-register-field-error">
+                                <x-input-error :messages="$errors->get('password_confirmation')" class="auth-input-error" />
+                                <p x-cloak x-show="clientErrors.password_confirmation" x-text="clientErrors.password_confirmation" class="auth-input-error" aria-live="polite"></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button
+                        type="button"
+                        class="auth-login-submit auth-register-submit"
+                        x-on:click="next()"
+                        x-bind:disabled="animating || loading"
+                    >
+                        {{ __('Next') }}
+                    </button>
+                </section>
+
+                <section
+                    x-ref="stepTwoPanel"
+                    class="auth-register-panel auth-register-panel--part-two"
+                    role="group"
+                    aria-labelledby="registration-step-two-heading"
+                    @if ($initialStep !== 2) inert aria-hidden="true" @else aria-hidden="false" @endif
+                    x-bind:inert="step !== 2"
+                    x-bind:aria-hidden="step !== 2 ? 'true' : 'false'"
+                >
+                    <h2 id="registration-step-two-heading" class="sr-only">Student details</h2>
+
+                    <div class="auth-register-fields">
+                        <div class="auth-register-field">
+                            <x-input-label for="name" class="auth-label" :value="__('User Student Name')" />
+                            <x-text-input
+                                id="name"
+                                x-ref="name"
+                                class="auth-input {{ $errors->has('name') ? 'auth-input--invalid' : '' }}"
+                                type="text"
+                                name="name"
+                                :value="old('name')"
+                                required
+                                maxlength="255"
+                                autocomplete="name"
+                                placeholder="Your Username"
+                                aria-describedby="name-error"
+                                aria-invalid="{{ $errors->has('name') ? 'true' : 'false' }}"
+                            />
+                            <div id="name-error" class="auth-register-field-error">
+                                <x-input-error :messages="$errors->get('name')" class="auth-input-error" />
+                            </div>
+                        </div>
+
+                        <div class="auth-register-field">
+                            <x-input-label for="student_id" class="auth-label" :value="__('Student ID')" />
+                            <x-text-input
+                                id="student_id"
+                                class="auth-input {{ $errors->has('student_id') ? 'auth-input--invalid' : '' }}"
+                                type="text"
+                                name="student_id"
+                                :value="old('student_id')"
+                                required
+                                maxlength="100"
+                                autocomplete="off"
+                                placeholder="Student ID Number"
+                                aria-describedby="student_id-error"
+                                aria-invalid="{{ $errors->has('student_id') ? 'true' : 'false' }}"
+                            />
+                            <div id="student_id-error" class="auth-register-field-error">
+                                <x-input-error :messages="$errors->get('student_id')" class="auth-input-error" />
+                            </div>
+                        </div>
+
+                        <div class="auth-register-field">
+                            <x-input-label for="year_level" class="auth-label" :value="__('Year Level')" />
+                            <x-searchable-select
+                                id="year_level"
+                                name="year_level"
+                                :options="['1st Year', '2nd Year', '3rd Year', '4th Year', '5th Year']"
+                                :value="old('year_level')"
+                                placeholder="Select Student Year Level"
+                                search-placeholder="Search student year levels"
+                                :required="true"
+                                :invalid="$errors->has('year_level')"
+                                described-by="year_level-error"
+                                class="auth-register-year"
+                            />
+                            <div id="year_level-error" class="auth-register-field-error">
+                                <x-input-error :messages="$errors->get('year_level')" class="auth-input-error" />
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="auth-register-agreement">
+                                <label for="terms" class="auth-register-agreement-label">
+                                    <input
+                                        id="terms"
+                                        type="checkbox"
+                                        name="terms"
+                                        value="1"
+                                        required
+                                        @checked(old('terms'))
+                                        class="auth-checkbox"
+                                        aria-describedby="terms-error"
+                                        aria-invalid="{{ $errors->has('terms') ? 'true' : 'false' }}"
+                                    >
+                                    <span>{{ __('I agree to the') }}</span>
+                                </label>
+                                <a href="{{ route('legal.terms') }}" class="auth-link auth-register-agreement-link">{{ __('User Agreement & Academic Integrity Policy') }}</a>
+                            </div>
+                            <div id="terms-error" class="auth-register-field-error">
+                                <x-input-error :messages="$errors->get('terms')" class="auth-input-error" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="auth-register-actions">
+                        <button
+                            type="button"
+                            class="auth-register-back"
+                            x-on:click="changeStep(1)"
+                            x-bind:disabled="animating || loading"
+                        >
+                            {{ __('Back') }}
+                        </button>
+                        <button
+                            type="submit"
+                            class="auth-login-submit auth-register-submit"
+                            x-bind:disabled="animating || loading"
+                            x-bind:aria-busy="loading"
+                        >
+                            <span x-show="!loading">{{ __('Create Account') }}</span>
+                            <span x-show="loading" x-cloak class="inline-flex items-center gap-2" role="status" aria-live="polite">
+                                <svg class="size-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4Z" />
+                                </svg>
+                                {{ __('Creating account...') }}
+                            </span>
+                        </button>
+                    </div>
+                </section>
             </div>
-            <x-input-error :messages="$errors->get('password')" class="auth-input-error mt-2" />
-        </div>
+        </form>
+    </section>
 
-        <div x-data="{ visible: false }">
-            <x-input-label for="password_confirmation" class="auth-label" :value="__('Confirm Password')" />
-            <div class="relative mt-2">
-                <x-text-input id="password_confirmation" class="auth-input auth-input--with-toggle block w-full" x-bind:type="visible ? 'text' : 'password'"
-                    name="password_confirmation" required autocomplete="new-password" placeholder="Confirm your password" />
-                <button type="button" class="auth-password-toggle absolute inset-y-0 right-0 inline-flex min-w-11 items-center justify-center rounded-r-[var(--radius-field)] px-3 text-ink-subtle transition-colors duration-quick hover:text-ink-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-400" x-on:click="visible = !visible" x-bind:aria-label="visible ? 'Hide password' : 'Show password'" aria-controls="password_confirmation">
-                    <svg x-show="!visible" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12s3.5-6 9.75-6 9.75 6 9.75 6-3.5 6-9.75 6-9.75-6-9.75-6Z" />
-                        <circle cx="12" cy="12" r="2.75" />
-                    </svg>
-                    <svg x-show="visible" x-cloak xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.6 6.2A10.7 10.7 0 0 1 12 6c6.25 0 9.75 6 9.75 6a17.2 17.2 0 0 1-3.1 3.75M6.2 6.2C3.65 7.85 2.25 12 2.25 12s3.5 6 9.75 6c1.35 0 2.55-.28 3.6-.72" />
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.88 9.88a3 3 0 0 0 4.24 4.24" />
-                    </svg>
-                </button>
-            </div>
-            <x-input-error :messages="$errors->get('password_confirmation')" class="auth-input-error mt-2" />
-        </div>
-
-        <div>
-            <div class="flex min-h-11 items-start gap-3 py-2">
-                <input id="terms" type="checkbox" name="terms" value="1" required @checked(old('terms'))
-                    class="auth-checkbox mt-1 size-4 shrink-0"
-                    @if ($errors->has('terms')) aria-invalid="true" aria-describedby="terms-error" @endif>
-                <div class="text-sm leading-6 text-ink-muted">
-                    <label for="terms">{{ __('I agree to the') }}</label>
-                    <a href="{{ route('legal.terms') }}" class="auth-link">{{ __('User Agreement & Academic Integrity Policy') }}</a>
-                </div>
-            </div>
-            <x-input-error id="terms-error" :messages="$errors->get('terms')" class="auth-input-error mt-1" />
-        </div>
-
-        <div class="pt-2">
-            <x-primary-button class="auth-primary-button w-full justify-center" x-bind:disabled="loading">
-                <span x-show="!loading">{{ __('Create Account') }}</span>
-                <span x-show="loading" x-cloak class="inline-flex items-center gap-2">
-                    <svg class="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4Z" />
-                    </svg>
-                    {{ __('Creating account...') }}
-                </span>
-            </x-primary-button>
-        </div>
-    </form>
-
-    <p class="mt-6 border-t border-white/10 pt-5 text-center text-sm leading-6 text-ink-muted">
-        {{ __('Already have an account?') }}
-        <a class="auth-link font-semibold" href="{{ route('login') }}">{{ __('Log in') }}</a>
+    <p class="auth-login-signup">
+        <span>{{ __('Already have an account?') }}</span>
+        <a href="{{ route('login') }}" class="auth-link">{{ __('Log in') }}</a>
     </p>
 </x-guest-layout>

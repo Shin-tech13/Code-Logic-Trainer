@@ -19,7 +19,33 @@ test('registration requires agreement acceptance', function () {
         ->assertSessionHasErrors('terms')
         ->assertSessionHas('errors', fn ($errors) => $errors->first('terms') === 'You must agree to the User Agreement before continuing.');
 
+    $this->get(route('register'))
+        ->assertOk()
+        ->assertSee('Step 2 of 2')
+        ->assertSee('You must agree to the User Agreement before continuing.');
+
     expect(User::where('personal_email', 'agreement@example.test')->exists())->toBeFalse();
+});
+
+test('registration returns to the first step for an email validation error', function () {
+    $this->from(route('register'))
+        ->post(route('register'), [
+            'name' => 'Email Test',
+            'personal_email' => 'not-an-email',
+            'year_level' => '1st Year',
+            'student_id' => 'EMAIL-001',
+            'password' => 'StrongPassword123!',
+            'password_confirmation' => 'StrongPassword123!',
+            'terms' => '1',
+        ])
+        ->assertRedirect(route('register'))
+        ->assertSessionHasErrors('personal_email');
+
+    $this->get(route('register'))
+        ->assertOk()
+        ->assertSee('Step 1 of 2')
+        ->assertDontSee('Step 2 of 2')
+        ->assertSee('The personal email field must be a valid email address.');
 });
 
 test('sign in does not require accepting the agreement again', function () {
@@ -57,6 +83,19 @@ test('agreement is shown on sign-up but not on every login', function () {
 
     $this->get(route('register'))
         ->assertOk()
+        ->assertSee('Practice logic,')
+        ->assertSee('one line at a time.')
+        ->assertSee('Step 1 of 2')
+        ->assertSee('Personal Email Address')
+        ->assertSee('placeholder="you@school.edu"', false)
+        ->assertSee('placeholder="Enter your password"', false)
+        ->assertSee('placeholder="Confirm your password"', false)
+        ->assertSee('User Student Name')
+        ->assertSee('placeholder="Your Username"', false)
+        ->assertSee('placeholder="Student ID Number"', false)
+        ->assertSee('Select Student Year Level')
+        ->assertDontSee('max.php')
+        ->assertDontSee('Build your coding skills, one challenge at a time.')
         ->assertSee('name="terms"', false)
         ->assertSee('required', false)
         ->assertSee('I agree to the')
