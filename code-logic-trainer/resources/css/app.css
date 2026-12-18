@@ -4297,6 +4297,11 @@ h3 {
 }
 
 .auth-login-code-scroll {
+    --auth-code-step-duration: 2.5s;
+    --auth-code-empty-duration: 1.5s;
+    --auth-code-fade-duration: 200ms;
+    --auth-code-cycle-duration: calc(3 * var(--auth-code-step-duration) + var(--auth-code-empty-duration));
+
     max-width: 100%;
     overflow-x: auto;
     margin-block: 0.625rem 0;
@@ -4310,6 +4315,8 @@ h3 {
 }
 
 .auth-login-code-line {
+    position: relative;
+    isolation: isolate;
     display: grid;
     width: max-content;
     min-width: 100%;
@@ -4318,6 +4325,21 @@ h3 {
     border-radius: 0.25rem;
     padding-inline: 0.5rem;
     white-space: pre;
+}
+
+.auth-login-code-line > :not(.auth-login-code-highlight) {
+    position: relative;
+    z-index: 1;
+}
+
+.auth-login-code-highlight {
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    border-radius: 0.25rem;
+    background-color: rgb(251 191 36 / 12%);
+    opacity: 0;
+    pointer-events: none;
 }
 
 .auth-login-code-number {
@@ -4332,6 +4354,89 @@ h3 {
 
 .auth-login-code-line--active .auth-login-code-number {
     color: #fcd34d;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .auth-login-code-line {
+        --auth-code-line-delay: 0s;
+
+        color: var(--color-ink-soft);
+        animation: auth-login-code-text var(--auth-code-cycle-duration) linear infinite;
+        animation-delay: var(--auth-code-line-delay);
+    }
+
+    .auth-login-code-line:nth-child(2) {
+        --auth-code-line-delay: var(--auth-code-step-duration);
+    }
+
+    .auth-login-code-line:nth-child(3) {
+        --auth-code-line-delay: calc(2 * var(--auth-code-step-duration));
+    }
+
+    .auth-login-code-line--active {
+        background-color: transparent;
+        color: var(--color-ink-soft);
+    }
+
+    .auth-login-code-line--active .auth-login-code-number {
+        color: var(--color-ink-subtle);
+    }
+
+    .auth-login-code-number,
+    .auth-login-code-highlight {
+        animation-duration: var(--auth-code-cycle-duration);
+        animation-iteration-count: infinite;
+        animation-timing-function: linear;
+        animation-delay: var(--auth-code-line-delay);
+    }
+
+    .auth-login-code-number {
+        animation-name: auth-login-code-number;
+    }
+
+    .auth-login-code-highlight {
+        animation-name: auth-login-code-highlight;
+    }
+}
+
+/* Keep these percentage stops in sync with the timing tokens above. */
+@keyframes auth-login-code-highlight {
+    0%,
+    27.778%,
+    100% {
+        opacity: 0;
+    }
+
+    2.222%,
+    25.556% {
+        opacity: 1;
+    }
+}
+
+@keyframes auth-login-code-text {
+    0%,
+    27.778%,
+    100% {
+        color: var(--color-ink-soft);
+    }
+
+    2.222%,
+    25.556% {
+        color: var(--color-ink-text);
+    }
+}
+
+@keyframes auth-login-code-number {
+    0%,
+    27.778%,
+    100% {
+        color: var(--color-ink-subtle);
+    }
+
+    2.222%,
+    25.556% {
+        color: #fcd34d;
+    }
 }
 
 .auth-login-form-card {

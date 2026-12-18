@@ -20,7 +20,7 @@
             <span class="auth-login-code-file">max.php</span>
             <span class="auth-login-code-badge"><code>$max = 7</code></span>
         </div>
-        <pre class="auth-login-code-scroll"><code><span class="auth-login-code-line"><span class="auth-login-code-number">1</span><span>foreach ($items as $n) {</span></span><span class="auth-login-code-line auth-login-code-line--active"><span class="auth-login-code-number">2</span><span>    if ($n &gt; $max) $max = $n;</span></span><span class="auth-login-code-line"><span class="auth-login-code-number">3</span><span>}</span></span></code></pre>
+        <pre class="auth-login-code-scroll"><code><span class="auth-login-code-line"><span class="auth-login-code-highlight" aria-hidden="true"></span><span class="auth-login-code-number">1</span><span>foreach ($items as $n) {</span></span><span class="auth-login-code-line auth-login-code-line--active"><span class="auth-login-code-highlight" aria-hidden="true"></span><span class="auth-login-code-number">2</span><span>    if ($n &gt; $max) $max = $n;</span></span><span class="auth-login-code-line"><span class="auth-login-code-highlight" aria-hidden="true"></span><span class="auth-login-code-number">3</span><span>}</span></span></code></pre>
     </section>
 
     <section class="auth-login-form-card" aria-label="Sign in">
