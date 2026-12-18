@@ -1,10 +1,10 @@
-@props(['split' => false, 'arcade' => false])
+@props(['split' => false, 'arcade' => false, 'login' => false])
 
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
         <title>{{ config('app.name', 'Code Logic Trainer') }}</title>
@@ -14,7 +14,13 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans antialiased">
-        @if ($split)
+        @if ($login)
+            <main class="auth-shell auth-login-shell">
+                <div class="auth-login-content">
+                    {{ $slot }}
+                </div>
+            </main>
+        @elseif ($split)
             <main class="auth-shell login-shell">
                 <div class="login-layout">
                     <section class="login-form-side">
