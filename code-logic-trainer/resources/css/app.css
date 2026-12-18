@@ -4204,15 +4204,15 @@ h3 {
     align-items: stretch;
     justify-content: center;
     background: var(--color-ink-950);
-    padding-block-start: calc(clamp(1rem, 4vh, 2rem) + env(safe-area-inset-top, 0px));
-    padding-block-end: calc(clamp(1rem, 4vh, 2rem) + env(safe-area-inset-bottom, 0px));
+    padding-block-start: max(clamp(16px, 4vh, 32px), env(safe-area-inset-top, 0px));
+    padding-block-end: calc(env(safe-area-inset-bottom, 0px) + 72px);
     padding-inline-start: calc(clamp(1rem, 5vw, 2rem) + env(safe-area-inset-left, 0px));
     padding-inline-end: calc(clamp(1rem, 5vw, 2rem) + env(safe-area-inset-right, 0px));
 }
 
 .auth-login-content {
     width: min(100%, 35rem);
-    margin-block: auto;
+    margin-block: 0;
 }
 
 .auth-login-brand {
@@ -4521,5 +4521,11 @@ h3 {
 
     .auth-login-forgot {
         margin-inline-start: -0.25rem;
+    }
+}
+
+@media (min-width: 48rem) {
+    .auth-login-content {
+        margin-block: auto;
     }
 }
