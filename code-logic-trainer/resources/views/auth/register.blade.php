@@ -436,11 +436,13 @@
                         <button
                             type="button"
                             class="auth-register-back"
+                            aria-label="{{ __('Back to step 1') }}"
                             x-on:click="changeStep(1)"
                             x-bind:disabled="animating || loading"
                         >
-                            <span aria-hidden="true">←</span>
-                            <span>{{ __('Back') }}</span>
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m0 0 7 7m-7-7 7-7" />
+                            </svg>
                         </button>
                         <button
                             type="submit"

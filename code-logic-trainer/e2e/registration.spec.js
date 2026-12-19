@@ -85,8 +85,34 @@ test('active step controls card height and transitions smoothly at supported wid
         await expect(page.locator('.auth-register-panel--part-two')).toHaveAttribute('aria-hidden', 'false');
         await checkCardBottomGap('.auth-register-panel--part-two .auth-register-submit', `Step 2 at ${width}px`);
 
-        const back = page.getByRole('button', { name: 'Back' });
+        const back = page.getByRole('button', { name: 'Back to step 1' });
         await expect(back).toBeEnabled();
+        const actions = await page.locator('.auth-register-actions').evaluate(row => {
+            const backButton = row.querySelector('.auth-register-back');
+            const submitButton = row.querySelector('.auth-register-submit');
+            const backRect = backButton.getBoundingClientRect();
+            const submitRect = submitButton.getBoundingClientRect();
+
+            return {
+                rowDisplay: getComputedStyle(row).display,
+                rowGap: Number.parseFloat(getComputedStyle(row).columnGap),
+                backWidth: backRect.width,
+                backHeight: backRect.height,
+                submitHeight: submitRect.height,
+                gapBetweenButtons: submitRect.left - backRect.right,
+                submitRightWithinRow: submitRect.right <= row.getBoundingClientRect().right + 1,
+                submitWhiteSpace: getComputedStyle(submitButton).whiteSpace,
+            };
+        });
+        expect(actions.rowDisplay).toBe('flex');
+        expect(actions.rowGap).toBe(12);
+        expect(actions.backWidth).toBe(48);
+        expect(actions.backHeight).toBeGreaterThanOrEqual(44);
+        expect(actions.submitHeight).toBeGreaterThanOrEqual(44);
+        expect(actions.submitHeight).toBe(actions.backHeight);
+        expect(Math.abs(actions.gapBetweenButtons - 12)).toBeLessThanOrEqual(1);
+        expect(actions.submitRightWithinRow).toBe(true);
+        expect(actions.submitWhiteSpace).toBe('nowrap');
         await back.click();
         const reverseSamples = [];
 
