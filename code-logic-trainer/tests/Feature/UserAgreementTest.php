@@ -86,6 +86,8 @@ test('agreement is shown on sign-up but not on every login', function () {
         ->assertSee('Practice logic,')
         ->assertSee('one line at a time.')
         ->assertSee('Step 1 of 2')
+        ->assertSee('role="progressbar"', false)
+        ->assertSee('aria-label="Registration progress"', false)
         ->assertSee('Personal Email Address')
         ->assertSee('placeholder="you@school.edu"', false)
         ->assertSee('placeholder="Enter your password"', false)

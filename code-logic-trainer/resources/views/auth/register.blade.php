@@ -124,9 +124,27 @@
         >
             @csrf
 
-            <p class="auth-register-step-indicator" aria-live="polite" aria-atomic="true">
-                <span x-text="'Step ' + step + ' of 2'">Step {{ $initialStep }} of 2</span>
-            </p>
+            <div class="auth-register-progress">
+                <div
+                    class="auth-register-progress-track"
+                    role="progressbar"
+                    aria-label="{{ __('Registration progress') }}"
+                    aria-valuemin="1"
+                    aria-valuemax="2"
+                    aria-valuenow="{{ $initialStep }}"
+                    aria-valuetext="Step {{ $initialStep }} of 2"
+                    x-bind:aria-valuenow="step"
+                    x-bind:aria-valuetext="'Step ' + step + ' of 2'"
+                >
+                    <span class="auth-register-progress-segment auth-register-progress-segment--active" aria-hidden="true"></span>
+                    <span
+                        class="auth-register-progress-segment"
+                        aria-hidden="true"
+                        x-bind:class="{ 'auth-register-progress-segment--active': step === 2 }"
+                    ></span>
+                </div>
+                <span class="sr-only" aria-live="polite" aria-atomic="true" x-text="'Step ' + step + ' of 2'">Step {{ $initialStep }} of 2</span>
+            </div>
 
             <div
                 class="auth-register-viewport {{ $initialStep === 2 ? 'auth-register-viewport--part-two' : '' }}"
@@ -351,23 +369,23 @@
                         </div>
 
                         <div>
-                            <div class="auth-register-agreement">
-                                <label for="terms" class="auth-register-agreement-label">
-                                    <input
-                                        id="terms"
-                                        type="checkbox"
-                                        name="terms"
-                                        value="1"
-                                        required
-                                        @checked(old('terms'))
-                                        class="auth-checkbox"
-                                        aria-describedby="terms-error"
-                                        aria-invalid="{{ $errors->has('terms') ? 'true' : 'false' }}"
-                                    >
-                                    <span>{{ __('I agree to the') }}</span>
-                                </label>
-                                <a href="{{ route('legal.terms') }}" class="auth-link auth-register-agreement-link">{{ __('User Agreement & Academic Integrity Policy') }}</a>
-                            </div>
+                            <label for="terms" class="auth-register-agreement">
+                                <input
+                                    id="terms"
+                                    type="checkbox"
+                                    name="terms"
+                                    value="1"
+                                    required
+                                    @checked(old('terms'))
+                                    class="auth-checkbox"
+                                    aria-describedby="terms-error"
+                                    aria-invalid="{{ $errors->has('terms') ? 'true' : 'false' }}"
+                                >
+                                <span class="auth-register-agreement-copy">
+                                    {{ __('I agree to the') }}
+                                    <a href="{{ route('legal.terms') }}" class="auth-link auth-register-agreement-link">{{ __('User Agreement & Academic Integrity Policy') }}</a>
+                                </span>
+                            </label>
                             <div id="terms-error" class="auth-register-field-error">
                                 <x-input-error :messages="$errors->get('terms')" class="auth-input-error" />
                             </div>
@@ -381,7 +399,8 @@
                             x-on:click="changeStep(1)"
                             x-bind:disabled="animating || loading"
                         >
-                            {{ __('Back') }}
+                            <span aria-hidden="true">←</span>
+                            <span>{{ __('Back') }}</span>
                         </button>
                         <button
                             type="submit"
