@@ -1,78 +1,118 @@
 import { expect, test } from '@playwright/test';
 
-test('registration panels fit their own content and remain usable at phone widths', async ({ page }) => {
+test('active step controls card height and transitions smoothly at supported widths', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
     await page.goto('/register');
 
     const progress = page.getByRole('progressbar', { name: 'Registration progress' });
+    const next = page.getByRole('button', { name: 'Next' });
 
-    for (const width of [360, 390, 430]) {
-        await page.setViewportSize({ width, height: 900 });
-        const layout = await page.evaluate(() => {
-            const stepOne = document.querySelector('.auth-register-panel--part-one');
-            const stepTwo = document.querySelector('.auth-register-panel--part-two');
-            const lastField = stepOne.querySelector('.auth-register-field:last-child').getBoundingClientRect();
-            const nextButton = stepOne.querySelector('.auth-register-submit').getBoundingClientRect();
+    async function checkCardBottomGap(buttonSelector, label) {
+        const layout = await page.evaluate(selector => {
+            const card = document.querySelector('.auth-register-form-card');
+            const button = document.querySelector(selector);
+            const cardRect = card.getBoundingClientRect();
+            const buttonRect = button.getBoundingClientRect();
 
             return {
-                stepOneHeight: stepOne.getBoundingClientRect().height,
-                stepTwoHeight: stepTwo.getBoundingClientRect().height,
-                lastFieldToNextGap: nextButton.top - lastField.bottom,
-                touchTargets: [
-                    stepOne.querySelector('.auth-register-submit'),
-                    stepTwo.querySelector('.auth-register-back'),
-                    stepTwo.querySelector('.auth-register-submit'),
-                    document.querySelector('label[for="terms"]'),
-                ].map(element => element.getBoundingClientRect().height),
-                documentWidth: document.documentElement.scrollWidth,
-                bodyWidth: document.body.scrollWidth,
+                distance: cardRect.bottom - buttonRect.bottom,
+                paddingBottom: Number.parseFloat(getComputedStyle(card).paddingBottom),
             };
-        });
+        }, buttonSelector);
 
-        expect(layout.stepOneHeight, `Step 1 height at ${width}px`).toBeLessThan(layout.stepTwoHeight);
-        expect(layout.lastFieldToNextGap, `Step 1 button gap at ${width}px`).toBeLessThan(40);
-        expect(layout.touchTargets.every(height => height >= 44), `44px targets at ${width}px`).toBe(true);
-        expect(layout.documentWidth, `Document overflow at ${width}px`).toBeLessThanOrEqual(width);
-        expect(layout.bodyWidth, `Body overflow at ${width}px`).toBeLessThanOrEqual(width);
-        await expect(progress).toHaveAttribute('aria-valuenow', '1');
+        expect(
+            Math.abs(layout.distance - layout.paddingBottom),
+            `${label}: button-to-card gap ${layout.distance}px should match ${layout.paddingBottom}px padding`,
+        ).toBeLessThanOrEqual(2);
     }
 
-    await page.getByRole('button', { name: 'Next' }).click();
+    await next.click();
     await expect(page.locator('#personal_email-error')).toContainText('required');
+    await page.waitForTimeout(300);
+    await checkCardBottomGap('.auth-register-panel--part-one .auth-register-submit', 'Step 1 with validation errors');
     await expect(progress).toHaveAttribute('aria-valuenow', '1');
 
     await page.locator('#personal_email').fill('registration-layout@example.test');
     await page.locator('#password').fill('StrongPassword123!');
     await page.locator('#password_confirmation').fill('StrongPassword123!');
 
-    for (const width of [360, 390, 430]) {
+    for (const width of [320, 360, 390, 430, 768, 1280]) {
         await page.setViewportSize({ width, height: 900 });
-        await page.getByRole('button', { name: 'Next' }).click();
+        await page.waitForTimeout(350);
+        const initial = await page.evaluate(() => {
+            const stepOne = document.querySelector('.auth-register-panel--part-one');
+            const stepTwo = document.querySelector('.auth-register-panel--part-two');
+            const stepOneButton = stepOne.querySelector('.auth-register-submit');
+            const card = document.querySelector('.auth-register-form-card');
+
+            return {
+                stepOneHeight: stepOne.getBoundingClientRect().height,
+                stepTwoHeight: stepTwo.getBoundingClientRect().height,
+                stepOneButtonHeight: stepOneButton.getBoundingClientRect().height,
+                documentWidth: document.documentElement.scrollWidth,
+                transitionProperty: getComputedStyle(document.querySelector('.auth-register-viewport')).transitionProperty,
+                transitionDuration: getComputedStyle(document.querySelector('.auth-register-viewport')).transitionDuration,
+                paddingBottom: Number.parseFloat(getComputedStyle(card).paddingBottom),
+            };
+        });
+
+        expect(initial.documentWidth, `Step 1 overflow at ${width}px`).toBeLessThanOrEqual(width);
+        expect(initial.stepOneButtonHeight, `Next touch target at ${width}px`).toBeGreaterThanOrEqual(44);
+        expect(initial.transitionProperty).toContain('height');
+        expect(initial.transitionDuration).toContain('0.25s');
+        await checkCardBottomGap('.auth-register-panel--part-one .auth-register-submit', `Step 1 at ${width}px`);
+
+        const fromHeight = initial.stepOneHeight;
+        const toHeight = initial.stepTwoHeight;
+        await next.click();
+
+        const forwardSamples = [];
+        for (let sample = 0; sample < 12; sample += 1) {
+            await page.waitForTimeout(30);
+            const measurement = await page.evaluate(() => ({
+                height: document.querySelector('.auth-register-viewport').getBoundingClientRect().height,
+                documentWidth: document.documentElement.scrollWidth,
+            }));
+            forwardSamples.push(measurement.height);
+            expect(measurement.documentWidth, `Forward transition overflow at ${width}px`).toBeLessThanOrEqual(width);
+        }
+
+        expect(
+            forwardSamples.some(height => height > fromHeight + 2 && height < toHeight - 2),
+            `Wrapper height should transition between steps at ${width}px`,
+        ).toBe(true);
         await expect(progress).toHaveAttribute('aria-valuenow', '2');
         await expect(page.locator('.auth-register-panel--part-two')).toHaveAttribute('aria-hidden', 'false');
-
-        for (let sample = 0; sample < 9; sample += 1) {
-            await page.waitForTimeout(100);
-            const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-            expect(documentWidth, `Forward transition overflow at ${width}px`).toBeLessThanOrEqual(width);
-        }
+        await checkCardBottomGap('.auth-register-panel--part-two .auth-register-submit', `Step 2 at ${width}px`);
 
         const back = page.getByRole('button', { name: 'Back' });
         await expect(back).toBeEnabled();
         await back.click();
+        const reverseSamples = [];
+
+        for (let sample = 0; sample < 12; sample += 1) {
+            await page.waitForTimeout(30);
+            const measurement = await page.evaluate(() => ({
+                height: document.querySelector('.auth-register-viewport').getBoundingClientRect().height,
+                documentWidth: document.documentElement.scrollWidth,
+            }));
+            reverseSamples.push(measurement.height);
+            expect(measurement.documentWidth, `Reverse transition overflow at ${width}px`).toBeLessThanOrEqual(width);
+        }
+
+        expect(
+            reverseSamples.some(height => height < toHeight - 2 && height > fromHeight + 2),
+            `Wrapper height should transition back between steps at ${width}px`,
+        ).toBe(true);
         await expect(progress).toHaveAttribute('aria-valuenow', '1');
         await expect(page.locator('#personal_email')).toHaveValue('registration-layout@example.test');
         await expect(page.locator('#password')).toHaveValue('StrongPassword123!');
-        await expect(page.locator('.auth-register-viewport')).toHaveClass(/auth-register-viewport--backward/);
-
-        for (let sample = 0; sample < 7; sample += 1) {
-            await page.waitForTimeout(100);
-            const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-            expect(documentWidth, `Reverse transition overflow at ${width}px`).toBeLessThanOrEqual(width);
-        }
+        await checkCardBottomGap('.auth-register-panel--part-one .auth-register-submit', `Step 1 after Back at ${width}px`);
     }
 });
 
 test('agreement sentence stays in one label and server errors return to step two', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
     await page.goto('/register');
     await page.locator('#personal_email').fill('registration-agreement@example.test');
     await page.locator('#password').fill('StrongPassword123!');
@@ -113,4 +153,51 @@ test('agreement sentence stays in one label and server errors return to step two
     await expect(page.getByRole('progressbar', { name: 'Registration progress' })).toHaveAttribute('aria-valuenow', '2');
     await expect(page.locator('#terms-error')).toContainText('You must agree to the User Agreement');
     await expect(page.locator('#name')).toHaveValue('Registration Layout Test');
+
+    const serverErrorLayout = await page.evaluate(() => {
+        const card = document.querySelector('.auth-register-form-card');
+        const submit = document.querySelector('.auth-register-panel--part-two .auth-register-submit');
+
+        return {
+            distance: card.getBoundingClientRect().bottom - submit.getBoundingClientRect().bottom,
+            paddingBottom: Number.parseFloat(getComputedStyle(card).paddingBottom),
+            documentWidth: document.documentElement.scrollWidth,
+        };
+    });
+
+    expect(Math.abs(serverErrorLayout.distance - serverErrorLayout.paddingBottom)).toBeLessThanOrEqual(2);
+    expect(serverErrorLayout.documentWidth).toBeLessThanOrEqual(390);
+});
+
+test('registration steps are stacked without JavaScript', async ({ browser }) => {
+    const context = await browser.newContext({
+        javaScriptEnabled: false,
+        viewport: { width: 390, height: 900 },
+    });
+    const page = await context.newPage();
+
+    await page.goto('/register');
+    await expect(page.locator('#personal_email')).toBeVisible();
+    await expect(page.locator('#name')).toBeVisible();
+
+    const layout = await page.evaluate(() => {
+        const viewport = document.querySelector('.auth-register-viewport');
+        const stepOne = document.querySelector('.auth-register-panel--part-one');
+        const stepTwo = document.querySelector('.auth-register-panel--part-two');
+
+        return {
+            viewportDisplay: getComputedStyle(viewport).display,
+            viewportOverflow: getComputedStyle(viewport).overflow,
+            stepOneBottom: stepOne.getBoundingClientRect().bottom,
+            stepTwoTop: stepTwo.getBoundingClientRect().top,
+            documentWidth: document.documentElement.scrollWidth,
+        };
+    });
+
+    expect(layout.viewportDisplay).toBe('flex');
+    expect(layout.viewportOverflow).not.toBe('hidden');
+    expect(layout.stepTwoTop).toBeGreaterThanOrEqual(layout.stepOneBottom);
+    expect(layout.documentWidth).toBeLessThanOrEqual(390);
+
+    await context.close();
 });

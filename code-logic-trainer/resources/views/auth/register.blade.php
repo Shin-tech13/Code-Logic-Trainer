@@ -33,6 +33,7 @@
                 loading: false,
                 passwordVisible: false,
                 confirmationVisible: false,
+                heightMeasureFrame: 0,
                 serverErrors: {
                     personal_email: @js($errors->has('personal_email')),
                     password: @js($errors->has('password')),
@@ -42,6 +43,43 @@
                     personal_email: '',
                     password: '',
                     password_confirmation: '',
+                },
+                initializeViewport() {
+                    const viewport = this.$refs.stepViewport;
+                    viewport.classList.add('auth-register-viewport--enhanced');
+
+                    this.$nextTick(() => {
+                        this.measureActivePanel();
+
+                        if ('ResizeObserver' in window) {
+                            const observer = new ResizeObserver(() => this.scheduleHeightMeasurement());
+                            observer.observe(this.$refs.stepOnePanel);
+                            observer.observe(this.$refs.stepTwoPanel);
+                        }
+
+                        window.addEventListener('resize', () => this.scheduleHeightMeasurement(), { passive: true });
+
+                        if (document.fonts) {
+                            document.fonts.ready.then(() => this.scheduleHeightMeasurement());
+                            document.fonts.addEventListener('loadingdone', () => this.scheduleHeightMeasurement());
+                        }
+
+                        requestAnimationFrame(() => viewport.classList.add('auth-register-viewport--ready'));
+                    });
+                },
+                measureActivePanel() {
+                    const panel = this.step === 1 ? this.$refs.stepOnePanel : this.$refs.stepTwoPanel;
+
+                    this.$refs.stepViewport.style.height = `${panel.getBoundingClientRect().height}px`;
+                },
+                scheduleHeightMeasurement() {
+                    this.$nextTick(() => {
+                        cancelAnimationFrame(this.heightMeasureFrame);
+                        this.heightMeasureFrame = requestAnimationFrame(() => {
+                            this.heightMeasureFrame = 0;
+                            this.measureActivePanel();
+                        });
+                    });
                 },
                 validateFirstStep() {
                     const emailInput = this.$refs.personalEmail;
@@ -71,6 +109,7 @@
                     this.serverErrors.personal_email = false;
                     this.serverErrors.password = false;
                     this.serverErrors.password_confirmation = false;
+                    this.scheduleHeightMeasurement();
 
                     const firstInvalid = ['personal_email', 'password', 'password_confirmation']
                         .find(field => this.clientErrors[field]);
@@ -93,6 +132,7 @@
                     this.direction = nextStep > this.step ? 'forward' : 'backward';
                     this.animating = true;
                     this.step = nextStep;
+                    this.$nextTick(() => this.measureActivePanel());
                 },
                 finishTransition(event) {
                     if (!this.animating) return;
@@ -147,6 +187,8 @@
             </div>
 
             <div
+                x-ref="stepViewport"
+                x-init="initializeViewport()"
                 class="auth-register-viewport {{ $initialStep === 2 ? 'auth-register-viewport--part-two' : '' }}"
                 x-bind:class="{
                     'auth-register-viewport--part-two': step === 2,
@@ -160,7 +202,6 @@
                     class="auth-register-panel auth-register-panel--part-one"
                     role="group"
                     aria-labelledby="registration-step-one-heading"
-                    @if ($initialStep !== 1) inert aria-hidden="true" @else aria-hidden="false" @endif
                     x-bind:inert="step !== 1"
                     x-bind:aria-hidden="step !== 1 ? 'true' : 'false'"
                 >
@@ -189,7 +230,7 @@
                                 x-bind:aria-invalid="clientErrors.personal_email || serverErrors.personal_email ? 'true' : 'false'"
                                 x-bind:class="clientErrors.personal_email || serverErrors.personal_email ? 'auth-input--invalid' : ''"
                                 x-on:keydown.enter.prevent="next()"
-                                x-on:input="clientErrors.personal_email = ''; serverErrors.personal_email = false"
+                                x-on:input="clientErrors.personal_email = ''; serverErrors.personal_email = false; scheduleHeightMeasurement()"
                             />
                             <div id="personal_email-error" class="auth-register-field-error">
                                 <x-input-error :messages="$errors->get('personal_email')" class="auth-input-error" />
@@ -215,12 +256,12 @@
                                     x-bind:aria-invalid="clientErrors.password || serverErrors.password ? 'true' : 'false'"
                                     x-bind:class="clientErrors.password || serverErrors.password ? 'auth-input--invalid' : ''"
                                     x-on:keydown.enter.prevent="next()"
-                                    x-on:input="clientErrors.password = ''; clientErrors.password_confirmation = ''; serverErrors.password = false; serverErrors.password_confirmation = false"
+                                    x-on:input="clientErrors.password = ''; clientErrors.password_confirmation = ''; serverErrors.password = false; serverErrors.password_confirmation = false; scheduleHeightMeasurement()"
                                 />
                                 <button
                                     type="button"
                                     class="auth-login-password-toggle"
-                                    x-on:click="passwordVisible = !passwordVisible"
+                                    x-on:click="passwordVisible = !passwordVisible; scheduleHeightMeasurement()"
                                     x-bind:aria-label="passwordVisible ? 'Hide password' : 'Show password'"
                                     aria-label="Show password"
                                     aria-controls="password"
@@ -259,12 +300,12 @@
                                     x-bind:aria-invalid="clientErrors.password_confirmation || serverErrors.password_confirmation ? 'true' : 'false'"
                                     x-bind:class="clientErrors.password_confirmation || serverErrors.password_confirmation ? 'auth-input--invalid' : ''"
                                     x-on:keydown.enter.prevent="next()"
-                                    x-on:input="clientErrors.password_confirmation = ''; serverErrors.password_confirmation = false"
+                                    x-on:input="clientErrors.password_confirmation = ''; serverErrors.password_confirmation = false; scheduleHeightMeasurement()"
                                 />
                                 <button
                                     type="button"
                                     class="auth-login-password-toggle"
-                                    x-on:click="confirmationVisible = !confirmationVisible"
+                                    x-on:click="confirmationVisible = !confirmationVisible; scheduleHeightMeasurement()"
                                     x-bind:aria-label="confirmationVisible ? 'Hide password' : 'Show password'"
                                     aria-label="Show password"
                                     aria-controls="password_confirmation"
@@ -301,7 +342,6 @@
                     class="auth-register-panel auth-register-panel--part-two"
                     role="group"
                     aria-labelledby="registration-step-two-heading"
-                    @if ($initialStep !== 2) inert aria-hidden="true" @else aria-hidden="false" @endif
                     x-bind:inert="step !== 2"
                     x-bind:aria-hidden="step !== 2 ? 'true' : 'false'"
                 >

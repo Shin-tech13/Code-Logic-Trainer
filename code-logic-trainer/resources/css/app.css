@@ -4642,49 +4642,65 @@ h3 {
 }
 
 .auth-register-viewport {
-    display: grid;
+    display: flex;
     width: 100%;
     min-width: 0;
+    flex-direction: column;
+    gap: 0.875rem;
+}
+
+.auth-register-viewport--enhanced {
+    display: grid;
     overflow: hidden;
 }
 
 .auth-register-panel {
     display: flex;
-    grid-area: 1 / 1;
-    align-self: start;
     width: 100%;
     min-width: 0;
     flex-direction: column;
     justify-content: flex-start;
     gap: 0.875rem;
+}
+
+.auth-register-viewport--ready {
+    transition: height 250ms ease-out;
+}
+
+.auth-register-viewport--enhanced .auth-register-panel {
+    grid-area: 1 / 1;
+    align-self: start;
+}
+
+.auth-register-viewport--ready .auth-register-panel {
     transition-property: transform, opacity;
     transition-duration: 850ms, 850ms;
     transition-timing-function: cubic-bezier(0.7, 0, 0.84, 0), cubic-bezier(0.7, 0, 0.84, 0);
 }
 
-.auth-register-panel--part-one {
+.auth-register-viewport--enhanced .auth-register-panel--part-one {
     transform: translateX(0);
 }
 
-.auth-register-panel--part-two {
+.auth-register-viewport--enhanced .auth-register-panel--part-two {
     transform: translateX(100%);
     opacity: 0;
     pointer-events: none;
 }
 
-.auth-register-viewport--part-two .auth-register-panel--part-one {
+.auth-register-viewport--enhanced.auth-register-viewport--part-two .auth-register-panel--part-one {
     transform: translateX(-100%);
     opacity: 0;
     pointer-events: none;
 }
 
-.auth-register-viewport--part-two .auth-register-panel--part-two {
+.auth-register-viewport--enhanced.auth-register-viewport--part-two .auth-register-panel--part-two {
     transform: translateX(0);
     opacity: 1;
     pointer-events: auto;
 }
 
-.auth-register-viewport--backward .auth-register-panel {
+.auth-register-viewport--ready.auth-register-viewport--backward .auth-register-panel {
     transition-duration: 650ms, 650ms;
     transition-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1), cubic-bezier(0.22, 0.61, 0.36, 1);
 }
@@ -4791,7 +4807,7 @@ h3 {
 
 @layer base {
     @media (prefers-reduced-motion: reduce) {
-        .auth-register-panel {
+        .auth-register-viewport--ready .auth-register-panel {
             transition: opacity 150ms ease-out;
             transition-property: opacity !important;
             transition-duration: 150ms !important;
