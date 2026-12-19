@@ -4651,7 +4651,9 @@ h3 {
 
 .auth-register-viewport--enhanced {
     display: grid;
-    overflow: hidden;
+    grid-template-rows: minmax(0, 1fr);
+    overflow-x: clip;
+    overflow-y: visible;
 }
 
 .auth-register-panel {
@@ -4732,6 +4734,49 @@ h3 {
 .auth-register-year button[aria-label="Clear selection"] {
     width: 2.75rem;
     height: 2.75rem;
+}
+
+.auth-register-year .auth-searchable-select-menu--inline {
+    position: static;
+    z-index: auto;
+    width: 100%;
+    margin-block-start: 0.375rem;
+    overflow: visible;
+    border: 1px solid rgb(255 255 255 / 12%);
+    border-radius: var(--radius-control);
+    background-color: var(--color-ink-800);
+}
+
+.auth-register-year .auth-searchable-select-listbox--inline {
+    margin: 0;
+    max-height: none;
+    overflow: visible;
+    padding: 0.25rem;
+    list-style: none;
+}
+
+.auth-register-year .auth-searchable-select-option--inline {
+    min-height: 3rem;
+}
+
+.auth-register-year .auth-searchable-select-option--selected {
+    background-color: rgb(255 255 255 / 8%);
+    color: var(--color-accent-100);
+}
+
+.auth-register-year .auth-searchable-select-option--active {
+    outline: 2px solid var(--color-accent-300);
+    outline-offset: -2px;
+}
+
+.auth-register-year .auth-searchable-select-keyboard-hint {
+    border-color: rgb(255 255 255 / 8%);
+}
+
+@media (pointer: coarse) {
+    .auth-register-year .auth-searchable-select-keyboard-hint {
+        display: none;
+    }
 }
 
 .auth-register-field-error:empty {

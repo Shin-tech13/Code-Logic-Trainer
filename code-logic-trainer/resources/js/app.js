@@ -24,7 +24,9 @@ Alpine.data('searchableSelect', (config) => ({
     required: Boolean(config.required),
     invalid: Boolean(config.invalid),
     submitOnChange: Boolean(config.submitOnChange),
+    inline: Boolean(config.inline),
     listboxId: config.listboxId,
+    enhanced: false,
     selectedValue: '',
     selectedLabel: '',
     hasSelection: false,
@@ -35,8 +37,16 @@ Alpine.data('searchableSelect', (config) => ({
     isSearching: false,
     previousValue: '',
     previousHasSelection: false,
+    suppressFocusOpen: false,
 
     init() {
+        if (this.inline) {
+            this.enhanced = true;
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', () => this.scrollSearchIntoView());
+            }
+        }
+
         if (this.initialValue !== null) {
             const initialOption = this.options.find((option) => option.value === this.initialValue);
             if (initialOption) this.setSelection(initialOption, true);
@@ -45,6 +55,11 @@ Alpine.data('searchableSelect', (config) => ({
             if (!this.isSearching) this.syncFromModel(value);
         });
         this.syncValidity();
+    },
+
+    handleSearchFocus() {
+        if (!this.suppressFocusOpen) this.open();
+        if (this.inline) this.scrollSearchIntoView();
     },
 
     get filteredOptions() {
@@ -91,7 +106,7 @@ Alpine.data('searchableSelect', (config) => ({
             this.isOpen = true;
         }
         this.$nextTick(() => {
-            this.positionMenu();
+            if (!this.inline) this.positionMenu();
             this.scrollActiveOption();
         });
     },
@@ -135,7 +150,9 @@ Alpine.data('searchableSelect', (config) => ({
         this.hasSelection = false;
         this.activeIndex = 0;
         this.syncValidity();
-        this.$nextTick(() => this.positionMenu());
+        this.$nextTick(() => {
+            if (!this.inline) this.positionMenu();
+        });
     },
 
     move(direction) {
@@ -163,6 +180,17 @@ Alpine.data('searchableSelect', (config) => ({
         const changed = !this.hasSelection || this.selectedValue !== option.value;
         this.setSelection(option, true);
         this.close();
+
+        if (this.inline) {
+            this.$nextTick(() => {
+                this.suppressFocusOpen = true;
+                this.$refs.search.focus({ preventScroll: true });
+                this.scrollSearchIntoView();
+                queueMicrotask(() => {
+                    this.suppressFocusOpen = false;
+                });
+            });
+        }
 
         if (changed) {
             this.$dispatch('searchable-select-change', {
@@ -200,7 +228,9 @@ Alpine.data('searchableSelect', (config) => ({
         this.activeIndex = 0;
         this.isOpen = true;
         this.syncValidity();
-        this.$nextTick(() => this.positionMenu());
+        this.$nextTick(() => {
+            if (!this.inline) this.positionMenu();
+        });
         this.$dispatch('searchable-select-change', {
             name: this.fieldName,
             value: '',
@@ -231,6 +261,29 @@ Alpine.data('searchableSelect', (config) => ({
 
             const invalidSelection = this.required && (!this.hasSelection || this.selectedValue === '');
             this.$refs.search.setCustomValidity(invalidSelection ? 'Choose an option from the list.' : '');
+        });
+    },
+
+    handleWindowScroll() {
+        if (!this.inline) this.positionMenu();
+    },
+
+    handleViewportChange() {
+        if (this.inline) {
+            this.scrollSearchIntoView();
+            return;
+        }
+
+        this.positionMenu();
+    },
+
+    scrollSearchIntoView() {
+        if (!this.inline || document.activeElement !== this.$refs.search) return;
+
+        requestAnimationFrame(() => {
+            if (document.activeElement === this.$refs.search) {
+                this.$refs.search.scrollIntoView({ block: 'center' });
+            }
         });
     },
 

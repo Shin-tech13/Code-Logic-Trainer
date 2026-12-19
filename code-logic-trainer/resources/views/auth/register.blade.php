@@ -390,7 +390,7 @@
                         </div>
 
                         <div class="auth-register-field">
-                            <x-input-label for="year_level" class="auth-label" :value="__('Year Level')" />
+                            <label for="year_level-native" class="auth-label" x-bind:for="'year_level'">{{ __('Year Level') }}</label>
                             <x-searchable-select
                                 id="year_level"
                                 name="year_level"
@@ -400,6 +400,7 @@
                                 search-placeholder="Search student year levels"
                                 :required="true"
                                 :invalid="$errors->has('year_level')"
+                                :inline="true"
                                 described-by="year_level-error"
                                 class="auth-register-year"
                             />

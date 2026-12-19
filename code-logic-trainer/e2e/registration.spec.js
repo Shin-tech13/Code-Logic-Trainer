@@ -179,6 +179,7 @@ test('agreement sentence stays in one label and server errors return to step two
     await expect(page.getByRole('progressbar', { name: 'Registration progress' })).toHaveAttribute('aria-valuenow', '2');
     await expect(page.locator('#terms-error')).toContainText('You must agree to the User Agreement');
     await expect(page.locator('#name')).toHaveValue('Registration Layout Test');
+    await expect(page.locator('#year_level')).toHaveValue('1st Year');
 
     const serverErrorLayout = await page.evaluate(() => {
         const card = document.querySelector('.auth-register-form-card');
@@ -205,6 +206,13 @@ test('registration steps are stacked without JavaScript', async ({ browser }) =>
     await page.goto('/register');
     await expect(page.locator('#personal_email')).toBeVisible();
     await expect(page.locator('#name')).toBeVisible();
+    const nativeYearLevel = page.locator('#year_level-native');
+    await expect(nativeYearLevel).toBeVisible();
+    await nativeYearLevel.selectOption({ label: '3rd Year' });
+    await expect(nativeYearLevel).toHaveValue('3rd Year');
+
+    const submittedYearLevel = await page.evaluate(() => new FormData(document.querySelector('form')).get('year_level'));
+    expect(submittedYearLevel).toBe('3rd Year');
 
     const layout = await page.evaluate(() => {
         const viewport = document.querySelector('.auth-register-viewport');
