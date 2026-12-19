@@ -1,6 +1,6 @@
 <x-app-layout>
     @php
-        $yearLevels = ['1st Year', '2nd Year', '3rd Year', '4th Year', '5th Year'];
+        $yearLevels = \App\Support\YearLevel::options();
         $classroomOptions = [['value' => '', 'label' => 'Not assigned']];
         foreach ($classrooms as $classroom) {
             $classroomOptions[] = [

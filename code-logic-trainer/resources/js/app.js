@@ -2,6 +2,28 @@ import './bootstrap';
 import Alpine from 'alpinejs';
 import { resolveQuizAnswerClick } from './quiz-answer-confirmation.mjs';
 
+const YEAR_LEVEL_ERROR = 'Please enter a year level from 1 to 5.';
+
+function normalizeYearLevelText(value) {
+    if (typeof value !== 'string' || [...value].length > 30) return null;
+
+    const text = value.trim();
+    if (!text || [...text].some(character => /\p{N}/u.test(character) && !/[0-9]/.test(character))) {
+        return null;
+    }
+
+    const numbers = [...new Set((text.match(/[0-9]+/g) || []).map(digits => digits.replace(/^0+/, '') || '0'))];
+    if (numbers.length !== 1 || !['1', '2', '3', '4', '5'].includes(numbers[0])) return null;
+
+    const number = Number(numbers[0]);
+    const lastTwoDigits = number % 100;
+    const suffix = [11, 12, 13].includes(lastTwoDigits)
+        ? 'th'
+        : ({ 1: 'st', 2: 'nd', 3: 'rd' }[number % 10] || 'th');
+
+    return `${number}${suffix} Year`;
+}
+
 window.Alpine = Alpine;
 window.resolveQuizAnswerClick = resolveQuizAnswerClick;
 window.normalizeQuestionTimer = (value, commit = false) => {
@@ -25,6 +47,10 @@ Alpine.data('searchableSelect', (config) => ({
     invalid: Boolean(config.invalid),
     submitOnChange: Boolean(config.submitOnChange),
     inline: Boolean(config.inline),
+    describedBy: config.describedBy || '',
+    normalizeYearLevel: Boolean(config.normalizeYearLevel),
+    normalizationErrorId: `${config.listboxId}-normalization-error`,
+    normalizationError: '',
     listboxId: config.listboxId,
     enhanced: false,
     selectedValue: '',
@@ -66,6 +92,11 @@ Alpine.data('searchableSelect', (config) => ({
         const query = this.query.trim().toLocaleLowerCase();
         if (!query) return this.options;
 
+        if (this.normalizeYearLevel) {
+            const normalized = normalizeYearLevelText(this.query);
+            if (normalized) return this.options.filter(option => option.value === normalized);
+        }
+
         return this.options
             .map((option, order) => {
                 const label = option.label.toLocaleLowerCase();
@@ -101,7 +132,7 @@ Alpine.data('searchableSelect', (config) => ({
 
     open() {
         if (!this.isOpen) {
-            this.query = '';
+            if (!this.normalizeYearLevel || !this.normalizationError) this.query = '';
             this.activeIndex = 0;
             this.isOpen = true;
         }
@@ -125,7 +156,8 @@ Alpine.data('searchableSelect', (config) => ({
         }
 
         this.isOpen = false;
-        this.query = this.hasSelection ? this.selectedLabel : '';
+        const keepInvalidYearText = this.normalizeYearLevel && this.normalizationError && !this.hasSelection;
+        this.query = this.hasSelection ? this.selectedLabel : (keepInvalidYearText ? this.query : '');
         this.activeIndex = 0;
     },
 
@@ -140,6 +172,7 @@ Alpine.data('searchableSelect', (config) => ({
     },
 
     handleInput() {
+        this.normalizationError = '';
         if (!this.isSearching) {
             this.previousValue = this.selectedValue;
             this.previousHasSelection = this.hasSelection;
@@ -155,6 +188,47 @@ Alpine.data('searchableSelect', (config) => ({
         });
     },
 
+    handleSearchBlur(event) {
+        const targetIsOption = event.relatedTarget instanceof Element
+            && event.relatedTarget.closest('[role="option"]');
+        if (this.normalizeYearLevel && this.isSearching && !targetIsOption) {
+            this.commitYearLevel(false);
+            return;
+        }
+
+        this.syncValidity();
+    },
+
+    handleSearchTab() {
+        if (this.normalizeYearLevel && this.isSearching) {
+            this.commitYearLevel(false);
+            return;
+        }
+
+        this.close();
+    },
+
+    commitYearLevel(restoreFocus) {
+        const normalized = normalizeYearLevelText(this.query);
+        const option = normalized && this.options.find(item => item.value === normalized);
+
+        if (!option) {
+            this.normalizationError = YEAR_LEVEL_ERROR;
+            this.selectedValue = '';
+            this.selectedLabel = '';
+            this.hasSelection = false;
+            this.isSearching = false;
+            this.isOpen = false;
+            this.activeIndex = 0;
+            this.syncValidity();
+            return false;
+        }
+
+        this.normalizationError = '';
+        this.select(option, restoreFocus);
+        return true;
+    },
+
     move(direction) {
         this.open();
         const count = this.filteredOptions.length;
@@ -168,6 +242,11 @@ Alpine.data('searchableSelect', (config) => ({
         if (!this.isOpen) return;
 
         event.preventDefault();
+        if (this.normalizeYearLevel && this.isSearching) {
+            this.commitYearLevel(true);
+            return;
+        }
+
         this.selectActive();
     },
 
@@ -176,12 +255,12 @@ Alpine.data('searchableSelect', (config) => ({
         if (option) this.select(option);
     },
 
-    select(option) {
+    select(option, restoreFocus = true) {
         const changed = !this.hasSelection || this.selectedValue !== option.value;
         this.setSelection(option, true);
         this.close();
 
-        if (this.inline) {
+        if (this.inline && restoreFocus) {
             this.$nextTick(() => {
                 this.suppressFocusOpen = true;
                 this.$refs.search.focus({ preventScroll: true });
@@ -204,6 +283,7 @@ Alpine.data('searchableSelect', (config) => ({
     },
 
     setSelection(option, syncInput) {
+        this.normalizationError = '';
         this.isSearching = false;
         this.selectedValue = option.value;
         this.selectedLabel = option.label;
@@ -258,6 +338,11 @@ Alpine.data('searchableSelect', (config) => ({
     syncValidity() {
         this.$nextTick(() => {
             if (!this.$refs.search) return;
+
+            if (this.normalizeYearLevel) {
+                this.$refs.search.setCustomValidity('');
+                return;
+            }
 
             const invalidSelection = this.required && (!this.hasSelection || this.selectedValue === '');
             this.$refs.search.setCustomValidity(invalidSelection ? 'Choose an option from the list.' : '');

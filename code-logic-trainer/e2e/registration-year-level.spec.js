@@ -29,6 +29,26 @@ test('year-level list flows inline on iPhone and Pixel sizes', async ({ page }, 
     await expect(desktopCombobox).toHaveValue(activeOptionLabel);
     await expect(desktopCombobox).toBeFocused();
 
+    await desktopCombobox.fill('year 2');
+    await expect(page.getByRole('option', { name: '2nd Year' })).toBeVisible();
+    await desktopCombobox.press('Enter');
+    await expect(desktopCombobox).toHaveValue('2nd Year');
+
+    await desktopCombobox.fill('year 1');
+    await page.locator('#name').focus();
+    await expect(desktopCombobox).toHaveValue('1st Year');
+    const blurredFormValue = await page.evaluate(() => new FormData(document.querySelector('form')).get('year_level'));
+    expect(blurredFormValue).toBe('1st Year');
+
+    await desktopCombobox.fill('freshman');
+    await desktopCombobox.press('Enter');
+    await expect(page.getByRole('alert')).toHaveText('Please enter a year level from 1 to 5.');
+    await desktopCombobox.fill('1st 2nd year');
+    await desktopCombobox.press('Enter');
+    await expect(page.getByRole('alert')).toHaveText('Please enter a year level from 1 to 5.');
+    await desktopCombobox.fill('2');
+    await expect(page.getByRole('alert')).toBeHidden();
+
     const presets = [
         { browserType: webkit, device: 'iPhone 16 Pro', id: 'webkit-iphone16' },
         { browserType: chromium, device: 'Pixel 7', id: 'chromium-pixel7' },
@@ -120,10 +140,18 @@ test('year-level list flows inline on iPhone and Pixel sizes', async ({ page }, 
                     await mobilePage.waitForTimeout(100);
                 }
 
+                await input.fill('year 2');
+                await expect(mobilePage.getByRole('option', { name: '2nd Year' })).toBeVisible();
+                await input.press('Enter');
+                await expect(input).toHaveValue('2nd Year');
+                await expect(input).toBeFocused();
+
                 await input.fill('not-a-year-level');
                 await expect(mobilePage.getByRole('status')).toHaveText('No matching year level');
                 const unmatchedFormValue = await mobilePage.evaluate(() => new FormData(document.querySelector('form')).getAll('year_level'));
                 expect(unmatchedFormValue).toEqual([]);
+                await input.press('Enter');
+                await expect(mobilePage.getByRole('alert')).toHaveText('Please enter a year level from 1 to 5.');
 
                 await input.fill('2nd');
                 await mobilePage.getByRole('option', { name: '2nd Year' }).click();

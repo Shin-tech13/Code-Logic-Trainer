@@ -25,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ])
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->trustProxies(at: '*');
+        $middleware->trimStrings(except: ['year_level']);
         $middleware->prependToGroup('web', [
             TemporaryStudentPageProfiler::class,
         ]);

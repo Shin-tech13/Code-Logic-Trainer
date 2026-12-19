@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\RegisterRequest;
 use App\Models\ClassroomEmailAssignment;
 use App\Models\WhitelistedStudent;
 use App\Models\User;
@@ -13,8 +14,6 @@ use App\Services\PlatformSettingsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rules;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class RegisteredUserController extends Controller
@@ -41,46 +40,13 @@ class RegisteredUserController extends Controller
         ]);
     }
 
-    /** @throws ValidationException */
     public function store(
-        Request $request,
+        RegisterRequest $request,
         CodeLogicLoginAddress $loginAddress,
-        AccountNotificationSender $notificationSender,
-        PlatformSettingsService $settings
+        AccountNotificationSender $notificationSender
     ): RedirectResponse
     {
-        if (! $settings->get('registration_open', true)) {
-            throw ValidationException::withMessages([
-                'personal_email' => 'Student registration is currently closed.',
-            ]);
-        }
-
-        $request->merge([
-            'personal_email' => strtolower(trim((string) $request->input('personal_email'))),
-        ]);
-
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'personal_email' => [
-                'required',
-                'string',
-                'lowercase',
-                'email',
-                'max:255',
-                'unique:users,personal_email',
-                function (string $attribute, mixed $value, \Closure $fail) use ($settings): void {
-                    if (! $settings->emailDomainAllowed('student', (string) $value)) {
-                        $fail('This email domain is not approved for student registration.');
-                    }
-                },
-            ],
-            'year_level' => ['required', 'string', 'max:50'],
-            'student_id' => ['required', 'string', 'max:100', 'unique:users,student_id'],
-            'password' => ['required', 'confirmed', Rules\Password::defaults()],
-            'terms' => ['accepted'],
-        ], [
-            'terms.accepted' => 'You must agree to the User Agreement before continuing.',
-        ]);
+        $validated = $request->validated();
 
         $user = DB::transaction(function () use ($validated, $loginAddress) {
             $personalEmail = strtolower(trim($validated['personal_email']));

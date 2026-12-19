@@ -11,6 +11,7 @@
     'describedBy' => null,
     'invalid' => false,
     'inline' => false,
+    'normalizeYearLevel' => false,
 ])
 
 @php
@@ -37,6 +38,7 @@
     $isInvalid = filter_var($invalid, FILTER_VALIDATE_BOOLEAN);
     $submitImmediately = filter_var($submitOnChange, FILTER_VALIDATE_BOOLEAN);
     $isInline = filter_var($inline, FILTER_VALIDATE_BOOLEAN);
+    $normalizesYearLevel = filter_var($normalizeYearLevel, FILTER_VALIDATE_BOOLEAN);
     $rootClass = $attributes->get('class', '');
 @endphp
 
@@ -53,7 +55,9 @@
         required: @js($isRequired),
         invalid: @js($isInvalid),
         submitOnChange: @js($submitImmediately),
-        inline: @js($isInline)
+        inline: @js($isInline),
+        describedBy: @js($describedBy),
+        normalizeYearLevel: @js($normalizesYearLevel)
     })"
     x-modelable="selectedValue"
     x-effect="syncValidity()"
@@ -62,7 +66,7 @@
     @keydown.arrow-down.prevent="move(1)"
     @keydown.arrow-up.prevent="move(-1)"
     @keydown.enter="handleEnter($event)"
-    @keydown.tab="close()"
+    @keydown.tab="handleSearchTab()"
     @scroll.window.passive="handleWindowScroll()"
     @resize.window="handleViewportChange()"
     {{ $attributes->whereStartsWith('x-on:') }}
@@ -109,16 +113,17 @@
                     :aria-controls="listboxId"
                     :aria-activedescendant="activeDescendant"
                     :aria-required="required ? 'true' : null"
-                    :aria-invalid="invalid || (required && (!hasSelection || selectedValue === '')) ? 'true' : null"
+                    :aria-invalid="invalid || Boolean(normalizationError) || (required && (!hasSelection || selectedValue === '')) ? 'true' : null"
+                    :aria-describedby="normalizationError && describedBy ? describedBy + ' ' + normalizationErrorId : (describedBy || (normalizationError ? normalizationErrorId : null))"
                     :placeholder="isOpen ? searchPlaceholder : (hasSelection ? selectedLabel : placeholder)"
-                    :required="required"
+                    :required="required && !normalizeYearLevel"
+                    :maxlength="normalizeYearLevel ? 30 : null"
                     autocomplete="off"
                     spellcheck="false"
                     @focus="handleSearchFocus()"
                     @input="handleInput()"
                     @click="open()"
-                    @blur="syncValidity()"
-                    @if ($describedBy) aria-describedby="{{ $describedBy }}" @endif
+                    @blur="handleSearchBlur($event)"
                     class="min-h-11 w-full rounded-[var(--radius-field)] border border-white/15 bg-ink-950/85 px-3 py-2 pr-20 text-base text-ink-text placeholder:text-ink-subtle transition-[border-color,box-shadow] duration-base focus:border-accent-400 focus:outline-none focus:ring-2 focus:ring-accent-400/30 sm:text-sm"
             >
 
@@ -213,5 +218,13 @@
                 ↑ ↓ move <span aria-hidden="true">·</span> Enter select <span aria-hidden="true">·</span> Esc close
             </p>
         </div>
+        <p
+            x-cloak
+            x-show="normalizationError"
+            :id="normalizationErrorId"
+            role="alert"
+            class="mt-2 text-sm text-rose-200"
+            x-text="normalizationError"
+        ></p>
     </div>
 </div>

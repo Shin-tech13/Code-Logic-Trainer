@@ -6,6 +6,7 @@ use App\Models\Classroom;
 use App\Models\ClassroomEmailAssignment;
 use App\Models\User;
 use App\Support\LiveSessionRoster;
+use App\Support\YearLevel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -169,6 +170,11 @@ class ProfessorStudentController extends Controller
     {
         $this->authorizeStudent($student);
         $professor = $this->authenticatedProfessor();
+        $yearLevel = YearLevel::normalize($request->input('year_level'));
+
+        if ($yearLevel !== null) {
+            $request->merge(['year_level' => $yearLevel]);
+        }
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -181,7 +187,7 @@ class ProfessorStudentController extends Controller
                 Rule::unique(User::class, 'personal_email')->ignore($student->id),
             ],
             'age' => ['nullable', 'integer', 'min:1', 'max:120'],
-            'year_level' => ['required', 'string', 'max:50'],
+            'year_level' => ['bail', 'required', 'string', 'max:30', Rule::in(YearLevel::options())],
             'student_id' => [
                 'required',
                 'string',
@@ -189,6 +195,11 @@ class ProfessorStudentController extends Controller
                 Rule::unique(User::class, 'student_id')->ignore($student->id),
             ],
             'classroom_id' => ['nullable', 'integer', Rule::exists('classrooms', 'id')],
+        ], [
+            'year_level.required' => YearLevel::VALIDATION_MESSAGE,
+            'year_level.string' => YearLevel::VALIDATION_MESSAGE,
+            'year_level.max' => YearLevel::VALIDATION_MESSAGE,
+            'year_level.in' => YearLevel::VALIDATION_MESSAGE,
         ]);
 
         $classroom = null;
