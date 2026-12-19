@@ -30,6 +30,10 @@
                 step: @js($initialStep),
                 direction: 'forward',
                 animating: false,
+                backArrowAnimating: false,
+                backArrowAnimation: null,
+                backReleaseTimer: null,
+                backArrowUnlockTimer: null,
                 loading: false,
                 passwordVisible: false,
                 confirmationVisible: false,
@@ -141,6 +145,77 @@
                     this.step = nextStep;
                     this.$nextTick(() => this.measureActivePanel());
                 },
+                animateBackToStepOne() {
+                    if (this.step !== 2 || this.animating || this.loading || this.backArrowAnimating) return;
+
+                    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                        this.changeStep(1);
+                        return;
+                    }
+
+                    const button = this.$refs.stepTwoBack;
+                    const arrow = this.$refs.backArrow;
+                    const styles = getComputedStyle(button);
+                    const toMilliseconds = value => {
+                        const duration = Number.parseFloat(value);
+                        return value.trim().endsWith('ms') ? duration : duration * 1000;
+                    };
+                    const windupDistance = styles.getPropertyValue('--auth-register-back-windup-distance').trim();
+                    const windupDuration = toMilliseconds(styles.getPropertyValue('--auth-register-back-windup-duration'));
+                    const releaseDistance = styles.getPropertyValue('--auth-register-back-release-distance').trim();
+                    const releaseDuration = toMilliseconds(styles.getPropertyValue('--auth-register-back-release-duration'));
+                    const totalDuration = windupDuration + releaseDuration;
+
+                    this.backArrowAnimating = true;
+                    this.backArrowAnimation = arrow.animate([
+                        {
+                            transform: 'translateX(0)',
+                            opacity: 1,
+                            easing: styles.getPropertyValue('--auth-register-back-windup-easing').trim(),
+                            offset: 0,
+                        },
+                        {
+                            transform: `translateX(${windupDistance})`,
+                            opacity: 1,
+                            easing: styles.getPropertyValue('--auth-register-back-release-easing').trim(),
+                            offset: windupDuration / totalDuration,
+                        },
+                        {
+                            transform: `translateX(${releaseDistance})`,
+                            opacity: 0.6,
+                            offset: 1,
+                        },
+                    ], {
+                        duration: totalDuration,
+                        fill: 'forwards',
+                    });
+
+                    this.backReleaseTimer = window.setTimeout(() => {
+                        this.backReleaseTimer = null;
+                        this.changeStep(1);
+                    }, windupDuration);
+
+                    this.backArrowUnlockTimer = window.setTimeout(() => {
+                        this.backArrowUnlockTimer = null;
+                        this.backArrowAnimating = false;
+                    }, totalDuration);
+                },
+                resetBackArrow() {
+                    if (this.backReleaseTimer !== null) {
+                        window.clearTimeout(this.backReleaseTimer);
+                        this.backReleaseTimer = null;
+                    }
+                    if (this.backArrowUnlockTimer !== null) {
+                        window.clearTimeout(this.backArrowUnlockTimer);
+                        this.backArrowUnlockTimer = null;
+                    }
+                    if (this.backArrowAnimation) {
+                        this.backArrowAnimation.cancel();
+                        this.backArrowAnimation = null;
+                    }
+
+                    this.backArrowAnimating = false;
+                },
                 finishTransition(event) {
                     if (!this.animating) return;
 
@@ -151,6 +226,7 @@
 
                     if (event.target !== activePanel || event.propertyName !== expectedProperty) return;
 
+                    if (this.step === 1) this.resetBackArrow();
                     this.animating = false;
                     this.$nextTick(() => {
                         const firstField = this.step === 1 ? this.$refs.personalEmail : this.$refs.name;
@@ -561,12 +637,13 @@
                     <div class="auth-register-actions">
                         <button
                             type="button"
+                            x-ref="stepTwoBack"
                             class="auth-register-back"
                             aria-label="{{ __('Back to step 1') }}"
-                            x-on:click="changeStep(1)"
+                            x-on:click="animateBackToStepOne()"
                             x-bind:disabled="animating || loading"
                         >
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false">
+                            <svg x-ref="backArrow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m0 0 7 7m-7-7 7-7" />
                             </svg>
                         </button>

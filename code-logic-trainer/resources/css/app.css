@@ -4808,6 +4808,13 @@ h3 {
 }
 
 .auth-register-back {
+    --auth-register-back-windup-distance: 6px;
+    --auth-register-back-windup-duration: 120ms;
+    --auth-register-back-windup-easing: ease-out;
+    --auth-register-back-release-distance: -12px;
+    --auth-register-back-release-duration: 240ms;
+    --auth-register-back-release-easing: cubic-bezier(0.7, 0, 0.84, 0);
+
     display: flex;
     width: 3rem;
     min-width: 3rem;
