@@ -101,7 +101,7 @@ test('agreement is shown on sign-up but not on every login', function () {
         ->assertSee('name="terms"', false)
         ->assertSee('required', false)
         ->assertSee('I agree to the')
-        ->assertSee(route('legal.terms'));
+        ->assertSee(route('legal.terms', ['return' => 'register']));
 
     $this->from(route('register'))
         ->post(route('register'), [
@@ -150,5 +150,17 @@ test('public footer destinations open help privacy and terms information', funct
     $this->get(route('legal.terms'))
         ->assertOk()
         ->assertSee('User Agreement & Academic Integrity Policy')
-        ->assertSee('Do not copy answers');
+        ->assertSee('Do not copy answers')
+        ->assertSee('Back to sign in');
+
+    $this->get(route('legal.terms', ['return' => 'register']))
+        ->assertOk()
+        ->assertSee('Back to registration')
+        ->assertSee('href="'.route('register').'"', false);
+
+    $this->get(route('legal.terms', ['return' => 'https://example.com']))
+        ->assertOk()
+        ->assertSee('Back to sign in')
+        ->assertSee('href="'.route('login').'"', false)
+        ->assertDontSee('https://example.com');
 });

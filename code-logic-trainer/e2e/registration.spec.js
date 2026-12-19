@@ -162,12 +162,14 @@ test('agreement sentence stays in one label and server errors return to step two
     expect(agreementDetails.linkInsideLabel).toBe(true);
     expect(agreementDetails.linkDisplay).toBe('inline');
     expect(agreementDetails.labelHeight).toBeGreaterThanOrEqual(44);
-    await expect(link).toHaveAttribute('href', /terms/);
-    await page.evaluate(() => {
-        document.querySelector('.auth-register-agreement-link').addEventListener('click', event => event.preventDefault(), { once: true });
-    });
+    await expect(link).toHaveAttribute('href', /terms\?return=register/);
     await link.click();
+    const agreementDialog = page.getByRole('dialog', { name: 'User Agreement & Academic Integrity Policy' });
+    await expect(agreementDialog).toBeVisible();
     await expect(page.locator('#terms')).not.toBeChecked();
+    await agreementDialog.getByRole('button', { name: 'Close agreement' }).click();
+    await expect(agreementDialog).toBeHidden();
+    await expect(link).toBeFocused();
 
     await page.locator('#name').fill('Registration Layout Test');
     await page.locator('#student_id').fill('LAYOUT-001');
@@ -196,7 +198,7 @@ test('agreement sentence stays in one label and server errors return to step two
     expect(serverErrorLayout.documentWidth).toBeLessThanOrEqual(390);
 });
 
-test('registration steps are stacked without JavaScript', async ({ browser }) => {
+test('registration steps and agreement fallback work without JavaScript', async ({ browser }) => {
     const context = await browser.newContext({
         javaScriptEnabled: false,
         viewport: { width: 390, height: 900 },
@@ -210,7 +212,6 @@ test('registration steps are stacked without JavaScript', async ({ browser }) =>
     await expect(nativeYearLevel).toBeVisible();
     await nativeYearLevel.selectOption({ label: '3rd Year' });
     await expect(nativeYearLevel).toHaveValue('3rd Year');
-
     const submittedYearLevel = await page.evaluate(() => new FormData(document.querySelector('form')).get('year_level'));
     expect(submittedYearLevel).toBe('3rd Year');
 
@@ -232,6 +233,17 @@ test('registration steps are stacked without JavaScript', async ({ browser }) =>
     expect(layout.viewportOverflow).not.toBe('hidden');
     expect(layout.stepTwoTop).toBeGreaterThanOrEqual(layout.stepOneBottom);
     expect(layout.documentWidth).toBeLessThanOrEqual(390);
+
+    await page.locator('#terms').check();
+    await expect(page.locator('#terms')).toBeChecked();
+    await page.locator('#terms').uncheck();
+    await expect(page.locator('#terms')).not.toBeChecked();
+
+    const policyLink = page.getByRole('link', { name: 'User Agreement & Academic Integrity Policy' });
+    await expect(policyLink).toHaveAttribute('href', /terms\?return=register/);
+    await policyLink.click();
+    await expect(page).toHaveURL(/\/terms\?return=register$/);
+    await expect(page.getByRole('link', { name: 'Back to registration' })).toHaveAttribute('href', /\/register$/);
 
     await context.close();
 });

@@ -8,5 +8,10 @@
         <x-user-agreement-disclosure :expanded="true" />
     </div>
 
-    <a href="{{ route('login') }}" class="auth-link mt-5 inline-flex min-h-11 items-center text-sm">Back to sign in</a>
+    <a
+        href="{{ $returnToRegistration ? route('register') : route('login') }}"
+        class="auth-link mt-5 inline-flex min-h-11 items-center text-sm"
+    >
+        {{ $returnToRegistration ? __('Back to registration') : __('Back to sign in') }}
+    </a>
 </x-guest-layout>

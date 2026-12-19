@@ -17,10 +17,15 @@ use App\Http\Controllers\Auth\MustChangePasswordController;
 use App\Http\Controllers\ProfessorStudentController;
 use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\SuperAdminController;
+use Illuminate\Http\Request;
 
 Route::view('/help', 'auth.help')->name('help');
 Route::view('/privacy', 'auth.privacy')->name('legal.privacy');
-Route::view('/terms', 'auth.terms')->name('legal.terms');
+Route::get('/terms', function (Request $request) {
+    return view('auth.terms', [
+        'returnToRegistration' => $request->query('return') === 'register',
+    ]);
+})->name('legal.terms');
 
 // Route signed-in users to their role dashboard.
 Route::get('/', function () {

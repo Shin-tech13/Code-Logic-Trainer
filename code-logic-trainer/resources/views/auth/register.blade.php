@@ -33,6 +33,13 @@
                 loading: false,
                 passwordVisible: false,
                 confirmationVisible: false,
+                termsAccepted: @js((bool) old('terms')),
+                agreementCanAgree: false,
+                agreementClosing: false,
+                agreementObserver: null,
+                agreementTrigger: null,
+                agreementFocusTerms: false,
+                previousBodyOverflow: '',
                 heightMeasureFrame: 0,
                 serverErrors: {
                     personal_email: @js($errors->has('personal_email')),
@@ -149,6 +156,114 @@
                         const firstField = this.step === 1 ? this.$refs.personalEmail : this.$refs.name;
                         firstField.focus();
                     });
+                },
+                toggleAgreement(event) {
+                    if (this.termsAccepted) {
+                        return;
+                    }
+
+                    event.preventDefault();
+                    this.openAgreement();
+                },
+                openAgreement() {
+                    const dialog = this.$refs.agreementDialog;
+                    if (dialog.open || this.agreementClosing) return;
+
+                    this.agreementTrigger = document.activeElement;
+                    this.agreementFocusTerms = false;
+                    this.agreementCanAgree = false;
+                    this.previousBodyOverflow = document.body.style.overflow;
+                    document.body.style.overflow = 'hidden';
+                    dialog.showModal();
+
+                    this.$nextTick(() => {
+                        this.$refs.agreementScroll.focus({ preventScroll: true });
+                        this.observeAgreementEnd();
+                        requestAnimationFrame(() => dialog.classList.add('auth-agreement-dialog--visible'));
+                    });
+                },
+                observeAgreementEnd() {
+                    if (this.agreementObserver) this.agreementObserver.disconnect();
+
+                    const scrollArea = this.$refs.agreementScroll;
+                    this.agreementObserver = new IntersectionObserver((entries) => {
+                        if (entries.some(entry => entry.isIntersecting)) this.agreementCanAgree = true;
+                    }, {
+                        root: scrollArea,
+                        threshold: 0,
+                    });
+                    this.agreementObserver.observe(this.$refs.agreementEnd);
+
+                    this.$nextTick(() => {
+                        if (scrollArea.scrollHeight <= scrollArea.clientHeight + 1) {
+                            this.agreementCanAgree = true;
+                        }
+                    });
+                },
+                trapAgreementFocus(event) {
+                    const dialog = this.$refs.agreementDialog;
+                    const focusable = Array.from(dialog.querySelectorAll('button, a[href], [tabindex]'))
+                        .filter(element => element.tabIndex >= 0 && !element.disabled && !element.hidden && getComputedStyle(element).visibility !== 'hidden');
+                    const first = focusable[0];
+                    const last = focusable[focusable.length - 1];
+
+                    if (!first || !last) {
+                        event.preventDefault();
+                        this.$refs.agreementScroll.focus();
+                        return;
+                    }
+
+                    if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+                        event.preventDefault();
+                        last.focus();
+                    } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+                        event.preventDefault();
+                        first.focus();
+                    }
+                },
+                agreeToTerms() {
+                    this.termsAccepted = true;
+                    this.agreementFocusTerms = true;
+                    this.closeAgreement();
+                },
+                closeAgreement() {
+                    const dialog = this.$refs.agreementDialog;
+                    if (!dialog.open || this.agreementClosing) return;
+
+                    this.agreementClosing = true;
+                    if (this.agreementObserver) this.agreementObserver.disconnect();
+                    dialog.classList.remove('auth-agreement-dialog--visible');
+
+                    let finished = false;
+                    const finishClose = () => {
+                        if (finished) return;
+                        finished = true;
+                        dialog.close();
+                        document.body.style.overflow = this.previousBodyOverflow;
+                        this.agreementClosing = false;
+
+                        const focusTarget = this.agreementFocusTerms ? this.$refs.terms : this.agreementTrigger;
+                        this.agreementFocusTerms = false;
+                        if (focusTarget && focusTarget.isConnected) {
+                            this.$nextTick(() => focusTarget.focus());
+                        }
+                    };
+
+                    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                        finishClose();
+                        return;
+                    }
+
+                    const panel = this.$refs.agreementPanel;
+                    const timeout = window.setTimeout(finishClose, 300);
+                    const onTransitionEnd = (event) => {
+                        if (event.target !== panel || event.propertyName !== 'transform') return;
+
+                        window.clearTimeout(timeout);
+                        panel.removeEventListener('transitionend', onTransitionEnd);
+                        finishClose();
+                    };
+                    panel.addEventListener('transitionend', onTransitionEnd);
                 },
                 handleSubmit(event) {
                     if (this.step === 1) {
@@ -419,12 +534,21 @@
                                     required
                                     @checked(old('terms'))
                                     class="auth-checkbox"
+                                    x-ref="terms"
+                                    x-model="termsAccepted"
+                                    x-on:click="toggleAgreement($event)"
                                     aria-describedby="terms-error"
                                     aria-invalid="{{ $errors->has('terms') ? 'true' : 'false' }}"
                                 >
                                 <span class="auth-register-agreement-copy">
                                     {{ __('I agree to the') }}
-                                    <a href="{{ route('legal.terms') }}" class="auth-link auth-register-agreement-link">{{ __('User Agreement & Academic Integrity Policy') }}</a>
+                                    <a
+                                        href="{{ route('legal.terms', ['return' => 'register']) }}"
+                                        class="auth-link auth-register-agreement-link"
+                                        aria-haspopup="dialog"
+                                        aria-controls="registration-agreement-dialog"
+                                        x-on:click.prevent.stop="openAgreement()"
+                                    >{{ __('User Agreement & Academic Integrity Policy') }}</a>
                                 </span>
                             </label>
                             <div id="terms-error" class="auth-register-field-error">
@@ -463,6 +587,63 @@
                     </div>
                 </section>
             </div>
+
+            <dialog
+                x-ref="agreementDialog"
+                id="registration-agreement-dialog"
+                class="auth-agreement-dialog"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="registration-agreement-title"
+                x-on:cancel.prevent="closeAgreement()"
+                x-on:click.self="closeAgreement()"
+                x-on:keydown.tab="trapAgreementFocus($event)"
+            >
+                <section x-ref="agreementPanel" class="auth-agreement-panel">
+                    <header class="auth-agreement-header">
+                        <h2 id="registration-agreement-title" class="auth-agreement-title">
+                            {{ __('User Agreement & Academic Integrity Policy') }}
+                        </h2>
+                    </header>
+
+                    <div
+                        x-ref="agreementScroll"
+                        class="auth-agreement-scroll"
+                        tabindex="0"
+                        aria-label="{{ __('User Agreement text') }}"
+                    >
+                        @include('components.user-agreement-content')
+                        <span x-ref="agreementEnd" class="auth-agreement-end" aria-hidden="true"></span>
+                    </div>
+
+                    <footer class="auth-agreement-footer">
+                        <p id="agreement-read-hint" x-cloak x-show="!agreementCanAgree" class="auth-agreement-hint">
+                            {{ __('Scroll to the end to continue') }}
+                        </p>
+                        <div class="auth-agreement-actions">
+                            <button
+                                type="button"
+                                class="auth-agreement-agree"
+                                x-on:click="agreeToTerms()"
+                                x-bind:disabled="!agreementCanAgree"
+                                x-bind:aria-describedby="agreementCanAgree ? null : 'agreement-read-hint'"
+                            >
+                                {{ __('I agree') }}
+                            </button>
+                            <button
+                                type="button"
+                                class="auth-agreement-close"
+                                aria-label="{{ __('Close agreement') }}"
+                                x-on:click="closeAgreement()"
+                            >
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m6 6 12 12M18 6 6 18" />
+                                </svg>
+                            </button>
+                        </div>
+                    </footer>
+                </section>
+            </dialog>
         </form>
     </section>
 
