@@ -1,4 +1,4 @@
-@props(['split' => false, 'arcade' => false, 'login' => false])
+@props(['split' => false, 'arcade' => false, 'login' => false, 'authNavigation' => false])
 
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -6,16 +6,33 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <meta name="description" content="Sign in or create your account to practice programming logic with quizzes and class sessions.">
 
         <title>{{ config('app.name', 'Code Logic Trainer') }}</title>
 
         <link rel="preload" href="{{ asset('fonts/inter-latin-variable.woff2') }}" as="font" type="font/woff2" crossorigin>
 
-        @vite(['resources/css/app.css', 'resources/js/app.js'])
+        @if ($login || $authNavigation)
+            @vite(['resources/css/app.css', 'resources/js/auth.js'])
+        @else
+            @vite(['resources/css/app.css', 'resources/js/app.js'])
+        @endif
+
+        @if ($login || $authNavigation)
+            <style>
+                @@view-transition {
+                    navigation: auto;
+                }
+            </style>
+        @endif
     </head>
     <body class="font-sans antialiased">
+        @if ($login || $authNavigation)
+            <div class="auth-navigation-progress" data-auth-navigation-progress aria-hidden="true"></div>
+        @endif
+
         @if ($login)
-            <main class="auth-shell auth-login-shell">
+            <main class="auth-shell auth-login-shell" data-auth-navigation-scope>
                 <div class="auth-login-content">
                     {{ $slot }}
                 </div>
@@ -51,7 +68,10 @@
                 </div>
             </main>
         @else
-            <main class="auth-shell relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 py-6 sm:px-6 sm:py-10 {{ $arcade ? 'auth-arcade-shell' : '' }}">
+            <main
+                class="auth-shell relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 py-6 sm:px-6 sm:py-10 {{ $arcade ? 'auth-arcade-shell' : '' }} {{ $authNavigation ? 'auth-guest-navigation-shell' : '' }}"
+                @if ($authNavigation) data-auth-navigation-scope @endif
+            >
                 <div class="relative z-10 mb-6 text-center sm:mb-8">
                     <a href="/" class="inline-flex flex-col items-center rounded-[var(--radius-control)] transition-opacity duration-quick hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent-300 focus-visible:ring-offset-4 focus-visible:ring-offset-ink-900">
                         <x-application-logo class="h-12 w-auto sm:h-14" />
@@ -59,7 +79,7 @@
                     </a>
                 </div>
 
-                <section class="app-glass-panel auth-card relative z-10 w-full max-w-[25rem] px-5 py-6 sm:px-8 sm:py-8 @if ($errors->any()) auth-card--has-errors @endif">
+                <section class="app-glass-panel auth-card relative z-10 w-full max-w-[25rem] px-5 py-6 sm:px-8 sm:py-8 {{ $authNavigation ? 'auth-guest-navigation-card' : '' }} @if ($errors->any()) auth-card--has-errors @endif">
                     {{ $slot }}
                 </section>
 

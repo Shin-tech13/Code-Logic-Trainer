@@ -100,7 +100,7 @@
     @endif
 
     <div class="relative" @if ($isInline) x-cloak x-show="enhanced" @endif>
-            <div class="relative">
+            <div class="relative {{ $isInline ? 'auth-input-focus-frame' : '' }}">
                 <input
                     id="{{ $controlId }}"
                     x-ref="search"
@@ -124,7 +124,7 @@
                     @input="handleInput()"
                     @click="open()"
                     @blur="handleSearchBlur($event)"
-                    class="min-h-11 w-full rounded-[var(--radius-field)] border border-white/15 bg-ink-950/85 px-3 py-2 pr-20 text-base text-ink-text placeholder:text-ink-subtle transition-[border-color,box-shadow] duration-base focus:border-accent-400 focus:outline-none focus:ring-2 focus:ring-accent-400/30 sm:text-sm"
+                    class="min-h-11 w-full rounded-[var(--radius-field)] border border-white/15 bg-ink-950/85 px-3 py-2 pr-20 text-base text-ink-text placeholder:text-ink-subtle {{ $isInline ? 'auth-searchable-select-input transition-[background-color] duration-base sm:text-sm' : 'transition-[border-color,box-shadow] duration-base focus:border-accent-400 focus:outline-none focus:ring-2 focus:ring-accent-400/30 sm:text-sm' }}"
             >
 
                 <div class="absolute inset-y-0 right-1 flex items-center gap-1">

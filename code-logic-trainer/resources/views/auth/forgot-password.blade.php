@@ -1,4 +1,4 @@
-<x-guest-layout>
+<x-guest-layout auth-navigation>
     <header class="mb-6 text-center">
         <h1 class="text-[1.625rem] font-bold leading-tight tracking-tight text-ink-text">Reset your password</h1>
         <p class="mt-2 text-sm leading-6 text-ink-subtle">Enter your email and we’ll send you a secure reset link.</p>
@@ -31,6 +31,6 @@
     </form>
 
     <p class="mt-6 border-t border-white/10 pt-4 text-center text-sm">
-        <a class="auth-link font-semibold" href="{{ route('login') }}">{{ __('Back to login') }}</a>
+        <a class="auth-link font-semibold" href="{{ route('login') }}" data-auth-navigation>{{ __('Back to login') }}</a>
     </p>
 </x-guest-layout>

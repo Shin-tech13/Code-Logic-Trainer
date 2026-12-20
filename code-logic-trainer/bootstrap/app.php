@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureStudent;
 use App\Http\Middleware\EnsureStudentIsWhitelisted;
 use App\Http\Middleware\EnsureSuperAdmin;
 use App\Http\Middleware\EnsureUserDirectoryAccess;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\TemporaryStudentPageProfiler;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -28,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trimStrings(except: ['year_level']);
         $middleware->prependToGroup('web', [
             TemporaryStudentPageProfiler::class,
+            SecurityHeaders::class,
         ]);
 
         $middleware->alias([

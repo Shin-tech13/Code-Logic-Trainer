@@ -20,7 +20,7 @@
             <span class="auth-login-code-file">max.php</span>
             <span class="auth-login-code-badge"><code>$max = 7</code></span>
         </div>
-        <pre class="auth-login-code-scroll"><code><span class="auth-login-code-line"><span class="auth-login-code-highlight" aria-hidden="true"></span><span class="auth-login-code-number">1</span><span>foreach ($items as $n) {</span></span><span class="auth-login-code-line auth-login-code-line--active"><span class="auth-login-code-highlight" aria-hidden="true"></span><span class="auth-login-code-number">2</span><span>    if ($n &gt; $max) $max = $n;</span></span><span class="auth-login-code-line"><span class="auth-login-code-highlight" aria-hidden="true"></span><span class="auth-login-code-number">3</span><span>}</span></span></code></pre>
+        <pre class="auth-login-code-scroll"><code><span class="auth-login-code-line"><span class="auth-login-code-highlight" aria-hidden="true"></span><span class="auth-login-code-number" data-code="1">1</span><span data-code="foreach ($items as $n) {">foreach ($items as $n) {</span></span><span class="auth-login-code-line auth-login-code-line--active"><span class="auth-login-code-highlight" aria-hidden="true"></span><span class="auth-login-code-number" data-code="2">2</span><span data-code="    if ($n &gt; $max) $max = $n;">    if ($n &gt; $max) $max = $n;</span></span><span class="auth-login-code-line"><span class="auth-login-code-highlight" aria-hidden="true"></span><span class="auth-login-code-number" data-code="3">3</span><span data-code="}">}</span></span></code></pre>
     </section>
 
     <section class="auth-login-form-card" aria-label="Sign in">
@@ -41,34 +41,44 @@
             </div>
         @endif
 
-        <form method="POST" action="{{ route('login') }}" class="auth-login-form" x-data="{ loading: false }" x-on:submit="loading = true">
+        <form
+            method="POST"
+            action="{{ route('login') }}"
+            class="auth-login-form"
+            data-auth-request-form
+            x-data="{ loading: false }"
+            x-on:pageshow.window="loading = false"
+            x-on:submit="loading = true"
+        >
             @csrf
 
             <div class="auth-login-field">
                 <x-input-label for="email" class="auth-label" :value="__('Login address')" />
-                <x-text-input
-                    id="email"
-                    class="auth-input {{ $errors->has('email') ? 'auth-input--invalid' : '' }}"
-                    type="email"
-                    name="email"
-                    :value="old('email')"
-                    required
-                    autofocus
-                    inputmode="email"
-                    autocomplete="username"
-                    autocapitalize="none"
-                    autocorrect="off"
-                    spellcheck="false"
-                    placeholder="you@school.edu"
-                    aria-invalid="{{ $errors->has('email') ? 'true' : 'false' }}"
-                    aria-describedby="{{ $errors->has('email') ? 'email-error' : '' }}"
-                />
+                <div class="auth-input-focus-frame">
+                    <x-text-input
+                        id="email"
+                        class="auth-input {{ $errors->has('email') ? 'auth-input--invalid' : '' }}"
+                        type="email"
+                        name="email"
+                        :value="old('email')"
+                        required
+                        data-auth-autofocus
+                        inputmode="email"
+                        autocomplete="username"
+                        autocapitalize="none"
+                        autocorrect="off"
+                        spellcheck="false"
+                        placeholder="you@school.edu"
+                        aria-invalid="{{ $errors->has('email') ? 'true' : 'false' }}"
+                        aria-describedby="{{ $errors->has('email') ? 'email-error' : '' }}"
+                    />
+                </div>
                 <x-input-error id="email-error" :messages="$errors->get('email')" class="auth-input-error mt-2" />
             </div>
 
             <div class="auth-login-field" x-data="{ visible: false, capsLockOn: false }">
                 <x-input-label for="password" class="auth-label" :value="__('Password')" />
-                <div class="auth-login-password">
+                <div class="auth-login-password auth-input-focus-frame">
                     <x-text-input
                         id="password"
                         class="auth-input auth-input--with-toggle {{ $errors->has('password') || $credentialsInvalid ? 'auth-input--invalid' : '' }}"
@@ -112,15 +122,15 @@
                     <span>{{ __('Keep me signed in') }}</span>
                 </label>
                 @if (Route::has('password.request'))
-                    <a class="auth-link auth-login-forgot" href="{{ route('password.request') }}">{{ __('Forgot password?') }}</a>
+                    <a class="auth-link auth-login-forgot" href="{{ route('password.request') }}" data-auth-navigation>{{ __('Forgot password?') }}</a>
                 @endif
             </div>
 
             <button
                 type="submit"
                 class="login-primary-button auth-login-submit"
+                data-auth-submit-button
                 x-bind:disabled="loading"
-                x-bind:aria-busy="loading"
             >
                 <span x-show="!loading">{{ __('Sign in') }}</span>
                 <span x-show="loading" x-cloak class="inline-flex items-center gap-2" role="status" aria-live="polite">
@@ -137,7 +147,7 @@
     @if (Route::has('register'))
         <p class="auth-login-signup">
             <span>{{ __('New here?') }}</span>
-            <a href="{{ route('register') }}" class="auth-link">{{ __('Create an account') }}</a>
+            <a href="{{ route('register') }}" class="auth-link" data-auth-navigation>{{ __('Create an account') }}</a>
         </p>
     @endif
 </x-guest-layout>

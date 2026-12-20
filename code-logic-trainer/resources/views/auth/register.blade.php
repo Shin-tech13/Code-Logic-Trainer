@@ -25,6 +25,7 @@
             method="POST"
             action="{{ route('register') }}"
             class="auth-register-form"
+            data-auth-request-form
             novalidate
             x-data="{
                 step: @js($initialStep),
@@ -351,6 +352,7 @@
                     this.loading = true;
                 },
             }"
+            x-on:pageshow.window="loading = false"
             x-on:submit="handleSubmit($event)"
         >
             @csrf
@@ -401,28 +403,30 @@
                     <div class="auth-register-fields">
                         <div class="auth-register-field">
                             <x-input-label for="personal_email" class="auth-label" :value="__('Personal Email Address')" />
-                            <x-text-input
-                                id="personal_email"
-                                x-ref="personalEmail"
-                                class="auth-input"
-                                type="email"
-                                name="personal_email"
-                                :value="old('personal_email')"
-                                required
-                                maxlength="255"
-                                inputmode="email"
-                                autocomplete="email"
-                                autocapitalize="none"
-                                autocorrect="off"
-                                spellcheck="false"
-                                placeholder="you@school.edu"
-                                aria-describedby="personal_email-error"
-                                aria-invalid="{{ $errors->has('personal_email') ? 'true' : 'false' }}"
-                                x-bind:aria-invalid="clientErrors.personal_email || serverErrors.personal_email ? 'true' : 'false'"
-                                x-bind:class="clientErrors.personal_email || serverErrors.personal_email ? 'auth-input--invalid' : ''"
-                                x-on:keydown.enter.prevent="next()"
-                                x-on:input="clientErrors.personal_email = ''; serverErrors.personal_email = false; scheduleHeightMeasurement()"
-                            />
+                            <div class="auth-input-focus-frame">
+                                <x-text-input
+                                    id="personal_email"
+                                    x-ref="personalEmail"
+                                    class="auth-input"
+                                    type="email"
+                                    name="personal_email"
+                                    :value="old('personal_email')"
+                                    required
+                                    maxlength="255"
+                                    inputmode="email"
+                                    autocomplete="email"
+                                    autocapitalize="none"
+                                    autocorrect="off"
+                                    spellcheck="false"
+                                    placeholder="you@school.edu"
+                                    aria-describedby="personal_email-error"
+                                    aria-invalid="{{ $errors->has('personal_email') ? 'true' : 'false' }}"
+                                    x-bind:aria-invalid="clientErrors.personal_email || serverErrors.personal_email ? 'true' : 'false'"
+                                    x-bind:class="clientErrors.personal_email || serverErrors.personal_email ? 'auth-input--invalid' : ''"
+                                    x-on:keydown.enter.prevent="next()"
+                                    x-on:input="clientErrors.personal_email = ''; serverErrors.personal_email = false; scheduleHeightMeasurement()"
+                                />
+                            </div>
                             <div id="personal_email-error" class="auth-register-field-error">
                                 <x-input-error :messages="$errors->get('personal_email')" class="auth-input-error" />
                                 <p x-cloak x-show="clientErrors.personal_email" x-text="clientErrors.personal_email" class="auth-input-error" aria-live="polite"></p>
@@ -431,7 +435,7 @@
 
                         <div class="auth-register-field">
                             <x-input-label for="password" class="auth-label" :value="__('Password')" />
-                            <div class="auth-login-password">
+                            <div class="auth-login-password auth-input-focus-frame">
                                 <x-text-input
                                     id="password"
                                     x-ref="password"
@@ -475,7 +479,7 @@
 
                         <div class="auth-register-field">
                             <x-input-label for="password_confirmation" class="auth-label" :value="__('Confirm Password')" />
-                            <div class="auth-login-password">
+                            <div class="auth-login-password auth-input-focus-frame">
                                 <x-text-input
                                     id="password_confirmation"
                                     x-ref="passwordConfirmation"
@@ -541,20 +545,22 @@
                     <div class="auth-register-fields">
                         <div class="auth-register-field">
                             <x-input-label for="name" class="auth-label" :value="__('User Student Name')" />
-                            <x-text-input
-                                id="name"
-                                x-ref="name"
-                                class="auth-input {{ $errors->has('name') ? 'auth-input--invalid' : '' }}"
-                                type="text"
-                                name="name"
-                                :value="old('name')"
-                                required
-                                maxlength="255"
-                                autocomplete="name"
-                                placeholder="Your Username"
-                                aria-describedby="name-error"
-                                aria-invalid="{{ $errors->has('name') ? 'true' : 'false' }}"
-                            />
+                            <div class="auth-input-focus-frame">
+                                <x-text-input
+                                    id="name"
+                                    x-ref="name"
+                                    class="auth-input {{ $errors->has('name') ? 'auth-input--invalid' : '' }}"
+                                    type="text"
+                                    name="name"
+                                    :value="old('name')"
+                                    required
+                                    maxlength="255"
+                                    autocomplete="name"
+                                    placeholder="Your Username"
+                                    aria-describedby="name-error"
+                                    aria-invalid="{{ $errors->has('name') ? 'true' : 'false' }}"
+                                />
+                            </div>
                             <div id="name-error" class="auth-register-field-error">
                                 <x-input-error :messages="$errors->get('name')" class="auth-input-error" />
                             </div>
@@ -562,19 +568,21 @@
 
                         <div class="auth-register-field">
                             <x-input-label for="student_id" class="auth-label" :value="__('Student ID')" />
-                            <x-text-input
-                                id="student_id"
-                                class="auth-input {{ $errors->has('student_id') ? 'auth-input--invalid' : '' }}"
-                                type="text"
-                                name="student_id"
-                                :value="old('student_id')"
-                                required
-                                maxlength="100"
-                                autocomplete="off"
-                                placeholder="Student ID Number"
-                                aria-describedby="student_id-error"
-                                aria-invalid="{{ $errors->has('student_id') ? 'true' : 'false' }}"
-                            />
+                            <div class="auth-input-focus-frame">
+                                <x-text-input
+                                    id="student_id"
+                                    class="auth-input {{ $errors->has('student_id') ? 'auth-input--invalid' : '' }}"
+                                    type="text"
+                                    name="student_id"
+                                    :value="old('student_id')"
+                                    required
+                                    maxlength="100"
+                                    autocomplete="off"
+                                    placeholder="Student ID Number"
+                                    aria-describedby="student_id-error"
+                                    aria-invalid="{{ $errors->has('student_id') ? 'true' : 'false' }}"
+                                />
+                            </div>
                             <div id="student_id-error" class="auth-register-field-error">
                                 <x-input-error :messages="$errors->get('student_id')" class="auth-input-error" />
                             </div>
@@ -650,8 +658,8 @@
                         <button
                             type="submit"
                             class="auth-login-submit auth-register-submit"
+                            data-auth-submit-button
                             x-bind:disabled="animating || loading"
-                            x-bind:aria-busy="loading"
                         >
                             <span x-show="!loading">{{ __('Create Account') }}</span>
                             <span x-show="loading" x-cloak class="inline-flex items-center gap-2" role="status" aria-live="polite">
@@ -727,6 +735,6 @@
 
     <p class="auth-login-signup">
         <span>{{ __('Already have an account?') }}</span>
-        <a href="{{ route('login') }}" class="auth-link">{{ __('Log in') }}</a>
+        <a href="{{ route('login') }}" class="auth-link" data-auth-navigation>{{ __('Log in') }}</a>
     </p>
 </x-guest-layout>
